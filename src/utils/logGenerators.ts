@@ -32,6 +32,7 @@ export const BRM_QUALITY_ENVIRONMENTS = [
 export const DEFAULT_ARM_STATE: ArmFormState = {
   requestType: 'Criação de usuário',
   terceiro: false,
+  temporario: false,
   porData: false,
   emDias: false,
   dataDe: '',
@@ -59,6 +60,7 @@ export const DEFAULT_ARM_STATE: ArmFormState = {
   nomeNovoAprovadorCargo: '',
   delegarPerfil: '',
   ambiente: '',
+  questionario: '',
   usuarioAd: '',
   adDomain: 'PRATIKA.BR',
   textoEmailEncerramento: '',
@@ -251,24 +253,28 @@ export function generateArmLogAnexo(state: ArmFormState, now: Date = new Date())
   const cargoSol = clean(state.cargoSolicitante);
   const deptSol = clean(state.deptSolicitante);
   const ambiente = clean(state.ambiente);
-  const solicitacaoLabel =
-    state.requestType === 'Atribuição de perfil Temporario'
-      ? 'Atribuição de perfil temporário'
-      : state.requestType;
+  const solicitacaoLabel = state.requestType;
 
   const requesterMeta = [cargoSol, deptSol].filter(Boolean).join(' - ');
   const requesterPart = requesterMeta ? `${abertoPor} (${requesterMeta})` : abertoPor;
 
   const details = formatArmDetailsBlock(state, 'anexo', now);
+  const questionario = clean(state.questionario || '');
 
-  return [
+  const lines = [
     'Prezados.',
     '',
     `Recebemos o chamado ${chamado}, relatado por ${requesterPart} com solicitação ${solicitacaoLabel} ao ambiente SAP ${ambiente}, conforme indicado abaixo:`,
     '',
     `Info Ch ${chamado}:`,
     ...details,
-  ].join('\n');
+  ];
+
+  if (questionario) {
+    lines.push('', questionario);
+  }
+
+  return lines.join('\n');
 }
 
 export function generateArmLog(state: ArmFormState, now: Date = new Date()): string {
@@ -323,10 +329,7 @@ export function generateArmLogServNow(
   const cargoSol = clean(state.cargoSolicitante);
   const deptSol = clean(state.deptSolicitante);
   const ambiente = clean(state.ambiente);
-  const solicitacaoLabel =
-    state.requestType === 'Atribuição de perfil Temporario'
-      ? 'Atribuição de perfil temporário'
-      : state.requestType;
+  const solicitacaoLabel = state.requestType;
 
   const requesterMeta = [cargoSol, deptSol].filter(Boolean).join(' - ');
   const requesterPart = requesterMeta ? `${abertoPor} (${requesterMeta})` : abertoPor;

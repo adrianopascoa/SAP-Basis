@@ -725,6 +725,15 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                   }
 
                   if (field.isTextarea) {
+                    const isDonosRisco = field.key === 'donosRisco';
+                    let hasDuplicate = false;
+                    if (isDonosRisco) {
+                      const split = (values.donosRisco || '')
+                        .split(/[\/\,\;\-\|]/)
+                        .map((s) => s.trim().toUpperCase())
+                        .filter(Boolean);
+                      hasDuplicate = new Set(split).size !== split.length;
+                    }
                     return (
                       <div key={field.key}>
                         <label
@@ -743,6 +752,11 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                             field.isMono ? 'font-mono' : ''
                           }`}
                         />
+                        {isDonosRisco && hasDuplicate && (
+                          <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400 mt-1">
+                            Atenção: Há nomes duplicados na lista de donos do risco.
+                          </p>
+                        )}
                       </div>
                     );
                   }

@@ -251,13 +251,25 @@ export function generateGeneralLog(
 
   switch (templateId) {
     case 'envio-brm-grc': {
+      const ownersRaw = values.donosRisco || '';
+      const splitOwners = ownersRaw
+        .split(/[\/\,\;\-\|]/)
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean);
+      const hasDuplicateOwner = new Set(splitOwners).size !== splitOwners.length;
+
       body = [
         `${greeting}!`,
         'As alterações solicitadas foram configuradas e enviadas para aprovação dos responsáveis via GRC AC, assim que for autorizado daremos continuidade no seu chamado.',
         `No momento está aguardando aprovação do(a) dono(a) do perfil: ${valOrPlaceholder(values.donoPerfil)}`,
         `Donos do risco: ${valOrPlaceholder(values.donosRisco, 'XXXXX')}`,
+        hasDuplicateOwner ? 'Atenção: Há donos do risco duplicados nesta lista.' : '',
+        '',
+        '',
         `Perfil: ${valOrPlaceholder(values.perfil)}`,
-      ].join('\n');
+      ]
+        .filter((line, idx, arr) => line !== '' || (idx > 0 && arr[idx - 1] !== ''))
+        .join('\n');
       break;
     }
 

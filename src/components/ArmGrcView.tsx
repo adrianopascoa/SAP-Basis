@@ -35,7 +35,7 @@ const REQUEST_TYPES: ArmRequestType[] = [
   'Troca de perfil',
   'Delegação de aprovações',
   'Prorrogação de acesso',
-  'Atribuição de perfil Temporario',
+  'Atribuição de perfil',
 ];
 
 export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
@@ -67,9 +67,9 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
   const showValidityOptions =
     form.terceiro ||
+    form.temporario ||
     form.requestType === 'Delegação de aprovações' ||
-    form.requestType === 'Prorrogação de acesso' ||
-    form.requestType === 'Atribuição de perfil Temporario';
+    form.requestType === 'Prorrogação de acesso';
 
   const hasError = (field: string) => missingFields.includes(field);
 
@@ -243,6 +243,18 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 />
                 <span>Terceiro</span>
               </label>
+
+              {form.requestType === 'Atribuição de perfil' && (
+                <label className="flex items-center gap-2.5 text-sm text-[#1E293B] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.temporario}
+                    onChange={(e) => updateField('temporario', e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#0F62FE]"
+                  />
+                  <span>Temporário</span>
+                </label>
+              )}
 
               {showValidityOptions && (
                 <div className="pl-2 space-y-3 pt-1">
@@ -850,6 +862,26 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   className={inputClass('ambiente')}
                 />
               </div>
+            </div>
+          </section>
+
+          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-3.5">
+            <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
+              Questionário
+            </h2>
+
+            <div>
+              <label htmlFor="arm-questionario" className="sr-only">
+                Questionário
+              </label>
+              <textarea
+                id="arm-questionario"
+                rows={4}
+                placeholder="Insira aqui o texto do questionário (incluído apenas no Log Anexo)..."
+                value={form.questionario || ''}
+                onChange={(e) => updateField('questionario', e.target.value)}
+                className="w-full rounded border border-[#CBD5E1] px-3 py-2 text-sm text-[#1E293B] bg-white focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 resize-y"
+              />
             </div>
           </section>
         </div>

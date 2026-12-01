@@ -54,6 +54,9 @@ const SignatureModal = lazy(() =>
 const AuthFlow = lazy(() =>
   import('./components/auth/AuthFlow').then((m) => ({ default: m.AuthFlow }))
 );
+const LinksView = lazy(() =>
+  import('./components/LinksView').then((m) => ({ default: m.LinksView }))
+);
 
 const SIGNATURE_STORAGE_KEY = 'sap_basis_signature_v1';
 const HISTORY_STORAGE_KEY = 'sap_basis_log_history_v1';
@@ -83,6 +86,7 @@ function getRouteOrder(r: AppRoute): number {
   if (r === 'brm-manutencao' || r === 'brm-legados' || r === 'brm-encerramento') return 2;
   if (r === 'logs-gerais') return 3;
   if (r === 'historico') return 4;
+  if (r === 'links') return 5;
   return -1;
 }
 
@@ -109,6 +113,7 @@ function parseRouteFromLocation(
       'brm-encerramento',
       'logs-gerais',
       'historico',
+      'links',
     ].some((r) => rawHash.startsWith(r));
 
   const candidatePath =
@@ -147,6 +152,7 @@ function parseRouteFromLocation(
   if (clean === '/brm-encerramento') return 'brm-encerramento';
   if (clean === '/logs-gerais') return 'logs-gerais';
   if (clean === '/historico') return 'historico';
+  if (clean === '/links') return 'links';
   return 'hub';
 }
 
@@ -315,6 +321,7 @@ export default function App() {
       void import('./components/BrmView');
       void import('./components/LogsGeraisView');
       void import('./components/HistoryView');
+      void import('./components/LinksView');
     }, 500);
     return () => window.clearTimeout(timer);
   }, [session]);
@@ -720,6 +727,18 @@ export default function App() {
             >
               Histórico
             </button>
+            <button
+              type="button"
+              onClick={() => setRoute('links')}
+              aria-current={route === 'links' ? 'page' : undefined}
+              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
+                route === 'links'
+                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
+                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
+              }`}
+            >
+              Links
+            </button>
             <a
               href="https://extrator-su53.vercel.app/"
               target="_blank"
@@ -765,6 +784,7 @@ export default function App() {
             { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive },
             { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais' },
             { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico' },
+            { id: 'links' as AppRoute, label: 'Links', active: route === 'links' },
           ].map((item) => (
             <button
               key={item.id}
@@ -926,6 +946,15 @@ export default function App() {
                 onClearAll={handleClearAllHistory}
                 onBackToHub={() => setRoute('hub')}
                 onNotify={notify}
+              />
+            )}
+
+            {route === 'links' && (
+              <LinksView
+                customImportantLinks={customImportantLinks}
+                onAddImportantLink={handleAddImportantLink}
+                onDeleteImportantLink={handleDeleteImportantLink}
+                onBackToHub={() => setRoute('hub')}
               />
             )}
           </div>

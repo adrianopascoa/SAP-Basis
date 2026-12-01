@@ -50,6 +50,32 @@ Usuário cópia: User cópia`;
   assert.equal(output, expected);
 });
 
+test('ARM Questionário is appended after a blank line only in Gerar Log Anexo', () => {
+  const stateWithQuestionario = {
+    ...DEFAULT_ARM_STATE,
+    requestType: 'Criação de usuário' as const,
+    chamado: 'RITM001234',
+    grcRequestNumber: '1234',
+    abertoPor: 'Usuário exemplo',
+    ambiente: 'ECP',
+    nomeCompleto: 'Nome exemplo',
+    usuarioSap: 'USRSAP01',
+    perfil: 'Z:PERFIL_01',
+    questionario: 'a) Ambiente ECP\nb) Processo financeiro',
+  };
+
+  const anexoOutput = generateArmLogAnexo(stateWithQuestionario);
+  assert.ok(
+    anexoOutput.endsWith('Usuário cópia: \n\na) Ambiente ECP\nb) Processo financeiro')
+  );
+
+  const armOutput = generateArmLog(stateWithQuestionario);
+  assert.ok(!armOutput.includes('Processo financeiro'));
+
+  const servNowOutput = generateArmLogServNow(stateWithQuestionario, DEFAULT_SIGNATURE);
+  assert.ok(!servNowOutput.includes('Processo financeiro'));
+});
+
 test('ARM Gerar Log matches prompt compact specification', () => {
   const output = generateArmLog({
     ...DEFAULT_ARM_STATE,

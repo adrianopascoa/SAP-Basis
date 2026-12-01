@@ -16,6 +16,7 @@ export type AppRoute =
   | 'brm-encerramento'
   | 'logs-gerais'
   | 'historico'
+  | 'links'
   | AuthRoute;
 
 export type BuiltInGeneralLogId =
@@ -77,11 +78,12 @@ export type ArmRequestType =
   | 'Troca de perfil'
   | 'Delegação de aprovações'
   | 'Prorrogação de acesso'
-  | 'Atribuição de perfil Temporario';
+  | 'Atribuição de perfil';
 
 export interface ArmFormState {
   requestType: ArmRequestType;
   terceiro: boolean;
+  temporario: boolean;
   porData: boolean;
   emDias: boolean;
   dataDe: string;
@@ -116,6 +118,7 @@ export interface ArmFormState {
   delegarPerfil: string;
 
   ambiente: string;
+  questionario: string;
 
   // AD / SNC
   usuarioAd: string;
