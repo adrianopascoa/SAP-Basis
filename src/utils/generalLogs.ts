@@ -481,7 +481,7 @@ export interface PlaceholderDetectionResult {
   missingFields: string[];
 }
 
-export const PLACEHOLDER_TOKEN_PATTERN = /\b(XXXXX|XXXX|xxxxxx|NOME1|NOME2|NOME3|NOME)\b/g;
+export const PLACEHOLDER_TOKEN_PATTERN = /\b(XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)\b/g;
 
 export function detectUnfilledPlaceholders(
   fullText: string,
@@ -489,7 +489,7 @@ export function detectUnfilledPlaceholders(
   missingFieldLabels: string[] = []
 ): PlaceholderDetectionResult {
   const sig = signature.trim();
-  let bodyToScan = fullText;
+  let bodyToScan = fullText.trimEnd();
   if (sig && bodyToScan.endsWith(sig)) {
     bodyToScan = bodyToScan.slice(0, bodyToScan.length - sig.length).trimEnd();
   }

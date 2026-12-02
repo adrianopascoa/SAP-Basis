@@ -1,11 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import { Copy, Download, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Copy, Download, Search, Trash2, Upload } from 'lucide-react';
 import { LogHistoryEntry } from '../types/sapLogs';
+import { MAX_HISTORY_ENTRIES, parseImportedHistoryBackup } from '../utils/storageValidation';
+
+const ITEMS_PER_PAGE = 25;
+const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
 
 interface HistoryViewProps {
   entries: LogHistoryEntry[];
   onCopyEntry: (entry: LogHistoryEntry) => void;
   onDeleteEntry: (id: string) => void;
+  onImportHistory: (entries: LogHistoryEntry[], skippedCount: number) => void;
   onClearAll: () => void;
   onBackToHub: () => void;
   onNotify?: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
@@ -30,6 +35,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   entries,
   onCopyEntry,
   onDeleteEntry,
+  onImportHistory,
   onClearAll,
   onBackToHub,
   onNotify,
@@ -37,9 +43,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [query, setQuery] = useState('');
   const [areaFilter, setAreaFilter] = useState<'ALL' | 'ARM' | 'BRM' | 'GERAIS'>('ALL');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(
     entries.length > 0 ? entries[0].id : null
   );
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(() => {
     return entries.filter((item) => {
@@ -55,8 +63,26 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     });
   }, [entries, areaFilter, query]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, areaFilter]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedEntries = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filtered.slice(start, start + ITEMS_PER_PAGE);
+  }, [filtered, currentPage]);
+
   const activeEntry =
-    filtered.find((e) => e.id === selectedId) || (filtered.length > 0 ? filtered[0] : null);
+    filtered.find((e) => e.id === selectedId) ||
+    (paginatedEntries.length > 0 ? paginatedEntries[0] : filtered.length > 0 ? filtered[0] : null);
 
   const handleExportHistory = () => {
     if (entries.length === 0) return;
@@ -78,6 +104,38 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     );
   };
 
+  const handleImportFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      onNotify?.(
+        'error',
+        'Arquivo muito grande',
+        'O backup JSON excede o limite de 5 MB permitido.'
+      );
+      return;
+    }
+
+    try {
+      const rawText = await file.text();
+      const result = parseImportedHistoryBackup(rawText);
+      if (result.error) {
+        onNotify?.('error', 'Falha ao importar backup', result.error);
+        return;
+      }
+      onImportHistory(result.entries, result.skippedCount);
+      setCurrentPage(1);
+    } catch {
+      onNotify?.(
+        'error',
+        'Erro ao ler arquivo',
+        'Não foi possível ler o arquivo JSON selecionado.'
+      );
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -89,6 +147,26 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <input
+            ref={fileInputRef}
+            id="import-history-input"
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFileChange}
+            className="hidden"
+            aria-hidden="true"
+          />
+
+          <button
+            id="import-history-btn"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-[#EFF5FF] hover:border-[#0F62FE] rounded whitespace-nowrap shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <span>Importar Backup</span>
+          </button>
+
           <button
             id="export-history-btn"
             type="button"
@@ -195,13 +273,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-6 bg-white border border-[#E0E4EC] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">
+            <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700 tabular-nums">
                 Registros ({filtered.length})
+              </span>
+              <span className="text-[11px] text-slate-500 tabular-nums">
+                Armazenados: {entries.length}/{MAX_HISTORY_ENTRIES}
               </span>
             </div>
             <div className="divide-y divide-[#E0E4EC] max-h-[480px] overflow-auto">
-              {filtered.map((entry) => {
+              {paginatedEntries.map((entry) => {
                 const isActive = activeEntry?.id === entry.id;
                 return (
                   <div
@@ -255,6 +336,33 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 );
               })}
             </div>
+            {totalPages > 1 && (
+              <div className="px-4 py-2.5 border-t border-[#E0E4EC] bg-[#F8FAFC] flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-600 tabular-nums">
+                  Página {currentPage} de {totalPages}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={currentPage <= 1}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Anterior</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={currentPage >= totalPages}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded disabled:opacity-40 disabled:pointer-events-none"
+                  >
+                    <span>Próxima</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-6 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden">

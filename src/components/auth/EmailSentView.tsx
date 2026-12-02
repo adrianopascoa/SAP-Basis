@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Info, Mail, AtSign, ExternalLink } from 'lucide-react';
 import { AuthRoute } from '../../types/auth';
 import { supabase } from '../../lib/supabase';
+import { isValidEmail } from '../../utils/authValidation';
 
 interface EmailSentViewProps {
   onNavigate: (route: AuthRoute) => void;
@@ -11,7 +12,7 @@ interface EmailSentViewProps {
 
 export const EmailSentView: React.FC<EmailSentViewProps> = ({
   onNavigate,
-  recoveryEmail = 'francisco.bezerra@softtek.com',
+  recoveryEmail = '',
   onResendLink,
 }) => {
   const [countdown, setCountdown] = useState<number>(54);
@@ -99,10 +100,12 @@ export const EmailSentView: React.FC<EmailSentViewProps> = ({
         </p>
 
         {/* Corporate Email Badge */}
-        <div className="inline-flex items-center justify-center mt-3 px-3.5 py-1.5 rounded-lg bg-blue-50/90 border border-blue-100 text-blue-700 font-semibold text-xs break-all tracking-tight max-w-full">
-          <AtSign className="w-3.5 h-3.5 mr-1.5 text-[#2563EB] shrink-0" />
-          <span>{recoveryEmail}</span>
-        </div>
+        {recoveryEmail && (
+          <div className="inline-flex items-center justify-center mt-3 px-3.5 py-1.5 rounded-lg bg-blue-50/90 border border-blue-100 text-blue-700 font-semibold text-xs break-all tracking-tight max-w-full">
+            <AtSign className="w-3.5 h-3.5 mr-1.5 text-[#2563EB] shrink-0" />
+            <span>{recoveryEmail}</span>
+          </div>
+        )}
       </div>
 
       {resendNotice && (
@@ -124,7 +127,7 @@ export const EmailSentView: React.FC<EmailSentViewProps> = ({
       <div className="flex flex-col gap-3">
         {/* Open Email Client Action */}
         <a
-          href={`mailto:${recoveryEmail}`}
+          href={isValidEmail(recoveryEmail) ? `mailto:${encodeURIComponent(recoveryEmail.trim())}` : 'mailto:'}
           className="w-full h-11 sm:h-12 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] transition-all rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-500/25 cursor-pointer"
         >
           <span>Abrir aplicativo de e-mail</span>

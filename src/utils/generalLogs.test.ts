@@ -175,6 +175,13 @@ test('detectUnfilledPlaceholders finds XXXX and NOME in body while ignoring NOME
   ]);
   assert.deepEqual(brmResult.tokens, ['XXXX', 'XXXXX']);
   assert.deepEqual(brmResult.missingFields, ['Dono(a) do perfil']);
+
+  const armWithTrailingSpace = `1º Aprovador – NOME - Aguardando aprovação.\nChamado: xxxx\n\n${DEFAULT_SIGNATURE.trim()}   `;
+  const trailingResult = detectUnfilledPlaceholders(armWithTrailingSpace, DEFAULT_SIGNATURE, [
+    '1º Aprovador',
+  ]);
+  assert.deepEqual(trailingResult.tokens, ['NOME', 'xxxx']);
+  assert.deepEqual(trailingResult.missingFields, ['1º Aprovador']);
 });
 
 test('extractCustomTemplateVariables and generateCustomGeneralLog interpolate dynamic fields and apply greeting/signature', () => {

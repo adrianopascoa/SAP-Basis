@@ -40,10 +40,12 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
     e.preventDefault();
 
     const newErrors: ResetPasswordFormErrors = {};
+    const strengthEval = evaluatePasswordStrength(formData.password);
     if (!formData.password) {
       newErrors.password = 'Digite sua nova senha.';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'A senha deve conter no mínimo 8 caracteres.';
+    } else if (!strengthEval.hasMinLength || !strengthEval.hasNumber || !strengthEval.hasSpecialChar) {
+      newErrors.password =
+        'Use no mínimo 8 caracteres, com pelo menos 1 número e 1 caractere especial.';
     }
 
     if (!formData.confirmPassword) {

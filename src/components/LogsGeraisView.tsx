@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowRight,
   Calendar,
   Check,
@@ -34,6 +33,10 @@ import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
+import {
+  PlaceholderWarningBanner,
+  formatPlaceholderWarningDetails,
+} from './PlaceholderWarningBanner';
 
 const CustomGeneralLogModal = lazy(() =>
   import('./CustomGeneralLogModal').then((m) => ({ default: m.CustomGeneralLogModal }))
@@ -241,16 +244,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
-  const buildWarningDetails = () => {
-    const parts: string[] = [];
-    if (placeholderCheck.tokens.length > 0) {
-      parts.push(`Placeholders no texto: ${placeholderCheck.tokens.join(', ')}`);
-    }
-    if (placeholderCheck.missingFields.length > 0) {
-      parts.push(`Campos em branco: ${placeholderCheck.missingFields.join(', ')}`);
-    }
-    return parts.join(' · ');
-  };
+  const buildWarningDetails = () => formatPlaceholderWarningDetails(placeholderCheck);
 
   const updateField = <K extends keyof GeneralLogValues>(key: K, val: string) => {
     setValues((prev) => ({ ...prev, [key]: val }));
@@ -803,21 +797,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
 
         {/* Right: Placeholder alert + Dark Log Console */}
         <div className="xl:col-span-7 space-y-3">
-          {hasPlaceholderWarning && (
-            <div
-              role="status"
-              data-testid="placeholder-warning-banner"
-              className="flex items-start gap-2.5 rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:text-amber-100"
-            >
-              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="min-w-0 leading-relaxed">
-                <p className="font-semibold text-amber-950 dark:text-amber-100">
-                  Atenção: há campos ou placeholders em aberto antes da cópia
-                </p>
-                <p className="text-amber-900 dark:text-amber-200 mt-0.5">{buildWarningDetails()}</p>
-              </div>
-            </div>
-          )}
+          <PlaceholderWarningBanner check={placeholderCheck} />
 
           <LogConsole
             title="Saída — Logs Gerais"

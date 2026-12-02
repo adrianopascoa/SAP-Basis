@@ -12,6 +12,8 @@ import {
 } from './types/sapLogs';
 import { DEFAULT_SIGNATURE } from './utils/logGenerators';
 import {
+  MAX_HISTORY_ENTRIES,
+  mergeHistoryEntries,
   parseStoredCustomTemplates,
   parseStoredHistory,
   parseStoredImportantLinks,
@@ -532,7 +534,7 @@ export default function App() {
         createdAt: new Date().toISOString(),
         ...payload,
       };
-      setHistory((prev) => [entry, ...prev].slice(0, 40));
+      setHistory((prev) => [entry, ...prev].slice(0, MAX_HISTORY_ENTRIES));
     },
     []
   );
@@ -553,10 +555,46 @@ export default function App() {
           setHistory((prev) =>
             prev.some((item) => item.id === removed.id)
               ? prev
-              : [removed, ...prev].slice(0, 40)
+              : [removed, ...prev].slice(0, MAX_HISTORY_ENTRIES)
           );
         },
       });
+    },
+    [history, notify]
+  );
+
+  const handleImportHistory = useCallback(
+    (importedEntries: LogHistoryEntry[], skippedCount: number) => {
+      const result = mergeHistoryEntries(history, importedEntries);
+      setHistory(result.merged);
+
+      if (result.addedCount === 0) {
+        notify(
+          'info',
+          'Nenhum registro novo importado',
+          `${result.duplicateCount} registro(s) já estavam presentes no histórico.`
+        );
+        return;
+      }
+
+      const notes: string[] = [];
+      if (result.duplicateCount > 0) {
+        notes.push(`${result.duplicateCount} duplicado(s) ignorado(s)`);
+      }
+      if (skippedCount > 0) {
+        notes.push(`${skippedCount} inválido(s) descartado(s)`);
+      }
+      if (result.truncatedCount > 0) {
+        notes.push(`mantidos os ${MAX_HISTORY_ENTRIES} mais recentes`);
+      }
+
+      notify(
+        'success',
+        `Backup importado (${result.addedCount} ${result.addedCount === 1 ? 'novo' : 'novos'})`,
+        notes.length > 0
+          ? notes.join(' · ')
+          : `Total atual no histórico: ${result.merged.length} registros.`
+      );
     },
     [history, notify]
   );
@@ -943,6 +981,7 @@ export default function App() {
                 entries={history}
                 onCopyEntry={handleCopyEntry}
                 onDeleteEntry={handleDeleteHistoryEntry}
+                onImportHistory={handleImportHistory}
                 onClearAll={handleClearAllHistory}
                 onBackToHub={() => setRoute('hub')}
                 onNotify={notify}

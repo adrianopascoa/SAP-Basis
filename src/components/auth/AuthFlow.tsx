@@ -25,7 +25,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   theme,
   onToggleTheme,
 }) => {
-  const [recoveryEmail, setRecoveryEmail] = useState<string>('francisco.bezerra@softtek.com');
+  const [recoveryEmail, setRecoveryEmail] = useState<string>('');
 
   const handleLoginSuccess = (email: string) => {
     if (onLoginSuccess) {

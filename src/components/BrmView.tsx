@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
 import { BrmFormState } from '../types/sapLogs';
 import {
@@ -9,9 +9,14 @@ import {
   generateBrmLogTecnico,
   validateBrmForm,
 } from '../utils/logGenerators';
+import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
+import {
+  PlaceholderWarningBanner,
+  formatPlaceholderWarningDetails,
+} from './PlaceholderWarningBanner';
 
 interface BrmViewProps {
   mode: 'manutencao' | 'legados';
@@ -45,7 +50,40 @@ export const BrmView: React.FC<BrmViewProps> = ({
   const [form, setForm] = useState<BrmFormState>(() => loadDraft(draftKey, baseDefaultState));
   const [output, setOutput] = useState('');
   const [lastActionLabel, setLastActionLabel] = useState<string | undefined>(undefined);
+  const [lastActionMode, setLastActionMode] = useState<'tecnico' | 'cobranca' | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
+
+  const getBrmIncompleteFields = (
+    currentForm: BrmFormState,
+    action: 'tecnico' | 'cobranca' | null
+  ): string[] => {
+    if (!action) return [];
+    const missing: string[] = [];
+    if (action === 'tecnico') {
+      if (!currentForm.transacoes.trim() && !currentForm.objetoNivelOrg.trim()) {
+        missing.push('Transações inclusas ou Objetos');
+      }
+    } else if (action === 'cobranca') {
+      if (!currentForm.usuarioSap.trim()) {
+        missing.push('Usuário SAP de teste');
+      }
+    }
+    return missing;
+  };
+
+  const placeholderCheck = useMemo(() => {
+    if (!output.trim()) {
+      return { tokens: [], missingFields: [] };
+    }
+    return detectUnfilledPlaceholders(
+      output,
+      signature,
+      getBrmIncompleteFields(form, lastActionMode)
+    );
+  }, [output, signature, form, lastActionMode]);
+
+  const hasPlaceholderWarning =
+    placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
   useEffect(() => {
     saveDraft(draftKey, form);
@@ -88,6 +126,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
 
     setOutput(generated);
     setLastActionLabel(label);
+    setLastActionMode(action);
 
     onLogGenerated({
       area: 'BRM',
@@ -98,7 +137,26 @@ export const BrmView: React.FC<BrmViewProps> = ({
       content: generated,
     });
 
+    const immediateCheck = detectUnfilledPlaceholders(
+      generated,
+      signature,
+      getBrmIncompleteFields(form, action)
+    );
+    const hasImmediateWarning =
+      immediateCheck.tokens.length > 0 || immediateCheck.missingFields.length > 0;
+
     const copied = await copyTextToClipboard(generated);
+
+    if (hasImmediateWarning) {
+      onNotify(
+        'warning',
+        copied
+          ? `${label} copiado com placeholders em aberto`
+          : `${label} gerado com placeholders em aberto`,
+        `${formatPlaceholderWarningDetails(immediateCheck)}. Revise antes de enviar.`
+      );
+      return;
+    }
 
     if (copied) {
       onNotify(
@@ -112,11 +170,24 @@ export const BrmView: React.FC<BrmViewProps> = ({
     onNotify('success', `${label} gerado`, 'Registro disponível no console de saída.');
   };
 
+  const handleCopyConsole = () => {
+    if (hasPlaceholderWarning) {
+      onNotify(
+        'warning',
+        'Atenção: log copiado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(placeholderCheck)}. Confira antes de colar no ServiceNow ou Outlook.`
+      );
+      return;
+    }
+    onNotify('success', 'Texto copiado', 'Log BRM copiado para a área de transferência.');
+  };
+
   const handleClear = () => {
     clearDraft(draftKey);
     setForm(baseDefaultState);
     setOutput('');
     setLastActionLabel(undefined);
+    setLastActionMode(null);
     setMissingFields([]);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho BRM reiniciados.');
   };
@@ -361,14 +432,16 @@ export const BrmView: React.FC<BrmViewProps> = ({
             </button>
           </div>
 
+          <PlaceholderWarningBanner check={placeholderCheck} />
+
           <LogConsole
             title="Logs (BRM)"
             actionLabel={lastActionLabel}
             value={output}
             onChange={setOutput}
-            onCopy={() =>
-              onNotify('success', 'Texto copiado', 'Log BRM copiado para a área de transferência.')
-            }
+            onCopy={handleCopyConsole}
+            highlightPlaceholders
+            signatureToIgnore={signature}
             emptyHint="Preencha os dados da função e clique em Gerar log técnico ou Gerar e-mail cobrança."
           />
         </div>

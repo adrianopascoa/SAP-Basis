@@ -12,8 +12,8 @@ interface LogConsoleProps {
   signatureToIgnore?: string;
 }
 
-const PLACEHOLDER_SPLIT_REGEX = /(\b(?:XXXXX|XXXX|xxxxxx|NOME1|NOME2|NOME3|NOME)\b)/;
-const PLACEHOLDER_EXACT_REGEX = /^(?:XXXXX|XXXX|xxxxxx|NOME1|NOME2|NOME3|NOME)$/;
+const PLACEHOLDER_SPLIT_REGEX = /(\b(?:XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)\b)/;
+const PLACEHOLDER_EXACT_REGEX = /^(?:XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)$/;
 
 export const LogConsole: React.FC<LogConsoleProps> = ({
   title,
@@ -33,9 +33,10 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   const lineCount = lines.length;
 
   const sigTrimmed = signatureToIgnore?.trim() || '';
+  const trimmedEndValue = value.trimEnd();
   const bodyEndOffset =
-    highlightPlaceholders && sigTrimmed && value.endsWith(sigTrimmed)
-      ? value.length - sigTrimmed.length
+    highlightPlaceholders && sigTrimmed && trimmedEndValue.endsWith(sigTrimmed)
+      ? trimmedEndValue.length - sigTrimmed.length
       : value.length;
 
   const renderLineContent = (line: string, lineStartOffset: number) => {

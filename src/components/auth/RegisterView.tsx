@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { AuthRoute, RegisterFormData, RegisterFormErrors } from '../../types/auth';
-import { isValidEmail } from '../../utils/authValidation';
+import { evaluatePasswordStrength, isValidEmail } from '../../utils/authValidation';
 import { supabase } from '../../lib/supabase';
 
 interface RegisterViewProps {
@@ -49,10 +49,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       newErrors.email = 'Digite um formato de e-mail corporativo válido.';
     }
 
+    const strengthEval = evaluatePasswordStrength(formData.password);
     if (!formData.password) {
       newErrors.password = 'A senha é obrigatória.';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'A senha deve conter no mínimo 8 caracteres.';
+    } else if (!strengthEval.hasMinLength || !strengthEval.hasNumber || !strengthEval.hasSpecialChar) {
+      newErrors.password =
+        'Use no mínimo 8 caracteres, com pelo menos 1 número e 1 caractere especial.';
     }
 
     if (!formData.confirmPassword) {

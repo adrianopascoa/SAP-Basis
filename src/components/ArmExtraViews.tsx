@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eraser, FileText, MailCheck, Plus, Send, Trash2, X } from 'lucide-react';
 import {
   ArmLegadosState,
@@ -13,9 +13,14 @@ import {
   generateArmMultiploLog,
   generateStandaloneEncerramento,
 } from '../utils/logGenerators';
+import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
+import {
+  PlaceholderWarningBanner,
+  formatPlaceholderWarningDetails,
+} from './PlaceholderWarningBanner';
 
 interface ExtraViewBaseProps {
   signature: string;
@@ -58,10 +63,33 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
   );
   const [output, setOutput] = useState('');
   const [actionLabel, setActionLabel] = useState<string | undefined>();
+  const [lastMode, setLastMode] = useState<'log' | 'anexo' | 'email' | null>(null);
 
   useEffect(() => {
     saveDraft(DRAFT_KEYS.ARM_LEGADOS, form);
   }, [form]);
+
+  const getLegadosIncomplete = (
+    current: ArmLegadosState,
+    mode: 'log' | 'anexo' | 'email' | null
+  ): string[] => {
+    if (!mode) return [];
+    const missing: string[] = [];
+    if (!current.loginUsuario.trim()) missing.push('Login / Usuário');
+    if (!current.perfilAcesso.trim()) missing.push('Perfil / Acesso');
+    if ((mode === 'anexo' || mode === 'email') && !current.abertoPor.trim()) {
+      missing.push('Aberto Por');
+    }
+    return missing;
+  };
+
+  const placeholderCheck = useMemo(() => {
+    if (!output.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(output, signature, getLegadosIncomplete(form, lastMode));
+  }, [output, signature, form, lastMode]);
+
+  const hasPlaceholderWarning =
+    placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
   const run = async (mode: 'log' | 'anexo' | 'email') => {
     if (!form.chamado.trim() || !form.sistemaLegado.trim() || !form.nomeCompleto.trim()) {
@@ -77,6 +105,7 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
       mode === 'log' ? 'Log Legado' : mode === 'anexo' ? 'Log Anexo Legado' : 'E-mail Legado';
     setOutput(text);
     setActionLabel(label);
+    setLastMode(mode);
     onLogGenerated({
       area: 'ARM',
       moduleLabel: 'ARM · Legados',
@@ -86,7 +115,24 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
       content: text,
     });
 
+    const immediateCheck = detectUnfilledPlaceholders(
+      text,
+      signature,
+      getLegadosIncomplete(form, mode)
+    );
+    const hasImmediateWarning =
+      immediateCheck.tokens.length > 0 || immediateCheck.missingFields.length > 0;
+
     const copied = await copyTextToClipboard(text);
+    if (hasImmediateWarning) {
+      onNotify(
+        'warning',
+        copied ? `${label} copiado com placeholders em aberto` : `${label} gerado com placeholders em aberto`,
+        `${formatPlaceholderWarningDetails(immediateCheck)}. Revise antes de enviar.`
+      );
+      return;
+    }
+
     onNotify(
       'success',
       copied ? `${label} gerado e copiado` : `${label} gerado`,
@@ -94,11 +140,24 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
     );
   };
 
+  const handleCopy = () => {
+    if (hasPlaceholderWarning) {
+      onNotify(
+        'warning',
+        'Atenção: log copiado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(placeholderCheck)}. Confira antes de enviar.`
+      );
+      return;
+    }
+    onNotify('success', 'Log copiado');
+  };
+
   const handleClear = () => {
     clearDraft(DRAFT_KEYS.ARM_LEGADOS);
     setForm(DEFAULT_ARM_LEGADOS_STATE);
     setOutput('');
     setActionLabel(undefined);
+    setLastMode(null);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho de Legados reiniciados.');
   };
 
@@ -313,13 +372,17 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
           </div>
         </div>
 
-        <div className="xl:col-span-6">
+        <div className="xl:col-span-6 space-y-3">
+          <PlaceholderWarningBanner check={placeholderCheck} />
+
           <LogConsole
             title="Log Sistema Legado"
             actionLabel={actionLabel}
             value={output}
             onChange={setOutput}
-            onCopy={() => onNotify('success', 'Log copiado')}
+            onCopy={handleCopy}
+            highlightPlaceholders
+            signatureToIgnore={signature}
           />
         </div>
       </div>
@@ -369,6 +432,26 @@ export const ArmMultiploView: React.FC<ExtraViewBaseProps> = ({
     saveDraft(DRAFT_KEYS.ARM_MULTIPLO, form);
   }, [form]);
 
+  const getMultiploIncomplete = (current: ArmMultiploState): string[] => {
+    const missing: string[] = [];
+    if (!current.ambiente.trim()) missing.push('Ambiente');
+    const hasIncompleteRow = current.linhas.some(
+      (row) => !row.nomeCompleto.trim() || !row.usuarioSap.trim() || !row.perfil.trim()
+    );
+    if (hasIncompleteRow) {
+      missing.push('Dados obrigatórios nos usuários da lista');
+    }
+    return missing;
+  };
+
+  const placeholderCheck = useMemo(() => {
+    if (!output.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(output, signature, getMultiploIncomplete(form));
+  }, [output, signature, form]);
+
+  const hasPlaceholderWarning =
+    placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
+
   const updateRow = (id: string, key: keyof MultiUserRow, value: string) => {
     setForm((prev) => ({
       ...prev,
@@ -397,12 +480,42 @@ export const ArmMultiploView: React.FC<ExtraViewBaseProps> = ({
       solicitante: form.abertoPor,
       content: text,
     });
+
+    const immediateCheck = detectUnfilledPlaceholders(
+      text,
+      signature,
+      getMultiploIncomplete(form)
+    );
+    const hasImmediateWarning =
+      immediateCheck.tokens.length > 0 || immediateCheck.missingFields.length > 0;
+
     const copied = await copyTextToClipboard(text);
+    if (hasImmediateWarning) {
+      onNotify(
+        'warning',
+        copied ? `${label} copiado com placeholders em aberto` : `${label} gerado com placeholders em aberto`,
+        `${formatPlaceholderWarningDetails(immediateCheck)}. Revise antes de enviar.`
+      );
+      return;
+    }
+
     onNotify(
       'success',
       copied ? `${label} gerado e copiado` : `${label} gerado`,
       copied ? 'Copiado automaticamente para a área de transferência.' : undefined
     );
+  };
+
+  const handleCopy = () => {
+    if (hasPlaceholderWarning) {
+      onNotify(
+        'warning',
+        'Atenção: log copiado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(placeholderCheck)}. Confira antes de enviar.`
+      );
+      return;
+    }
+    onNotify('success', 'Log copiado');
   };
 
   const handleClear = () => {
@@ -656,13 +769,17 @@ export const ArmMultiploView: React.FC<ExtraViewBaseProps> = ({
           </div>
         </div>
 
-        <div className="xl:col-span-5">
+        <div className="xl:col-span-5 space-y-3">
+          <PlaceholderWarningBanner check={placeholderCheck} />
+
           <LogConsole
             title="Log Múltiplo (ARM)"
             actionLabel={actionLabel}
             value={output}
             onChange={setOutput}
-            onCopy={() => onNotify('success', 'Log copiado')}
+            onCopy={handleCopy}
+            highlightPlaceholders
+            signatureToIgnore={signature}
           />
         </div>
       </div>
@@ -703,6 +820,25 @@ export const EncerramentoStandaloneView: React.FC<EncerramentoViewProps> = ({
     saveDraft(draftKey, form);
   }, [draftKey, form]);
 
+  const getEncerramentoIncomplete = (current: EncerramentoStandaloneState): string[] => {
+    const missing: string[] = [];
+    if (current.status === 'Concluído') {
+      if (!current.usuarioSap.trim()) missing.push('Usuário SAP');
+      if (!current.perfisOuFuncoes.trim()) {
+        missing.push(modulo === 'ARM' ? 'Perfis atribuídos' : 'Funções alteradas');
+      }
+    }
+    return missing;
+  };
+
+  const placeholderCheck = useMemo(() => {
+    if (!output.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(output, signature, getEncerramentoIncomplete(form));
+  }, [output, signature, form, modulo]);
+
+  const hasPlaceholderWarning =
+    placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
+
   const handleGenerate = async () => {
     if (!form.chamado.trim() || !form.solicitante.trim()) {
       onNotify('error', 'Campos obrigatórios', 'Informe Chamado e Solicitante.');
@@ -719,12 +855,44 @@ export const EncerramentoStandaloneView: React.FC<EncerramentoViewProps> = ({
       solicitante: form.solicitante,
       content: text,
     });
+
+    const immediateCheck = detectUnfilledPlaceholders(
+      text,
+      signature,
+      getEncerramentoIncomplete(form)
+    );
+    const hasImmediateWarning =
+      immediateCheck.tokens.length > 0 || immediateCheck.missingFields.length > 0;
+
     const copied = await copyTextToClipboard(text);
+    if (hasImmediateWarning) {
+      onNotify(
+        'warning',
+        copied
+          ? 'Encerramento copiado com placeholders em aberto'
+          : 'Encerramento gerado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(immediateCheck)}. Revise antes de enviar.`
+      );
+      return;
+    }
+
     onNotify(
       'success',
       copied ? 'Log de encerramento gerado e copiado' : 'Log de encerramento gerado',
       copied ? 'Copiado automaticamente para a área de transferência.' : undefined
     );
+  };
+
+  const handleCopy = () => {
+    if (hasPlaceholderWarning) {
+      onNotify(
+        'warning',
+        'Atenção: log copiado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(placeholderCheck)}. Confira antes de enviar.`
+      );
+      return;
+    }
+    onNotify('success', 'Log copiado');
   };
 
   const handleClear = () => {
@@ -884,13 +1052,17 @@ export const EncerramentoStandaloneView: React.FC<EncerramentoViewProps> = ({
           </button>
         </div>
 
-        <div className="xl:col-span-6">
+        <div className="xl:col-span-6 space-y-3">
+          <PlaceholderWarningBanner check={placeholderCheck} />
+
           <LogConsole
             title="Log de Encerramento"
             actionLabel={form.status}
             value={output}
             onChange={setOutput}
-            onCopy={() => onNotify('success', 'Log copiado')}
+            onCopy={handleCopy}
+            highlightPlaceholders
+            signatureToIgnore={signature}
           />
         </div>
       </div>

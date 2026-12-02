@@ -23,20 +23,129 @@ if (!isConfigured) {
 
 const MOCK_USERS_KEY = 'sap_basis_mock_users_v1';
 const MOCK_SESSION_KEY = 'sap_basis_mock_session_v1';
+const PBKDF2_ITERATIONS = 100_000;
 
 interface MockUserRecord {
   id: string;
   email: string;
-  password: string;
+  passwordHash?: string;
+  passwordSalt?: string;
+  /** Legacy field migrated automatically on first verification */
+  password?: string;
   full_name?: string;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) {
+    return new Uint8Array(0);
+  }
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < hex.length; i += 2) {
+    out[i / 2] = Number.parseInt(hex.slice(i, i + 2), 16);
+  }
+  return out;
+}
+
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length === 0 || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+function generateRandomHex(byteLength = 16): string {
+  const bytes = new Uint8Array(byteLength);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return bytesToHex(bytes);
+}
+
+function generateLocalUserId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `local-${crypto.randomUUID()}`;
+  }
+  return `local-${generateRandomHex(16)}`;
+}
+
+async function derivePasswordHashHex(password: string, saltHex: string): Promise<string> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    throw new Error('Web Crypto API unavailable for local password hashing.');
+  }
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const saltBytes = hexToBytes(saltHex);
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes.buffer as ArrayBuffer,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return bytesToHex(new Uint8Array(derivedBits));
+}
+
+async function createHashedPassword(
+  password: string
+): Promise<{ passwordHash: string; passwordSalt: string }> {
+  const passwordSalt = generateRandomHex(16);
+  const passwordHash = await derivePasswordHashHex(password, passwordSalt);
+  return { passwordHash, passwordSalt };
+}
+
+async function verifyRecordPassword(
+  record: MockUserRecord,
+  candidatePassword: string
+): Promise<{ valid: boolean; needsMigration: boolean }> {
+  if (record.passwordHash && record.passwordSalt) {
+    const candidateHex = await derivePasswordHashHex(candidatePassword, record.passwordSalt);
+    const valid = timingSafeEqualBytes(
+      hexToBytes(candidateHex),
+      hexToBytes(record.passwordHash)
+    );
+    return { valid, needsMigration: false };
+  }
+  if (typeof record.password === 'string' && record.password.length > 0) {
+    const encoder = new TextEncoder();
+    const a = encoder.encode(record.password);
+    const b = encoder.encode(candidatePassword);
+    return { valid: timingSafeEqualBytes(a, b), needsMigration: true };
+  }
+  return { valid: false, needsMigration: false };
 }
 
 function readMockUsers(): MockUserRecord[] {
   try {
     const raw = window.localStorage.getItem(MOCK_USERS_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is MockUserRecord =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as MockUserRecord).id === 'string' &&
+        typeof (item as MockUserRecord).email === 'string'
+    );
   } catch {
     return [];
   }
@@ -44,7 +153,8 @@ function readMockUsers(): MockUserRecord[] {
 
 function writeMockUsers(users: MockUserRecord[]): void {
   try {
-    window.localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(users));
+    const sanitized = users.map(({ password: _legacy, ...safeRecord }) => safeRecord);
+    window.localStorage.setItem(MOCK_USERS_KEY, JSON.stringify(sanitized));
   } catch {
     // Ignore storage errors
   }
@@ -69,8 +179,8 @@ function buildMockSession(userRecord: MockUserRecord): Session {
   };
 
   return {
-    access_token: `mock-access-token-${userRecord.id}`,
-    refresh_token: `mock-refresh-token-${userRecord.id}`,
+    access_token: `local-at-${generateRandomHex(24)}`,
+    refresh_token: `local-rt-${generateRandomHex(24)}`,
     expires_in: 3600,
     expires_at: now + 3600,
     token_type: 'bearer',
@@ -82,16 +192,6 @@ function createMockSupabaseClient(): SupabaseClient {
   type AuthListener = (event: AuthChangeEvent, session: Session | null) => void;
   const listeners = new Set<AuthListener>();
 
-  const loadSession = (): Session | null => {
-    try {
-      const raw = window.localStorage.getItem(MOCK_SESSION_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw) as Session;
-    } catch {
-      return null;
-    }
-  };
-
   const persistSession = (session: Session | null) => {
     try {
       if (session) {
@@ -101,6 +201,34 @@ function createMockSupabaseClient(): SupabaseClient {
       }
     } catch {
       // Ignore storage errors
+    }
+  };
+
+  const loadSession = (): Session | null => {
+    try {
+      const raw = window.localStorage.getItem(MOCK_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<Session> | null;
+      if (
+        !parsed ||
+        typeof parsed !== 'object' ||
+        !parsed.user ||
+        typeof parsed.user.id !== 'string' ||
+        typeof parsed.user.email !== 'string' ||
+        typeof parsed.expires_at !== 'number'
+      ) {
+        persistSession(null);
+        return null;
+      }
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (nowSeconds >= parsed.expires_at) {
+        persistSession(null);
+        return null;
+      }
+      return parsed as Session;
+    } catch {
+      persistSession(null);
+      return null;
     }
   };
 
@@ -124,7 +252,7 @@ function createMockSupabaseClient(): SupabaseClient {
       return {
         data: {
           subscription: {
-            id: `mock-sub-${Date.now()}`,
+            id: `mock-sub-${generateRandomHex(8)}`,
             callback,
             unsubscribe: () => {
               listeners.delete(callback);
@@ -139,15 +267,17 @@ function createMockSupabaseClient(): SupabaseClient {
       const users = readMockUsers();
       let record = users.find((u) => u.email.toLowerCase() === normalizedEmail);
 
-      // If no users have been registered yet in this browser, allow immediate local login
+      // If no users have been registered yet in this browser, allow immediate local setup with hashed password
       if (!record && users.length === 0) {
+        const { passwordHash, passwordSalt } = await createHashedPassword(password);
         record = {
-          id: `local-${Date.now()}`,
+          id: generateLocalUserId(),
           email: email.trim(),
-          password,
+          passwordHash,
+          passwordSalt,
         };
         writeMockUsers([record]);
-      } else if (!record || record.password !== password) {
+      } else if (!record) {
         return {
           data: { user: null, session: null },
           error: {
@@ -156,6 +286,25 @@ function createMockSupabaseClient(): SupabaseClient {
             status: 400,
           } as unknown as AuthError,
         };
+      } else {
+        const check = await verifyRecordPassword(record, password);
+        if (!check.valid) {
+          return {
+            data: { user: null, session: null },
+            error: {
+              name: 'AuthApiError',
+              message: 'Invalid login credentials',
+              status: 400,
+            } as unknown as AuthError,
+          };
+        }
+        if (check.needsMigration) {
+          const { passwordHash, passwordSalt } = await createHashedPassword(password);
+          const migrated = users.map((u) =>
+            u.id === record!.id ? { id: u.id, email: u.email, full_name: u.full_name, passwordHash, passwordSalt } : u
+          );
+          writeMockUsers(migrated);
+        }
       }
 
       const session = buildMockSession(record);
@@ -189,10 +338,12 @@ function createMockSupabaseClient(): SupabaseClient {
         };
       }
 
+      const { passwordHash, passwordSalt } = await createHashedPassword(password);
       const record: MockUserRecord = {
-        id: `local-${Date.now()}`,
+        id: generateLocalUserId(),
         email: email.trim(),
-        password,
+        passwordHash,
+        passwordSalt,
         full_name: options?.data?.full_name,
       };
       writeMockUsers([...users, record]);
@@ -218,21 +369,30 @@ function createMockSupabaseClient(): SupabaseClient {
 
     async updateUser({ password }: { password?: string }) {
       const current = loadSession();
-      if (current && password) {
+      if (!current) {
+        return {
+          data: { user: null },
+          error: {
+            name: 'AuthSessionMissingError',
+            message: 'Auth session missing',
+            status: 401,
+          } as unknown as AuthError,
+        };
+      }
+
+      if (password) {
+        const { passwordHash, passwordSalt } = await createHashedPassword(password);
         const users = readMockUsers();
         const updated = users.map((u) =>
           u.email.toLowerCase() === (current.user.email || '').toLowerCase()
-            ? { ...u, password }
+            ? { id: u.id, email: u.email, full_name: u.full_name, passwordHash, passwordSalt }
             : u
         );
         writeMockUsers(updated);
       }
-      const fallbackUser: User =
-        current?.user ??
-        buildMockSession({ id: `local-${Date.now()}`, email: 'analista@sapbasis.local', password: '' })
-          .user;
+
       return {
-        data: { user: fallbackUser },
+        data: { user: current.user },
         error: null as AuthError | null,
       };
     },

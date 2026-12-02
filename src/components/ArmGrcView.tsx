@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Eraser, FileInput, FileText, KeyRound, Send, X } from 'lucide-react';
 import { ArmFormState, ArmRequestType } from '../types/sapLogs';
 import {
@@ -11,10 +11,15 @@ import {
   generateSncString,
   validateArmForm,
 } from '../utils/logGenerators';
+import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
+import {
+  PlaceholderWarningBanner,
+  formatPlaceholderWarningDetails,
+} from './PlaceholderWarningBanner';
 
 interface ArmGrcViewProps {
   signature: string;
@@ -49,10 +54,62 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   );
   const [output, setOutput] = useState('');
   const [lastActionLabel, setLastActionLabel] = useState<string | undefined>(undefined);
+  const [lastActionMode, setLastActionMode] = useState<
+    'log' | 'anexo' | 'servnow' | 'encerramento' | 'snc' | null
+  >(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [activeCalendar, setActiveCalendar] = useState<'de' | 'ate' | null>(null);
   const deContainerRef = useRef<HTMLDivElement>(null);
   const ateContainerRef = useRef<HTMLDivElement>(null);
+
+  const getArmIncompleteFields = (
+    currentForm: ArmFormState,
+    mode: 'log' | 'anexo' | 'servnow' | 'encerramento' | 'snc' | null
+  ): string[] => {
+    if (!mode || mode === 'snc') return [];
+    const missing: string[] = [];
+
+    if (mode === 'servnow') {
+      if (!currentForm.aprovador1.trim()) missing.push('1º Aprovador');
+      if (!currentForm.aprovador2.trim()) missing.push('2º Aprovador');
+    }
+
+    if (mode === 'log' || mode === 'anexo' || mode === 'servnow') {
+      if (currentForm.requestType === 'Delegação de aprovações') {
+        if (!currentForm.nomeAtualAprovadorCargo.trim()) missing.push('Nome Atual aprovador/Cargo');
+        if (!currentForm.nomeNovoAprovadorCargo.trim()) missing.push('Nome Novo aprovador/cargo');
+      } else {
+        if (!currentForm.cargo.trim()) missing.push('Cargo');
+        if (!currentForm.departamento.trim()) missing.push('Departamento');
+        if (currentForm.requestType === 'Criação de usuário' && !currentForm.usuarioCopiaSap.trim()) {
+          missing.push('Usuário Copia SAP');
+        }
+      }
+
+      if (currentForm.porData && (!currentForm.dataDe.trim() || !currentForm.dataAte.trim())) {
+        missing.push('Período (De/Até)');
+      }
+      if (currentForm.emDias && !currentForm.dias.trim()) {
+        missing.push('Dias');
+      }
+    }
+
+    return missing;
+  };
+
+  const placeholderCheck = useMemo(() => {
+    if (!output.trim()) {
+      return { tokens: [], missingFields: [] };
+    }
+    return detectUnfilledPlaceholders(
+      output,
+      signature,
+      getArmIncompleteFields(form, lastActionMode)
+    );
+  }, [output, signature, form, lastActionMode]);
+
+  const hasPlaceholderWarning =
+    placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
   useEffect(() => {
     saveDraft(DRAFT_KEYS.ARM_GRC, form);
@@ -115,6 +172,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
     setOutput(generated);
     setLastActionLabel(label);
+    setLastActionMode(mode);
 
     onLogGenerated({
       area: 'ARM',
@@ -125,7 +183,26 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       content: generated,
     });
 
+    const immediateCheck = detectUnfilledPlaceholders(
+      generated,
+      signature,
+      getArmIncompleteFields(form, mode)
+    );
+    const hasImmediateWarning =
+      immediateCheck.tokens.length > 0 || immediateCheck.missingFields.length > 0;
+
     const copied = await copyTextToClipboard(generated);
+    if (hasImmediateWarning) {
+      onNotify(
+        'warning',
+        copied
+          ? `${label} copiado com placeholders em aberto`
+          : `${label} gerado com placeholders em aberto`,
+        `${formatPlaceholderWarningDetails(immediateCheck)}. Revise antes de enviar.`
+      );
+      return;
+    }
+
     if (copied) {
       onNotify(
         'success',
@@ -138,6 +215,18 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     onNotify('success', `${label} gerado`, 'Pronto para visualização e cópia.');
   };
 
+  const handleCopyConsole = () => {
+    if (hasPlaceholderWarning) {
+      onNotify(
+        'warning',
+        'Atenção: log copiado com placeholders em aberto',
+        `${formatPlaceholderWarningDetails(placeholderCheck)}. Confira antes de colar no ServiceNow ou Outlook.`
+      );
+      return;
+    }
+    onNotify('success', 'Log copiado', 'Conteúdo copiado para a área de transferência.');
+  };
+
   const handleClear = () => {
     clearDraft(DRAFT_KEYS.ARM_GRC);
     setForm((prev) => ({
@@ -146,6 +235,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     }));
     setOutput('');
     setLastActionLabel(undefined);
+    setLastActionMode(null);
     setMissingFields([]);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho ARM reiniciados.');
   };
@@ -918,14 +1008,16 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             </button>
           </div>
 
+          <PlaceholderWarningBanner check={placeholderCheck} />
+
           <LogConsole
             title="Saída do Log (ARM)"
             actionLabel={lastActionLabel}
             value={output}
             onChange={setOutput}
-            onCopy={() =>
-              onNotify('success', 'Log copiado', 'Conteúdo copiado para a área de transferência.')
-            }
+            onCopy={handleCopyConsole}
+            highlightPlaceholders
+            signatureToIgnore={signature}
             emptyHint="Preencha os dados do chamado e clique em Gerar Log Anexo, Gerar Log GRC, Gerar Log Serv. Now ou Gerar SNC."
           />
         </div>
