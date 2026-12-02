@@ -5,7 +5,7 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-const REFERENCED_AISTUDIO_ASSETS = new Set(['SAP_Logo_-_Colored_-_32x32_3644d71f.png']);
+const REFERENCED_AISTUDIO_ASSETS = new Set<string>();
 
 export default defineConfig(() => {
   const rootDir = import.meta.dirname;
@@ -18,15 +18,15 @@ export default defineConfig(() => {
         includeAssets: [
           'favicon.ico',
           'apple-touch-icon.png',
-          'icon.svg',
+          'basis-logo.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
         ],
         manifest: {
           id: '/',
-          name: 'SAP Basis — Gerador de Logs',
-          short_name: 'SAP Basis',
+          name: 'BASIS',
+          short_name: 'BASIS',
           description:
             'Gerador corporativo de logs ARM, BRM e comunicações padrão para analistas SAP Basis.',
           theme_color: '#003865',

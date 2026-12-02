@@ -655,13 +655,13 @@ export default function App() {
           <button
             type="button"
             onClick={() => setRoute('hub')}
-            aria-label="SAP Basis - Logs"
+            aria-label="BASIS - Painel"
             className="inline-flex items-center shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
           >
             <img
-              src="/assets/aistudio/SAP_Logo_-_Colored_-_32x32_3644d71f.png"
-              alt="SAP"
-              className="h-8 w-8 object-contain"
+              src="/basis-logo.png"
+              alt="BASIS"
+              className="h-11 w-11 object-contain"
             />
           </button>
 
