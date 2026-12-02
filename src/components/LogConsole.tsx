@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Check, Copy, Download, Edit3, Eye } from 'lucide-react';
 
 interface LogConsoleProps {
@@ -28,16 +28,27 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
 
-  const lines = value ? value.split('\n') : [];
+  const deferredValue = useDeferredValue(value);
+  const lines = useMemo(
+    () => (!isEditing && deferredValue ? deferredValue.split('\n') : []),
+    [isEditing, deferredValue]
+  );
   const charCount = value.length;
-  const lineCount = lines.length;
+  const lineCount = useMemo(() => {
+    if (!value) return 0;
+    let count = 1;
+    for (let i = 0; i < value.length; i += 1) {
+      if (value.charCodeAt(i) === 10) count += 1;
+    }
+    return count;
+  }, [value]);
 
   const sigTrimmed = signatureToIgnore?.trim() || '';
-  const trimmedEndValue = value.trimEnd();
+  const trimmedEndValue = deferredValue.trimEnd();
   const bodyEndOffset =
     highlightPlaceholders && sigTrimmed && trimmedEndValue.endsWith(sigTrimmed)
       ? trimmedEndValue.length - sigTrimmed.length
-      : value.length;
+      : deferredValue.length;
 
   const renderLineContent = (line: string, lineStartOffset: number) => {
     if (line === '') return '\u00A0';

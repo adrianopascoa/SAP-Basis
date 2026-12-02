@@ -30,6 +30,35 @@ export function loadDraft<T extends object>(
   }
 }
 
+const pendingDraftTimers = new Map<string, number>();
+const pendingDraftWrites = new Map<string, { data: unknown; storage: Pick<Storage, 'setItem'> }>();
+let flushListenerAttached = false;
+
+export function flushPendingDraftSaves(): void {
+  if (typeof window !== 'undefined') {
+    pendingDraftTimers.forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+  }
+  pendingDraftTimers.clear();
+
+  pendingDraftWrites.forEach(({ data, storage }, key) => {
+    saveDraft(key, data, storage);
+  });
+  pendingDraftWrites.clear();
+}
+
+function ensureFlushListener(): void {
+  if (flushListenerAttached || typeof window === 'undefined') return;
+  flushListenerAttached = true;
+  window.addEventListener('pagehide', flushPendingDraftSaves);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushPendingDraftSaves();
+    }
+  });
+}
+
 export function saveDraft<T>(
   key: string,
   data: T,
@@ -45,12 +74,51 @@ export function saveDraft<T>(
   }
 }
 
+export function saveDraftDebounced<T>(
+  key: string,
+  data: T,
+  delayMs = 250,
+  storage: Pick<Storage, 'setItem'> | null = typeof window !== 'undefined'
+    ? window.sessionStorage
+    : null
+): void {
+  if (!storage) return;
+  if (typeof window === 'undefined') {
+    saveDraft(key, data, storage);
+    return;
+  }
+
+  ensureFlushListener();
+  const prevTimer = pendingDraftTimers.get(key);
+  if (prevTimer !== undefined) {
+    window.clearTimeout(prevTimer);
+  }
+
+  pendingDraftWrites.set(key, { data, storage });
+  const timerId = window.setTimeout(() => {
+    pendingDraftTimers.delete(key);
+    const pending = pendingDraftWrites.get(key);
+    if (pending) {
+      pendingDraftWrites.delete(key);
+      saveDraft(key, pending.data, pending.storage);
+    }
+  }, delayMs);
+  pendingDraftTimers.set(key, timerId);
+}
+
 export function clearDraft(
   key: string,
   storage: Pick<Storage, 'removeItem'> | null = typeof window !== 'undefined'
     ? window.sessionStorage
     : null
 ): void {
+  const prevTimer = pendingDraftTimers.get(key);
+  if (prevTimer !== undefined && typeof window !== 'undefined') {
+    window.clearTimeout(prevTimer);
+  }
+  pendingDraftTimers.delete(key);
+  pendingDraftWrites.delete(key);
+
   if (!storage) return;
   try {
     storage.removeItem(key);
@@ -64,6 +132,14 @@ export function clearAllDrafts(
     ? window.sessionStorage
     : null
 ): void {
+  if (typeof window !== 'undefined') {
+    pendingDraftTimers.forEach((timerId) => {
+      window.clearTimeout(timerId);
+    });
+  }
+  pendingDraftTimers.clear();
+  pendingDraftWrites.clear();
+
   if (!storage) return;
   Object.values(DRAFT_KEYS).forEach((key) => {
     clearDraft(key, storage);

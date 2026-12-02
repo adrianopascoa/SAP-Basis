@@ -31,6 +31,7 @@ interface HubViewProps {
   signature: string;
   onSaveSignature: (next: string) => void;
   onNavigate: (route: AppRoute) => void;
+  onPrefetchRoute?: (route: AppRoute) => void;
   onOpenGeneralLog: (templateId: GeneralLogId) => void;
   onCreateCustomGeneralLog: () => void;
   favoriteGeneralIds: string[];
@@ -72,6 +73,7 @@ export const HubView: React.FC<HubViewProps> = ({
   signature,
   onSaveSignature,
   onNavigate,
+  onPrefetchRoute,
   onOpenGeneralLog,
   onCreateCustomGeneralLog,
   favoriteGeneralIds,
@@ -215,6 +217,8 @@ export const HubView: React.FC<HubViewProps> = ({
                   key={mod.route}
                   type="button"
                   onClick={() => onNavigate(mod.route)}
+                  onMouseEnter={() => onPrefetchRoute?.(mod.route)}
+                  onFocus={() => onPrefetchRoute?.(mod.route)}
                   className={`group text-left p-3.5 rounded border flex flex-col justify-between gap-2 ${
                     mod.isPrimary
                       ? 'bg-[#F8FAFF] border-[#CBD5E1] hover:border-[#0F62FE] hover:bg-[#E8F0FE]'
@@ -255,6 +259,8 @@ export const HubView: React.FC<HubViewProps> = ({
                   key={mod.route}
                   type="button"
                   onClick={() => onNavigate(mod.route)}
+                  onMouseEnter={() => onPrefetchRoute?.(mod.route)}
+                  onFocus={() => onPrefetchRoute?.(mod.route)}
                   className={`group text-left p-3.5 rounded border flex flex-col justify-between gap-2 ${
                     mod.isPrimary
                       ? 'sm:col-span-2 bg-[#F8FAFF] border-[#CBD5E1] hover:border-[#0F62FE] hover:bg-[#E8F0FE]'
@@ -308,6 +314,8 @@ export const HubView: React.FC<HubViewProps> = ({
                 type="button"
                 aria-haspopup="listbox"
                 aria-expanded={isGeneralMenuOpen}
+                onMouseEnter={() => onPrefetchRoute?.('logs-gerais')}
+                onFocus={() => onPrefetchRoute?.('logs-gerais')}
                 onClick={() => setIsGeneralMenuOpen((prev) => !prev)}
                 className="w-full inline-flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-white bg-[#003865] hover:bg-[#002241] rounded transition-colors"
               >
@@ -609,6 +617,8 @@ export const HubView: React.FC<HubViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('historico')}
+                  onMouseEnter={() => onPrefetchRoute?.('historico')}
+                  onFocus={() => onPrefetchRoute?.('historico')}
                   className="text-xs font-semibold text-[#0070F2] hover:underline whitespace-nowrap shrink-0"
                 >
                   Ver histórico

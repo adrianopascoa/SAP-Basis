@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 export interface ToastAction {
@@ -13,6 +13,38 @@ export interface ToastMessage {
   description?: string;
   action?: ToastAction;
 }
+
+type ToastListener = (toast: ToastMessage | null) => void;
+const toastListeners = new Set<ToastListener>();
+
+export function publishToast(
+  type: ToastMessage['type'],
+  title: string,
+  description?: string,
+  action?: ToastAction
+): void {
+  const nextToast: ToastMessage = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type,
+    title,
+    description,
+    action,
+  };
+  toastListeners.forEach((listener) => listener(nextToast));
+}
+
+export const ToastHost: React.FC = () => {
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  useEffect(() => {
+    toastListeners.add(setToast);
+    return () => {
+      toastListeners.delete(setToast);
+    };
+  }, []);
+
+  return <Toast toast={toast} onDismiss={() => setToast(null)} />;
+};
 
 interface ToastProps {
   toast: ToastMessage | null;

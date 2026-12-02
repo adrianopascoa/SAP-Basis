@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, Search, Trash2, Upload } from 'lucide-react';
 import { LogHistoryEntry } from '../types/sapLogs';
 import { MAX_HISTORY_ENTRIES, parseImportedHistoryBackup } from '../utils/storageValidation';
 
 const ITEMS_PER_PAGE = 25;
 const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
+const HISTORY_DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
 
 interface HistoryViewProps {
   entries: LogHistoryEntry[];
@@ -49,19 +53,21 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const deferredQuery = useDeferredValue(query);
+
   const filtered = useMemo(() => {
+    const trimmed = deferredQuery.trim().toLowerCase();
     return entries.filter((item) => {
       if (areaFilter !== 'ALL' && item.area !== areaFilter) return false;
-      if (!query.trim()) return true;
-      const q = query.toLowerCase();
+      if (!trimmed) return true;
       return (
-        item.chamado.toLowerCase().includes(q) ||
-        item.solicitante.toLowerCase().includes(q) ||
-        item.actionLabel.toLowerCase().includes(q) ||
-        item.content.toLowerCase().includes(q)
+        item.chamado.toLowerCase().includes(trimmed) ||
+        item.solicitante.toLowerCase().includes(trimmed) ||
+        item.actionLabel.toLowerCase().includes(trimmed) ||
+        item.content.toLowerCase().includes(trimmed)
       );
     });
-  }, [entries, areaFilter, query]);
+  }, [entries, areaFilter, deferredQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
 
@@ -303,10 +309,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         <span className="font-mono text-[#1E293B]">{entry.chamado || 'Sem chamado'}</span>
                         <span aria-hidden="true">·</span>
                         <span className="tabular-nums">
-                          {new Date(entry.createdAt).toLocaleString('pt-BR', {
-                            dateStyle: 'short',
-                            timeStyle: 'short',
-                          })}
+                          {HISTORY_DATE_FORMATTER.format(new Date(entry.createdAt))}
                         </span>
                       </div>
                       <p className="text-sm font-medium text-[#1E293B] truncate mt-0.5">

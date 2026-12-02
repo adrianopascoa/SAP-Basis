@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Eraser, FileInput, FileText, KeyRound, Send, X } from 'lucide-react';
 import { ArmFormState, ArmRequestType } from '../types/sapLogs';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../utils/logGenerators';
 import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
+import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
 import {
@@ -97,22 +97,24 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     return missing;
   };
 
+  const deferredOutput = useDeferredValue(output);
+
   const placeholderCheck = useMemo(() => {
-    if (!output.trim()) {
+    if (!deferredOutput.trim()) {
       return { tokens: [], missingFields: [] };
     }
     return detectUnfilledPlaceholders(
-      output,
+      deferredOutput,
       signature,
       getArmIncompleteFields(form, lastActionMode)
     );
-  }, [output, signature, form, lastActionMode]);
+  }, [deferredOutput, signature, form, lastActionMode]);
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
   useEffect(() => {
-    saveDraft(DRAFT_KEYS.ARM_GRC, form);
+    saveDraftDebounced(DRAFT_KEYS.ARM_GRC, form);
   }, [form]);
 
   const updateField = <K extends keyof ArmFormState>(key: K, value: ArmFormState[K]) => {

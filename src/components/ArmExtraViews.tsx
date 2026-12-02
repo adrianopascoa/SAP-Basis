@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Eraser, FileText, MailCheck, Plus, Send, Trash2, X } from 'lucide-react';
 import {
   ArmLegadosState,
@@ -15,7 +15,7 @@ import {
 } from '../utils/logGenerators';
 import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
+import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import {
   PlaceholderWarningBanner,
@@ -66,7 +66,7 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
   const [lastMode, setLastMode] = useState<'log' | 'anexo' | 'email' | null>(null);
 
   useEffect(() => {
-    saveDraft(DRAFT_KEYS.ARM_LEGADOS, form);
+    saveDraftDebounced(DRAFT_KEYS.ARM_LEGADOS, form);
   }, [form]);
 
   const getLegadosIncomplete = (
@@ -83,10 +83,12 @@ export const ArmLegadosView: React.FC<ExtraViewBaseProps> = ({
     return missing;
   };
 
+  const deferredOutput = useDeferredValue(output);
+
   const placeholderCheck = useMemo(() => {
-    if (!output.trim()) return { tokens: [], missingFields: [] };
-    return detectUnfilledPlaceholders(output, signature, getLegadosIncomplete(form, lastMode));
-  }, [output, signature, form, lastMode]);
+    if (!deferredOutput.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(deferredOutput, signature, getLegadosIncomplete(form, lastMode));
+  }, [deferredOutput, signature, form, lastMode]);
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
@@ -429,7 +431,7 @@ export const ArmMultiploView: React.FC<ExtraViewBaseProps> = ({
   const [actionLabel, setActionLabel] = useState<string | undefined>();
 
   useEffect(() => {
-    saveDraft(DRAFT_KEYS.ARM_MULTIPLO, form);
+    saveDraftDebounced(DRAFT_KEYS.ARM_MULTIPLO, form);
   }, [form]);
 
   const getMultiploIncomplete = (current: ArmMultiploState): string[] => {
@@ -444,10 +446,12 @@ export const ArmMultiploView: React.FC<ExtraViewBaseProps> = ({
     return missing;
   };
 
+  const deferredOutput = useDeferredValue(output);
+
   const placeholderCheck = useMemo(() => {
-    if (!output.trim()) return { tokens: [], missingFields: [] };
-    return detectUnfilledPlaceholders(output, signature, getMultiploIncomplete(form));
-  }, [output, signature, form]);
+    if (!deferredOutput.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(deferredOutput, signature, getMultiploIncomplete(form));
+  }, [deferredOutput, signature, form]);
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
@@ -817,7 +821,7 @@ export const EncerramentoStandaloneView: React.FC<EncerramentoViewProps> = ({
   const [output, setOutput] = useState('');
 
   useEffect(() => {
-    saveDraft(draftKey, form);
+    saveDraftDebounced(draftKey, form);
   }, [draftKey, form]);
 
   const getEncerramentoIncomplete = (current: EncerramentoStandaloneState): string[] => {
@@ -831,10 +835,12 @@ export const EncerramentoStandaloneView: React.FC<EncerramentoViewProps> = ({
     return missing;
   };
 
+  const deferredOutput = useDeferredValue(output);
+
   const placeholderCheck = useMemo(() => {
-    if (!output.trim()) return { tokens: [], missingFields: [] };
-    return detectUnfilledPlaceholders(output, signature, getEncerramentoIncomplete(form));
-  }, [output, signature, form, modulo]);
+    if (!deferredOutput.trim()) return { tokens: [], missingFields: [] };
+    return detectUnfilledPlaceholders(deferredOutput, signature, getEncerramentoIncomplete(form));
+  }, [deferredOutput, signature, form, modulo]);
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;

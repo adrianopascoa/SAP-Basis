@@ -1,6 +1,6 @@
 import { CustomGeneralLogTemplate, ImportantLinkItem, LogHistoryEntry } from '../types/sapLogs';
 
-export const MAX_HISTORY_ENTRIES = 500;
+export const MAX_HISTORY_ENTRIES = 100;
 const MAX_FAVORITE_IDS = 200;
 const MAX_CUSTOM_TEMPLATES = 100;
 const MAX_CUSTOM_LINKS = 100;

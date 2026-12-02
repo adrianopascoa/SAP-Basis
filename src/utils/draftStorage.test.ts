@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clearAllDrafts, clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from './draftStorage';
+import {
+  clearAllDrafts,
+  clearDraft,
+  DRAFT_KEYS,
+  flushPendingDraftSaves,
+  loadDraft,
+  saveDraft,
+  saveDraftDebounced,
+} from './draftStorage';
 
 function createMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -64,4 +72,57 @@ test('clearDraft and clearAllDrafts remove persisted drafts cleanly', () => {
   clearAllDrafts(storage);
   assert.equal(storage.getItem(DRAFT_KEYS.BRM_MANUTENCAO), null);
   assert.equal(storage.getItem(DRAFT_KEYS.LOGS_GERAIS), null);
+});
+
+test('saveDraftDebounced batches writes and flushes or cancels cleanly', () => {
+  const storage = createMemoryStorage();
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  const originalDocument = (globalThis as { document?: unknown }).document;
+  const clearedTimers: number[] = [];
+  let nextTimerId = 1;
+  const scheduledCallbacks = new Map<number, () => void>();
+
+  (globalThis as { window?: unknown }).window = {
+    setTimeout(fn: () => void) {
+      const id = nextTimerId++;
+      scheduledCallbacks.set(id, fn);
+      return id;
+    },
+    clearTimeout(id: number) {
+      clearedTimers.push(id);
+      scheduledCallbacks.delete(id);
+    },
+    addEventListener() {},
+  };
+  (globalThis as { document?: unknown }).document = {
+    addEventListener() {},
+    visibilityState: 'visible',
+  };
+
+  try {
+    saveDraftDebounced(DRAFT_KEYS.LOGS_GERAIS, { step: 1 }, 250, storage);
+    saveDraftDebounced(DRAFT_KEYS.LOGS_GERAIS, { step: 2 }, 250, storage);
+
+    assert.equal(storage.getItem(DRAFT_KEYS.LOGS_GERAIS), null);
+    assert.equal(clearedTimers.length, 1);
+
+    flushPendingDraftSaves();
+    assert.deepEqual(loadDraft(DRAFT_KEYS.LOGS_GERAIS, { step: 0 }, storage), { step: 2 });
+
+    saveDraftDebounced(DRAFT_KEYS.ARM_GRC, { chamado: 'RITM99' }, 250, storage);
+    clearDraft(DRAFT_KEYS.ARM_GRC, storage);
+    flushPendingDraftSaves();
+    assert.equal(storage.getItem(DRAFT_KEYS.ARM_GRC), null);
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+    if (originalDocument === undefined) {
+      delete (globalThis as { document?: unknown }).document;
+    } else {
+      (globalThis as { document?: unknown }).document = originalDocument;
+    }
+  }
 });

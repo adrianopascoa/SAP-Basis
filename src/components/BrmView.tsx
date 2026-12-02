@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
 import { BrmFormState } from '../types/sapLogs';
 import {
@@ -11,7 +11,7 @@ import {
 } from '../utils/logGenerators';
 import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
+import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import {
   PlaceholderWarningBanner,
@@ -71,22 +71,24 @@ export const BrmView: React.FC<BrmViewProps> = ({
     return missing;
   };
 
+  const deferredOutput = useDeferredValue(output);
+
   const placeholderCheck = useMemo(() => {
-    if (!output.trim()) {
+    if (!deferredOutput.trim()) {
       return { tokens: [], missingFields: [] };
     }
     return detectUnfilledPlaceholders(
-      output,
+      deferredOutput,
       signature,
       getBrmIncompleteFields(form, lastActionMode)
     );
-  }, [output, signature, form, lastActionMode]);
+  }, [deferredOutput, signature, form, lastActionMode]);
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
 
   useEffect(() => {
-    saveDraft(draftKey, form);
+    saveDraftDebounced(draftKey, form);
   }, [draftKey, form]);
 
   const updateField = <K extends keyof BrmFormState>(key: K, value: BrmFormState[K]) => {

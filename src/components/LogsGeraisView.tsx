@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -30,7 +30,7 @@ import {
   getTimeOfDayGreeting,
 } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { clearDraft, DRAFT_KEYS, loadDraft, saveDraft } from '../utils/draftStorage';
+import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
 import {
@@ -142,7 +142,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
   }, [isTemplateMenuOpen]);
 
   useEffect(() => {
-    saveDraft(DRAFT_KEYS.LOGS_GERAIS, {
+    saveDraftDebounced(DRAFT_KEYS.LOGS_GERAIS, {
       values,
       customFieldValues,
       greetingMode,
@@ -225,6 +225,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       });
 
   const displayOutput = manualOutput !== null ? manualOutput : generatedPreview;
+  const deferredDisplayOutput = useDeferredValue(displayOutput);
 
   const emptyFieldLabels = useMemo(() => {
     if (activeCustom) {
@@ -237,8 +238,8 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
   }, [activeCustom, activeBuiltIn, customFieldValues, customVariables, values]);
 
   const placeholderCheck = useMemo(
-    () => detectUnfilledPlaceholders(displayOutput, signature, emptyFieldLabels),
-    [displayOutput, signature, emptyFieldLabels]
+    () => detectUnfilledPlaceholders(deferredDisplayOutput, signature, emptyFieldLabels),
+    [deferredDisplayOutput, signature, emptyFieldLabels]
   );
 
   const hasPlaceholderWarning =

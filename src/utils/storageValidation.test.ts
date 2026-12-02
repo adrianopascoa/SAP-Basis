@@ -47,8 +47,8 @@ test('parseStoredHistory accepts valid entries and rejects corrupted/non-array p
   assert.equal(parsed[0].id, '1');
 });
 
-test('MAX_HISTORY_ENTRIES supports expanded storage and parseImportedHistoryBackup + mergeHistoryEntries handle backups safely', () => {
-  assert.ok(MAX_HISTORY_ENTRIES >= 200);
+test('MAX_HISTORY_ENTRIES supports 100 entries and parseImportedHistoryBackup + mergeHistoryEntries handle backups safely', () => {
+  assert.equal(MAX_HISTORY_ENTRIES, 100);
 
   const invalid = parseImportedHistoryBackup('{bad json');
   assert.ok(invalid.error);

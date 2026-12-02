@@ -22,12 +22,13 @@ import {
 } from './utils/storageValidation';
 import { clearAllDrafts } from './utils/draftStorage';
 import { copyTextToClipboard } from './utils/clipboard';
+import { prefetchRoute } from './utils/routePrefetch';
 import { useTheme } from './hooks/useTheme';
 import { HubView } from './components/HubView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { ThemeToggle } from './components/ThemeToggle';
-import { Toast, ToastAction, ToastMessage } from './components/Toast';
+import { ToastAction, ToastHost, ToastMessage, publishToast } from './components/Toast';
 
 const ArmGrcView = lazy(() =>
   import('./components/ArmGrcView').then((m) => ({ default: m.ArmGrcView }))
@@ -221,8 +222,11 @@ export default function App() {
 
   const [pendingOpenCreateCustom, setPendingOpenCreateCustom] = useState(false);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
   const { theme, toggleTheme } = useTheme();
+  const historyRef = useRef<LogHistoryEntry[]>(history);
+  historyRef.current = history;
+  const customImportantLinksRef = useRef<ImportantLinkItem[]>(customImportantLinks);
+  customImportantLinksRef.current = customImportantLinks;
 
   useEffect(() => {
     let isMounted = true;
@@ -301,9 +305,9 @@ export default function App() {
   const [showRouteProgress, setShowRouteProgress] = useState(false);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (prevRouteRef.current !== route) {
       prevRouteRef.current = route;
+      window.scrollTo({ top: 0, behavior: 'auto' });
       setProgressKey((k) => k + 1);
       setShowRouteProgress(true);
     }
@@ -311,22 +315,9 @@ export default function App() {
 
   useEffect(() => {
     if (!showRouteProgress) return;
-    const timer = window.setTimeout(() => setShowRouteProgress(false), 700);
+    const timer = window.setTimeout(() => setShowRouteProgress(false), 380);
     return () => window.clearTimeout(timer);
   }, [showRouteProgress, progressKey]);
-
-  useEffect(() => {
-    if (!session) return;
-    const timer = window.setTimeout(() => {
-      void import('./components/ArmGrcView');
-      void import('./components/ArmExtraViews');
-      void import('./components/BrmView');
-      void import('./components/LogsGeraisView');
-      void import('./components/HistoryView');
-      void import('./components/LinksView');
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [session]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -376,12 +367,38 @@ export default function App() {
     }
   }, [signature]);
 
+  const didMountHistoryRef = useRef(false);
+
   useEffect(() => {
-    try {
-      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
-    } catch {
-      // Ignore storage quota errors
+    if (!didMountHistoryRef.current) {
+      didMountHistoryRef.current = true;
+      return;
     }
+
+    const persistHistory = () => {
+      try {
+        window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(historyRef.current));
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+
+    const timer = window.setTimeout(persistHistory, 250);
+    const handleVisibilityOrPageHide = () => {
+      if (document.visibilityState === 'hidden') {
+        window.clearTimeout(timer);
+        persistHistory();
+      }
+    };
+
+    window.addEventListener('pagehide', persistHistory);
+    document.addEventListener('visibilitychange', handleVisibilityOrPageHide);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', persistHistory);
+      document.removeEventListener('visibilitychange', handleVisibilityOrPageHide);
+    };
   }, [history]);
 
   useEffect(() => {
@@ -421,21 +438,18 @@ export default function App() {
       description?: string,
       action?: ToastAction
     ) => {
-      setToast({
-        id: `${Date.now()}`,
-        type,
-        title,
-        description,
-        action,
-      });
+      publishToast(type, title, description, action);
     },
     []
   );
 
-  const handleSaveSignature = (next: string) => {
-    setSignature(next);
-    notify('success', 'Assinatura salva', 'Atualizada para todos os próximos logs e e-mails.');
-  };
+  const handleSaveSignature = useCallback(
+    (next: string) => {
+      setSignature(next);
+      notify('success', 'Assinatura salva', 'Atualizada para todos os próximos logs e e-mails.');
+    },
+    [notify]
+  );
 
   const handleToggleFavoriteGeneralLog = useCallback((id: GeneralLogId) => {
     setFavoriteGeneralIds((prev) =>
@@ -505,7 +519,7 @@ export default function App() {
 
   const handleDeleteImportantLink = useCallback(
     (id: string) => {
-      const removed = customImportantLinks.find((item) => item.id === id);
+      const removed = customImportantLinksRef.current.find((item) => item.id === id);
       if (!removed) return;
       setCustomImportantLinks((prev) => prev.filter((item) => item.id !== id));
       notify('info', 'Link removido', removed.label, {
@@ -517,7 +531,7 @@ export default function App() {
         },
       });
     },
-    [customImportantLinks, notify]
+    [notify]
   );
 
   const handleLogGenerated = useCallback(
@@ -539,14 +553,17 @@ export default function App() {
     []
   );
 
-  const handleCopyEntry = async (entry: LogHistoryEntry) => {
-    await copyTextToClipboard(entry.content);
-    notify('success', 'Log copiado', `${entry.actionLabel} (${entry.chamado || 'Registro'})`);
-  };
+  const handleCopyEntry = useCallback(
+    async (entry: LogHistoryEntry) => {
+      await copyTextToClipboard(entry.content);
+      notify('success', 'Log copiado', `${entry.actionLabel} (${entry.chamado || 'Registro'})`);
+    },
+    [notify]
+  );
 
   const handleDeleteHistoryEntry = useCallback(
     (id: string) => {
-      const removed = history.find((item) => item.id === id);
+      const removed = historyRef.current.find((item) => item.id === id);
       if (!removed) return;
       setHistory((prev) => prev.filter((item) => item.id !== id));
       notify('info', 'Registro removido do histórico', removed.chamado || removed.actionLabel, {
@@ -560,12 +577,12 @@ export default function App() {
         },
       });
     },
-    [history, notify]
+    [notify]
   );
 
   const handleImportHistory = useCallback(
     (importedEntries: LogHistoryEntry[], skippedCount: number) => {
-      const result = mergeHistoryEntries(history, importedEntries);
+      const result = mergeHistoryEntries(historyRef.current, importedEntries);
       setHistory(result.merged);
 
       if (result.addedCount === 0) {
@@ -596,12 +613,13 @@ export default function App() {
           : `Total atual no histórico: ${result.merged.length} registros.`
       );
     },
-    [history, notify]
+    [notify]
   );
 
   const handleClearAllHistory = useCallback(() => {
-    if (history.length === 0) return;
-    const backup = [...history];
+    const currentHistory = historyRef.current;
+    if (currentHistory.length === 0) return;
+    const backup = [...currentHistory];
     setHistory([]);
     notify('info', 'Histórico limpo', `${backup.length} registros removidos.`, {
       label: 'Desfazer',
@@ -609,7 +627,7 @@ export default function App() {
         setHistory(backup);
       },
     });
-  }, [history, notify]);
+  }, [notify]);
 
   const handleLoginSuccess = useCallback(
     (email: string) => {
@@ -670,7 +688,7 @@ export default function App() {
             onToggleTheme={toggleTheme}
           />
         </Suspense>
-        <Toast toast={toast} onDismiss={() => setToast(null)} />
+        <ToastHost />
         <OfflineIndicator />
       </>
     );
@@ -720,6 +738,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('arm-grc')}
+              onMouseEnter={() => prefetchRoute('arm-grc')}
+              onFocus={() => prefetchRoute('arm-grc')}
               aria-current={isArmActive ? 'page' : undefined}
               className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
                 isArmActive
@@ -732,6 +752,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('brm-manutencao')}
+              onMouseEnter={() => prefetchRoute('brm-manutencao')}
+              onFocus={() => prefetchRoute('brm-manutencao')}
               aria-current={isBrmActive ? 'page' : undefined}
               className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
                 isBrmActive
@@ -744,6 +766,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('logs-gerais')}
+              onMouseEnter={() => prefetchRoute('logs-gerais')}
+              onFocus={() => prefetchRoute('logs-gerais')}
               aria-current={route === 'logs-gerais' ? 'page' : undefined}
               className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
                 route === 'logs-gerais'
@@ -756,6 +780,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('historico')}
+              onMouseEnter={() => prefetchRoute('historico')}
+              onFocus={() => prefetchRoute('historico')}
               aria-current={route === 'historico' ? 'page' : undefined}
               className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
                 route === 'historico'
@@ -768,6 +794,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRoute('links')}
+              onMouseEnter={() => prefetchRoute('links')}
+              onFocus={() => prefetchRoute('links')}
               aria-current={route === 'links' ? 'page' : undefined}
               className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
                 route === 'links'
@@ -873,6 +901,7 @@ export default function App() {
                 signature={signature}
                 onSaveSignature={handleSaveSignature}
                 onNavigate={setRoute}
+                onPrefetchRoute={prefetchRoute}
                 onOpenGeneralLog={(id) => {
                   setSelectedGeneralLogId(id);
                   setRoute('logs-gerais');
@@ -1011,7 +1040,7 @@ export default function App() {
         </Suspense>
       )}
 
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      <ToastHost />
       <OfflineIndicator />
     </div>
   );

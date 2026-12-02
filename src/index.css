@@ -92,7 +92,7 @@
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(10px) scale(0.992);
   }
   to {
     opacity: 1;
@@ -103,7 +103,7 @@
 @keyframes pageSlideForward {
   from {
     opacity: 0;
-    transform: translateX(36px) scale(0.988);
+    transform: translateX(18px);
   }
   to {
     opacity: 1;
@@ -114,7 +114,7 @@
 @keyframes pageSlideBackward {
   from {
     opacity: 0;
-    transform: translateX(-36px) scale(0.988);
+    transform: translateX(-18px);
   }
   to {
     opacity: 1;
@@ -162,17 +162,17 @@
 }
 
 .page-transition-enter {
-  animation: pageEnter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .page-transition-forward {
-  animation: pageSlideForward 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageSlideForward 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .page-transition-backward {
-  animation: pageSlideBackward 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageSlideBackward 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -188,7 +188,7 @@
   will-change: transform, opacity;
   background: linear-gradient(90deg, #003865 0%, #0f62fe 50%, #38bdf8 100%);
   box-shadow: 0 1px 8px rgba(15, 98, 254, 0.55);
-  animation: routeProgressSweep 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: routeProgressSweep 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
