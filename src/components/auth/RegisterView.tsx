@@ -117,7 +117,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   };
 
   return (
-    <div className="w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-100">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1]">
       {/* Header Titles */}
       <div className="text-center mb-6">
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -323,7 +323,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/25 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-3 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

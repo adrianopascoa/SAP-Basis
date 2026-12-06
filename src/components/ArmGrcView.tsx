@@ -254,7 +254,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / ARM / Solicitação de acesso VIA GRC</p>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             Solicitação de Acesso (ARM — GRC AC)
           </h1>
         </div>
@@ -981,7 +981,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         {/* Column 3 (5 cols): Botões de Geração & Console de Log */}
         <div className="xl:col-span-5 space-y-5">
           {/* Primary Action Buttons */}
-          <div className="bg-white border border-[#E0E4EC] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <button
               type="button"
               onClick={() => handleGenerate('anexo')}

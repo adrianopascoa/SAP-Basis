@@ -217,7 +217,7 @@ const ResultTableRow = memo(function ResultTableRow({
                 onBlur={onCommitEdit}
                 onKeyDown={onEditKeyDown}
                 aria-label={`Editar nome do objeto ${objName}`}
-                className="w-56 sm:w-64 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-sap-500 rounded focus:outline-none focus:ring-2 focus:ring-sap-500/20"
+                className="w-56 sm:w-64 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-[#0F62FE] rounded focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
               />
               <button
                 type="button"
@@ -250,11 +250,11 @@ const ResultTableRow = memo(function ResultTableRow({
                   })
                 }
                 title="Clique para editar o nome do objeto"
-                className="inline-flex items-center gap-1.5 text-left hover:text-sap-600 dark:hover:text-sky-400 rounded px-1.5 -mx-1.5 py-0.5 hover:bg-sap-50/70 dark:hover:bg-slate-800 transition-colors"
+                className="inline-flex items-center gap-1.5 text-left hover:text-[#0F62FE] dark:hover:text-sky-400 rounded px-1.5 -mx-1.5 py-0.5 hover:bg-[#EFF5FF]/70 dark:hover:bg-slate-800 transition-colors"
               >
                 <span>{objName}</span>
                 <Pencil
-                  className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-sap-500 dark:group-hover:text-sky-400 shrink-0"
+                  className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-[#0F62FE] dark:group-hover:text-sky-400 shrink-0"
                   aria-hidden="true"
                 />
               </button>
@@ -286,7 +286,7 @@ const ResultTableRow = memo(function ResultTableRow({
               onBlur={onCommitEdit}
               onKeyDown={onEditKeyDown}
               aria-label={`Editar nome do campo ${field.name}`}
-              className="w-40 sm:w-48 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-sap-500 rounded focus:outline-none focus:ring-2 focus:ring-sap-500/20"
+              className="w-40 sm:w-48 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-[#0F62FE] rounded focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
             />
             <button
               type="button"
@@ -319,11 +319,11 @@ const ResultTableRow = memo(function ResultTableRow({
               })
             }
             title="Clique para editar o nome do campo"
-            className="inline-flex items-center gap-1.5 text-left hover:text-sap-600 dark:hover:text-sky-400 rounded px-1.5 -mx-1.5 py-0.5 hover:bg-sap-50/70 dark:hover:bg-slate-800 transition-colors"
+            className="inline-flex items-center gap-1.5 text-left hover:text-[#0F62FE] dark:hover:text-sky-400 rounded px-1.5 -mx-1.5 py-0.5 hover:bg-[#EFF5FF]/70 dark:hover:bg-slate-800 transition-colors"
           >
             <span>{field.name}</span>
             <Pencil
-              className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-sap-500 dark:group-hover:text-sky-400 shrink-0"
+              className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-[#0F62FE] dark:group-hover:text-sky-400 shrink-0"
               aria-hidden="true"
             />
           </button>
@@ -343,7 +343,7 @@ const ResultTableRow = memo(function ResultTableRow({
               onKeyDown={onEditKeyDown}
               placeholder="Separe múltiplos valores por vírgula"
               aria-label={`Editar valores do campo ${field.name}`}
-              className="flex-1 min-w-[14rem] px-2.5 py-1 text-xs font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-sap-500 rounded focus:outline-none focus:ring-2 focus:ring-sap-500/20"
+              className="flex-1 min-w-[14rem] px-2.5 py-1 text-xs font-mono bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-[#0F62FE] rounded focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
             />
             <button
               type="button"
@@ -376,7 +376,7 @@ const ResultTableRow = memo(function ResultTableRow({
               })
             }
             title="Clique para editar ou corrigir valores (separe por vírgula)"
-            className="w-full text-left rounded px-1.5 -mx-1.5 py-0.5 hover:bg-sap-50/70 dark:hover:bg-slate-800 transition-colors inline-flex items-center justify-between gap-2"
+            className="w-full text-left rounded px-1.5 -mx-1.5 py-0.5 hover:bg-[#EFF5FF]/70 dark:hover:bg-slate-800 transition-colors inline-flex items-center justify-between gap-2"
           >
             {field.values.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
@@ -400,7 +400,7 @@ const ResultTableRow = memo(function ResultTableRow({
               <span className="text-slate-400 dark:text-slate-500 italic">(vazio)</span>
             )}
             <Pencil
-              className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-sap-500 dark:group-hover:text-sky-400 shrink-0"
+              className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-[#0F62FE] dark:group-hover:text-sky-400 shrink-0"
               aria-hidden="true"
             />
           </button>
@@ -421,7 +421,7 @@ const ResultTableRow = memo(function ResultTableRow({
                 onKeyDown={onEditKeyDown}
                 placeholder="Ex: JOAO.SILVA, MARIA.S"
                 aria-label={`Editar usuários do objeto ${objName}`}
-                className="w-48 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-sap-500 rounded focus:outline-none focus:ring-2 focus:ring-sap-500/20"
+                className="w-48 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-[#0F62FE] rounded focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
               />
               <button
                 type="button"
@@ -457,7 +457,7 @@ const ResultTableRow = memo(function ResultTableRow({
                 })
               }
               title="Clique para editar ou atribuir usuário(s) (separe por vírgula)"
-              className="inline-flex items-center gap-1.5 text-left rounded px-1.5 -mx-1.5 py-0.5 hover:bg-sap-50/70 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex items-center gap-1.5 text-left rounded px-1.5 -mx-1.5 py-0.5 hover:bg-[#EFF5FF]/70 dark:hover:bg-slate-800 transition-colors"
             >
               <div className="flex flex-wrap gap-1">
                 {objUsersList.map((u) => (
@@ -474,7 +474,7 @@ const ResultTableRow = memo(function ResultTableRow({
                 ))}
               </div>
               <Pencil
-                className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-sap-500 dark:group-hover:text-sky-400 shrink-0"
+                className="w-3 h-3 text-slate-300 dark:text-slate-600 group-hover:text-[#0F62FE] dark:group-hover:text-sky-400 shrink-0"
                 aria-hidden="true"
               />
             </button>
@@ -777,10 +777,10 @@ export function ResultWorkspace({
       <section
         id="resumo"
         aria-labelledby="painel-diagnostico-heading"
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)] overflow-hidden transition-colors duration-200"
+        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden transition-colors duration-200"
       >
         {/* Cabeçalho do Painel 02 */}
-        <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+        <div className="px-6 py-5 border-b border-[#E0E4EC] dark:border-[#233046] flex items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <span
               aria-hidden="true"
@@ -832,7 +832,7 @@ export function ResultWorkspace({
           </div>
 
           {/* Faixa de Prontidão */}
-          <div className="max-w-3xl mx-auto border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/60 dark:bg-slate-950/60 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800 text-left">
+          <div className="max-w-3xl mx-auto border border-[#CBD5E1] dark:border-[#233046] rounded-lg bg-slate-50/60 dark:bg-[#090e17]/70 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E0E4EC] dark:divide-[#233046] text-left">
             <div className="p-4">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300 block">Objetos Únicos</span>
               <span className="text-xs font-mono tabular-nums text-slate-400 dark:text-slate-500 mt-1.5 block">
@@ -894,7 +894,7 @@ export function ResultWorkspace({
           Resumo do Lote Extraído
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
               {identifiedUsersCount > 1
                 ? `Usuários (${identifiedUsersCount})`
@@ -909,7 +909,7 @@ export function ResultWorkspace({
                 : result.metadata.user}
             </span>
           </div>
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Sistema / Mandante</span>
             <span
               className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 font-mono mt-1.5 block truncate"
@@ -918,13 +918,13 @@ export function ResultWorkspace({
               {result.metadata.sys}
             </span>
           </div>
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Objetos Únicos</span>
-            <span className="text-sm sm:text-base font-bold text-sap-600 dark:text-sky-400 font-mono tabular-nums mt-1.5 block">
+            <span className="text-sm sm:text-base font-bold text-[#0F62FE] dark:text-sky-400 font-mono tabular-nums mt-1.5 block">
               {userScopedObjects.length}
             </span>
           </div>
-          <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25)] transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Arquivos / Linhas</span>
             <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5 block">
               {result.metadata.rowLabel}
@@ -937,14 +937,14 @@ export function ResultWorkspace({
       <section
         id="log-consolidado"
         aria-labelledby="log-consolidado-heading"
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col transition-colors duration-200"
+        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden flex flex-col transition-colors duration-200"
       >
         {/* Cabeçalho do Resultado */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
             <span
               aria-hidden="true"
-              className="w-9 h-9 rounded-lg bg-sap-500 text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
+              className="w-9 h-9 rounded-lg bg-[#0F62FE] text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
             >
               02
             </span>
@@ -963,9 +963,9 @@ export function ResultWorkspace({
                     type="button"
                     onClick={onUndo}
                     title="Desfazer última edição (Ctrl+Z)"
-                    className="min-h-[26px] px-2.5 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+                    className="min-h-[26px] px-2.5 py-0.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
                   >
-                    <Undo2 className="w-3 h-3 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+                    <Undo2 className="w-3 h-3 text-[#0F62FE] dark:text-sky-400" aria-hidden="true" />
                     <span>Desfazer ({undoCount})</span>
                   </button>
                 )}
@@ -1017,7 +1017,7 @@ export function ResultWorkspace({
               type="button"
               onClick={onOpenCriticalRules}
               title="Configurar lista de objetos e transações críticas"
-              className="min-h-[40px] px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+              className="min-h-[40px] px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
               <span>Regras ({criticalItems.length})</span>
@@ -1027,7 +1027,7 @@ export function ResultWorkspace({
               type="button"
               onClick={() => onDownload(isConsoleEditing ? consoleDraft : plainOutput)}
               disabled={!(isConsoleEditing ? consoleDraft : plainOutput)}
-              className="min-h-[40px] px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+              className="min-h-[40px] px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Baixar .TXT</span>
@@ -1037,7 +1037,7 @@ export function ResultWorkspace({
               type="button"
               onClick={() => onExportExcel(filteredObjects)}
               disabled={filteredObjects.length === 0}
-              className="min-h-[40px] px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+              className="min-h-[40px] px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <span>Exportar Excel</span>
@@ -1056,7 +1056,7 @@ export function ResultWorkspace({
         </div>
 
         {/* Barra de Filtro por Objeto / Valor + Seletor por Usuário */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#111927] space-y-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
               <div className="relative flex-1 max-w-md">
@@ -1073,7 +1073,7 @@ export function ResultWorkspace({
                   }}
                   placeholder="Filtrar por objeto, valor ou usuário (ex: S_TCODE, ME29N)..."
                   aria-label="Filtrar objetos, valores ou usuários extraídos"
-                  className="w-full min-h-[40px] pl-9 pr-9 py-2 text-xs sm:text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-sap-500 focus:ring-2 focus:ring-sap-500/20 font-mono transition-colors"
+                  className="w-full min-h-[40px] pl-9 pr-9 py-2 text-xs sm:text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20 font-mono transition-colors"
                 />
                 {filterQuery && (
                   <button
@@ -1097,7 +1097,7 @@ export function ResultWorkspace({
                     value={effectiveSelectedUser}
                     onChange={(e) => onSelectedUserChange(e.target.value)}
                     aria-label="Filtrar log consolidado por usuário"
-                    className="min-h-[40px] pl-9 pr-8 py-2 text-xs sm:text-sm font-mono font-semibold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-sap-500 focus:ring-2 focus:ring-sap-500/20"
+                    className="min-h-[40px] pl-9 pr-8 py-2 text-xs sm:text-sm font-mono font-semibold text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20"
                   >
                     <option value="ALL">
                       {availableUsers.length > 1
@@ -1119,11 +1119,11 @@ export function ResultWorkspace({
 
             <div className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
               Exibindo{' '}
-              <span className="font-bold text-sap-600 dark:text-sky-400">{filteredObjects.length}</span> de{' '}
+              <span className="font-bold text-[#0F62FE] dark:text-sky-400">{filteredObjects.length}</span> de{' '}
               <span className="font-bold text-slate-700 dark:text-slate-200">{userScopedObjects.length}</span>{' '}
               objeto(s)
               {effectiveSelectedObjects.length > 0 && (
-                <span className="ml-1.5 text-sap-600 dark:text-sky-400 font-semibold">
+                <span className="ml-1.5 text-[#0F62FE] dark:text-sky-400 font-semibold">
                   · {effectiveSelectedObjects.length} selecionado(s)
                 </span>
               )}
@@ -1134,7 +1134,7 @@ export function ResultWorkspace({
           {availableUsers.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1 inline-flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+                <Users className="w-3.5 h-3.5 text-[#0F62FE] dark:text-sky-400" aria-hidden="true" />
                 <span>Separar por Usuário:</span>
               </span>
               <button
@@ -1158,8 +1158,8 @@ export function ResultWorkspace({
                     onClick={() => onSelectedUserChange(active ? 'ALL' : user)}
                     className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-sap-600 text-white border border-sap-600'
-                        : 'bg-sap-50 dark:bg-sky-950/60 hover:bg-sap-100 dark:hover:bg-sky-900/70 text-sap-800 dark:text-sky-300 border border-sap-200 dark:border-sky-800/70'
+                        ? 'bg-[#0F62FE] text-white border border-[#0F62FE]'
+                        : 'bg-[#EFF5FF] dark:bg-sky-950/60 hover:bg-[#DCE9FF] dark:hover:bg-sky-900/70 text-[#003865] dark:text-sky-300 border border-[#BFDBFE] dark:border-sky-800/70'
                     }`}
                   >
                     {user} ({count})
@@ -1176,7 +1176,7 @@ export function ResultWorkspace({
               onClick={() => onSelectedObjectsChange([])}
               aria-pressed={effectiveSelectedObjects.length === 0}
               title="Exibir todos os objetos"
-              className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500 ${
+              className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] ${
                 effectiveSelectedObjects.length === 0
                   ? 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border border-slate-800 dark:border-slate-100'
                   : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
@@ -1233,10 +1233,10 @@ export function ResultWorkspace({
                       : `Selecionar ${obj.name} (múltipla seleção)`
                   }
                   onClick={() => handleChipClick(obj.name, false)}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500 ${
+                  className={`min-h-[32px] px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] ${
                     isSelected
-                      ? 'bg-sap-500 text-white border border-sap-500 font-semibold'
-                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-sap-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-sap-700 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700'
+                      ? 'bg-[#0F62FE] text-white border border-[#0F62FE] font-semibold'
+                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-[#EFF5FF] dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-[#003865] dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   <span>{obj.name}</span>
@@ -1302,7 +1302,7 @@ export function ResultWorkspace({
 
         {/* Área Principal de Exibição */}
         {viewMode === 'console' ? (
-          <div className="p-5 sm:p-6 bg-slate-900 dark:bg-slate-950 space-y-3">
+          <div className="p-5 sm:p-6 bg-[#0F172A] border-t border-[#1E293B] space-y-3">
             {filteredObjects.length === 0 && !isConsoleEditing ? (
               <div className="min-h-[16rem] flex flex-col items-center justify-center text-center text-slate-400 font-mono text-xs sm:text-sm gap-2">
                 <span>Nenhum objeto corresponde ao filtro informado.</span>
@@ -1362,7 +1362,7 @@ export function ResultWorkspace({
                   }}
                   spellCheck={false}
                   aria-label="Editor de texto do log consolidado no modo console"
-                  className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-slate-950/70 text-slate-100 font-mono text-xs sm:text-sm leading-relaxed p-3.5 rounded-lg border border-slate-700 focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 resize-y"
+                  className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-[#0B1120] text-slate-100 font-mono text-xs sm:text-sm leading-relaxed p-3.5 rounded-lg border border-[#1E293B] focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20 resize-y"
                 />
               </>
             ) : (
@@ -1400,7 +1400,7 @@ export function ResultWorkspace({
               <>
                 <div className="px-6 py-2.5 bg-slate-50/60 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1.5">
-                    <Pencil className="w-3 h-3 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+                    <Pencil className="w-3 h-3 text-[#0F62FE] dark:text-sky-400" aria-hidden="true" />
                     <span>
                       Revisão pós-OCR: clique em qualquer <strong>Objeto</strong>, <strong>Campo</strong>, <strong>Valor</strong> ou <strong>Usuário</strong> na tabela para corrigir antes de exportar (Enter salva · Esc cancela).
                     </span>

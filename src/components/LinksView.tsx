@@ -76,7 +76,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / Links</p>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             Links Importantes
           </h1>
         </div>
@@ -96,7 +96,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
           <form
             onSubmit={handleAdd}
             noValidate
-            className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-4"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
               Adicionar Novo Link
@@ -158,7 +158,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
 
         {/* Right: Links dropdown menu */}
         <div className="md:col-span-7">
-          <div className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-4">
+          <div className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <div className="flex items-center justify-between gap-3 pb-2 border-b border-[#E0E4EC]">
               <h2 className="text-sm font-semibold text-[#003865]">
                 Atalhos Disponíveis ({combinedLinks.length})

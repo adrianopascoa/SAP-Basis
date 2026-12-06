@@ -1066,7 +1066,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / Extrator SU53</p>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             Consolidador de Logs de Autorização SU53
           </h1>
           <p className="text-xs text-slate-500 mt-1">

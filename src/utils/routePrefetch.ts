@@ -10,14 +10,7 @@ export function prefetchRoute(route: AppRoute): void {
     case 'arm-grc':
       void import('../components/ArmGrcView');
       break;
-    case 'arm-legados':
-    case 'arm-multiplo':
-    case 'arm-encerramento':
-    case 'brm-encerramento':
-      void import('../components/ArmExtraViews');
-      break;
     case 'brm-manutencao':
-    case 'brm-legados':
       void import('../components/BrmView');
       break;
     case 'logs-gerais':

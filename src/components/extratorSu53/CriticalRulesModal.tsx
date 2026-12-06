@@ -63,10 +63,10 @@ export function CriticalRulesModal({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white dark:bg-[#111927] rounded-xl border border-[#CBD5E1] dark:border-[#233046] shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/70">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/70 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
               <ShieldAlert className="w-4 h-4" aria-hidden="true" />
@@ -112,7 +112,7 @@ export function CriticalRulesModal({
               <button
                 type="submit"
                 disabled={parseCriticalTokensInput(newTokenInput).length === 0}
-                className="min-h-[40px] px-4 py-2 bg-sap-500 hover:bg-sap-600 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 bg-[#0F62FE] hover:bg-[#0043CE] disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Adicionar</span>
@@ -176,7 +176,7 @@ export function CriticalRulesModal({
           </div>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -201,7 +201,7 @@ export function CriticalRulesModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[38px] px-4 py-1.5 bg-sap-500 hover:bg-sap-600 text-white text-xs font-semibold rounded-lg transition-colors"
+            className="min-h-[38px] px-4 py-1.5 bg-[#0F62FE] hover:bg-[#0043CE] text-white text-xs font-semibold rounded-lg transition-colors"
           >
             Concluir
           </button>

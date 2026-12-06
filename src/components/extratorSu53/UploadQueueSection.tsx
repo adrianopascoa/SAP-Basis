@@ -90,12 +90,12 @@ export function UploadQueueSection({
     <section
       id="importacao"
       aria-labelledby="importacao-heading"
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.3)] overflow-hidden transition-colors duration-200"
+      className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden transition-colors duration-200"
     >
       {/* Linha superior sutil de acento corporativo */}
       <div
         aria-hidden="true"
-        className="h-[3px] w-full bg-gradient-to-r from-sap-600 via-sap-500 to-sky-400"
+        className="h-[3px] w-full bg-gradient-to-r from-[#003865] via-[#0F62FE] to-sky-400"
       />
 
       <div className="p-6 sm:p-7">
@@ -104,7 +104,7 @@ export function UploadQueueSection({
           <div className="flex items-start gap-3.5">
             <span
               aria-hidden="true"
-              className="w-9 h-9 rounded-lg bg-sap-500 text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
+              className="w-9 h-9 rounded-lg bg-[#0F62FE] text-white font-mono text-xs font-bold flex items-center justify-center shrink-0 shadow-xs"
             >
               01
             </span>
@@ -145,10 +145,10 @@ export function UploadQueueSection({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           aria-label="Selecionar ou arrastar arquivos HTML, PDF ou imagens da transação SAP SU53"
-          className={`group border-2 border-dashed rounded-xl px-6 py-9 sm:py-10 text-center cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500 ${
+          className={`group border-2 border-dashed rounded-lg px-6 py-9 sm:py-10 text-center cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] ${
             isDragging
-              ? 'border-sap-500 bg-sap-50/70 dark:bg-sap-900/40'
-              : 'border-slate-300/90 dark:border-slate-700 hover:border-sap-500 dark:hover:border-sky-500 bg-slate-50/50 dark:bg-slate-950/50 hover:bg-sap-50/30 dark:hover:bg-slate-800/50'
+              ? 'border-[#0F62FE] bg-[#EFF5FF] dark:bg-[#17263E]'
+              : 'border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] dark:hover:border-sky-500 bg-slate-50/50 dark:bg-[#090e17]/70 hover:bg-[#EFF5FF]/50 dark:hover:bg-[#141d2e]'
           }`}
         >
           <input
@@ -180,7 +180,7 @@ export function UploadQueueSection({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <span className="min-h-[40px] px-4 py-2 bg-sap-500 group-hover:bg-sap-600 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-xs opacity-80 group-hover:opacity-100 group-hover:-translate-y-0.5 group-hover:shadow-[0_6px_16px_-4px_rgba(0,112,242,0.3)] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all duration-200">
+              <span className="min-h-[40px] px-4 py-2 bg-[#0F62FE] group-hover:bg-[#0043CE] text-white text-xs sm:text-sm font-semibold rounded-lg shadow-xs group-hover:-translate-y-0.5 group-hover:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.32)] inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all duration-200">
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Selecionar Arquivos</span>
               </span>
@@ -251,7 +251,7 @@ export function UploadQueueSection({
                   type="button"
                   onClick={onExecute}
                   disabled={isProcessing}
-                  className="min-h-[40px] px-5 py-2 bg-sap-500 hover:bg-sap-600 active:bg-sap-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg shadow-xs transition-colors duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-sap-500 dark:focus-visible:ring-offset-slate-900"
+                  className="min-h-[40px] px-5 py-2 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg shadow-xs transition-colors duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F62FE] dark:focus-visible:ring-offset-[#111927]"
                 >
                   {isProcessing ? (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -337,7 +337,7 @@ export function UploadQueueSection({
               {loadedFiles.map((file) => (
                 <div
                   key={file.id}
-                  className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl text-xs text-slate-700 dark:text-slate-200"
+                  className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#141d2e] border border-[#CBD5E1] dark:border-[#233046] px-3 py-2.5 rounded-lg text-xs text-slate-700 dark:text-slate-200"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {file.kind === 'image' && file.previewUrl ? (

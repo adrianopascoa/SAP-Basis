@@ -34,10 +34,10 @@ export function Su53GuideModal({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white dark:bg-[#111927] rounded-xl border border-[#CBD5E1] dark:border-[#233046] shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/70">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-sap-50 dark:bg-sky-950/60 border border-sap-100 dark:border-sky-800/60 text-sap-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" aria-hidden="true" />
@@ -125,11 +125,11 @@ export function Su53GuideModal({
           </div>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 flex justify-end">
+        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[38px] px-4 py-1.5 bg-sap-500 hover:bg-sap-600 text-white text-xs font-semibold rounded-lg transition-colors"
+            className="min-h-[38px] px-4 py-1.5 bg-[#0F62FE] hover:bg-[#0043CE] text-white text-xs font-semibold rounded-lg transition-colors"
           >
             Entendi
           </button>

@@ -47,15 +47,6 @@ const ArmGrcView = lazy(() =>
 const BrmView = lazy(() =>
   import('./components/BrmView').then((m) => ({ default: m.BrmView }))
 );
-const ArmLegadosView = lazy(() =>
-  import('./components/ArmExtraViews').then((m) => ({ default: m.ArmLegadosView }))
-);
-const ArmMultiploView = lazy(() =>
-  import('./components/ArmExtraViews').then((m) => ({ default: m.ArmMultiploView }))
-);
-const EncerramentoStandaloneView = lazy(() =>
-  import('./components/ArmExtraViews').then((m) => ({ default: m.EncerramentoStandaloneView }))
-);
 const LogsGeraisView = lazy(() =>
   import('./components/LogsGeraisView').then((m) => ({ default: m.LogsGeraisView }))
 );
@@ -117,13 +108,12 @@ function isAuthRoute(r: AppRoute): boolean {
 
 function getRouteOrder(r: AppRoute): number {
   if (r === 'hub') return 0;
-  if (r === 'arm-grc' || r === 'arm-legados' || r === 'arm-multiplo' || r === 'arm-encerramento')
-    return 1;
-  if (r === 'brm-manutencao' || r === 'brm-legados' || r === 'brm-encerramento') return 2;
+  if (r === 'arm-grc') return 1;
+  if (r === 'brm-manutencao') return 2;
   if (r === 'logs-gerais') return 3;
-  if (r === 'historico') return 4;
+  if (r === 'extrator-su53') return 4;
   if (r === 'links') return 5;
-  if (r === 'extrator-su53') return 6;
+  if (r === 'historico') return 6;
   return -1;
 }
 
@@ -142,12 +132,7 @@ function parseRouteFromLocation(
       'redefinir-senha',
       'hub',
       'arm-grc',
-      'arm-legados',
-      'arm-multiplo',
-      'arm-encerramento',
       'brm-manutencao',
-      'brm-legados',
-      'brm-encerramento',
       'logs-gerais',
       'historico',
       'links',
@@ -182,12 +167,7 @@ function parseRouteFromLocation(
   }
 
   if (clean === '/arm-grc') return 'arm-grc';
-  if (clean === '/arm-legados') return 'arm-legados';
-  if (clean === '/arm-multiplo') return 'arm-multiplo';
-  if (clean === '/arm-encerramento') return 'arm-encerramento';
   if (clean === '/brm-manutencao') return 'brm-manutencao';
-  if (clean === '/brm-legados') return 'brm-legados';
-  if (clean === '/brm-encerramento') return 'brm-encerramento';
   if (clean === '/logs-gerais') return 'logs-gerais';
   if (clean === '/historico') return 'historico';
   if (clean === '/links') return 'links';
@@ -707,13 +687,8 @@ export default function App() {
     notify('info', 'Sessão encerrada', 'Você saiu da sua conta.');
   }, [notify]);
 
-  const isArmActive =
-    route === 'arm-grc' ||
-    route === 'arm-legados' ||
-    route === 'arm-multiplo' ||
-    route === 'arm-encerramento';
-  const isBrmActive =
-    route === 'brm-manutencao' || route === 'brm-legados' || route === 'brm-encerramento';
+  const isArmActive = route === 'arm-grc';
+  const isBrmActive = route === 'brm-manutencao';
 
   if (authLoading) {
     return (
@@ -936,14 +911,14 @@ export default function App() {
             { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers },
             { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive, Icon: Briefcase },
             { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais', Icon: FileText },
-            { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: History },
-            { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2 },
             {
               id: 'extrator-su53' as AppRoute,
               label: 'Extrator SU53',
               active: route === 'extrator-su53',
               Icon: FileSearch,
             },
+            { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2 },
+            { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: History },
           ].map(({ id, label, active, Icon }) => (
             <button
               key={id}
@@ -1008,57 +983,9 @@ export default function App() {
               />
             )}
 
-            {route === 'arm-legados' && (
-              <ArmLegadosView
-                signature={signature}
-                onLogGenerated={handleLogGenerated}
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
-
-            {route === 'arm-multiplo' && (
-              <ArmMultiploView
-                signature={signature}
-                onLogGenerated={handleLogGenerated}
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
-
-            {route === 'arm-encerramento' && (
-              <EncerramentoStandaloneView
-                modulo="ARM"
-                signature={signature}
-                onLogGenerated={handleLogGenerated}
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
-
             {route === 'brm-manutencao' && (
               <BrmView
                 mode="manutencao"
-                signature={signature}
-                onLogGenerated={handleLogGenerated}
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
-
-            {route === 'brm-legados' && (
-              <BrmView
-                mode="legados"
-                signature={signature}
-                onLogGenerated={handleLogGenerated}
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
-
-            {route === 'brm-encerramento' && (
-              <EncerramentoStandaloneView
-                modulo="BRM"
                 signature={signature}
                 onLogGenerated={handleLogGenerated}
                 onNotify={notify}

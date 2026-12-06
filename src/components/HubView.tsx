@@ -178,7 +178,7 @@ export const HubView: React.FC<HubViewProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E0E4EC] pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#003865] tracking-tight">
+          <h1 className="text-2xl font-extrabold text-[#003865] tracking-tight">
             SAP BASIS
           </h1>
         </div>

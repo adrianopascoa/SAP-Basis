@@ -8,12 +8,7 @@ export type AuthRoute =
 export type AppRoute =
   | 'hub'
   | 'arm-grc'
-  | 'arm-legados'
-  | 'arm-multiplo'
-  | 'arm-encerramento'
   | 'brm-manutencao'
-  | 'brm-legados'
-  | 'brm-encerramento'
   | 'logs-gerais'
   | 'historico'
   | 'links'

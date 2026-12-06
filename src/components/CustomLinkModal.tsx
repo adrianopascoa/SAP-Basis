@@ -73,7 +73,7 @@ export const CustomLinkModal: React.FC<CustomLinkModalProps> = ({
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="w-full max-w-lg bg-white border border-[#E0E4EC] rounded-xl shadow-xl overflow-hidden"
+        className="w-full max-w-lg bg-white border border-[#CBD5E1] dark:border-[#233046] rounded-xl shadow-xl overflow-hidden"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E0E4EC]">
           <div>

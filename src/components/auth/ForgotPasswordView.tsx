@@ -74,7 +74,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
   };
 
   return (
-    <div className="w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-100 flex flex-col relative">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1] flex flex-col relative">
       {/* Top Navigation within Card */}
       <div className="flex items-center justify-between mb-4">
         {/* Back Button */}
@@ -143,7 +143,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm sm:text-base font-semibold rounded-2xl shadow-md shadow-blue-500/30 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-3 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm sm:text-base font-semibold rounded-xl shadow-md shadow-blue-500/20 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

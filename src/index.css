@@ -56,7 +56,7 @@
 }
 
 :where(
-    button:not(:disabled):not([aria-current="page"]):not([aria-pressed="true"]):not([aria-selected="true"]),
+    button:not(:disabled):not([aria-current="page"]):not([aria-pressed="true"]):not([aria-selected="true"]):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#003865]"]):not([class*="bg-[#DA1E28]"]):not([class*="bg-red-600"]):not([class*="bg-sap-"]):not([class*="bg-emerald-600"]):not([class*="bg-[#2563EB]"]):not([class*="bg-[#2263F0]"]),
     select:not(:disabled),
     header nav a,
     [role="listbox"] [role="option"]

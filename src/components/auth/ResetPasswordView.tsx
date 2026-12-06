@@ -127,7 +127,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
   }, [evaluation.strength]);
 
   return (
-    <div className="w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-100 flex flex-col relative">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1] flex flex-col relative">
       {/* Navigation & Security Badge Header */}
       <div className="flex items-center justify-between mb-5">
         <button
@@ -315,7 +315,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3.5 px-4 bg-[#2263F0] hover:bg-[#1C54D4] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-[15px] rounded-2xl shadow-md shadow-blue-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-3.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-[15px] rounded-xl shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             {isSubmitting ? (
               <>

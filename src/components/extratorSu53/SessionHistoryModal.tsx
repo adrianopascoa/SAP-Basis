@@ -48,10 +48,10 @@ export function SessionHistoryModal({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
+        className="bg-white dark:bg-[#111927] rounded-xl border border-[#CBD5E1] dark:border-[#233046] shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-800/70">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" aria-hidden="true" />
@@ -87,11 +87,11 @@ export function SessionHistoryModal({
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="divide-y divide-[#E0E4EC] dark:divide-[#233046] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden">
               {sessions.map((session) => (
                 <div
                   key={session.id}
-                  className="p-4 bg-white dark:bg-slate-900 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-4 bg-white dark:bg-[#111927] hover:bg-slate-50/80 dark:hover:bg-[#141d2e] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
@@ -116,7 +116,7 @@ export function SessionHistoryModal({
                     <button
                       type="button"
                       onClick={() => onRestoreSession(session)}
-                      className="min-h-[36px] px-3 py-1.5 bg-sap-500 hover:bg-sap-600 text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                      className="min-h-[36px] px-3 py-1.5 bg-[#0F62FE] hover:bg-[#0043CE] text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Abrir</span>
@@ -136,7 +136,7 @@ export function SessionHistoryModal({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/70 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex flex-wrap items-center justify-between gap-3">
           {sessions.length > 0 ? (
             <button
               type="button"
@@ -154,7 +154,7 @@ export function SessionHistoryModal({
               onClick={onExportHistory}
               disabled={sessions.length === 0}
               title="Baixar histórico completo como arquivo JSON para backup"
-              className="min-h-[38px] px-4 py-1.5 bg-sap-500 hover:bg-sap-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg shadow-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[38px] px-4 py-1.5 bg-[#0F62FE] hover:bg-[#0043CE] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg shadow-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Exportar</span>
@@ -162,7 +162,7 @@ export function SessionHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] px-4 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-xs font-semibold rounded-lg transition-colors"
+              className="min-h-[38px] px-4 py-1.5 bg-white dark:bg-[#111927] hover:bg-slate-100 dark:hover:bg-[#1c273a] text-slate-700 dark:text-slate-200 border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold rounded-lg transition-colors"
             >
               Fechar
             </button>

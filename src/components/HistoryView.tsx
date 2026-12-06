@@ -143,11 +143,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / Histórico de Logs</p>
-          <h1 className="text-2xl font-semibold text-[#003865] mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             Histórico de Logs Gerados
           </h1>
         </div>
@@ -228,7 +228,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-white border border-[#E0E4EC] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
         <div className="relative flex-1 min-w-[240px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -261,7 +261,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white border border-[#E0E4EC] rounded-lg p-12 text-center">
+        <div className="bg-white border border-[#CBD5E1] rounded-lg p-12 text-center shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
           <h2 className="text-base font-semibold text-[#1E293B]">
             Nenhum log registrado no histórico
           </h2>
@@ -278,7 +278,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-6 bg-white border border-[#E0E4EC] rounded-lg overflow-hidden">
+          <div className="lg:col-span-6 bg-white border border-[#CBD5E1] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-700 tabular-nums">
                 Registros ({filtered.length})

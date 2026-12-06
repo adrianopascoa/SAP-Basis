@@ -387,7 +387,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / Logs Gerais / {activeTitle}</p>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             Logs Gerais
           </h1>
         </div>

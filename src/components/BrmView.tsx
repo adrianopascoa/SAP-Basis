@@ -208,7 +208,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
           <p className="text-xs text-slate-500">
             Painel / BRM / {mode === 'legados' ? 'Manutenção de Função Legados' : 'Manutenção de Função'}
           </p>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
             {mode === 'legados' ? 'Manutenção de Função — Legados' : 'Manutenção de Função (BRM)'}
           </h1>
         </div>
@@ -414,7 +414,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
 
         {/* Right: Action Buttons & Console */}
         <div className="xl:col-span-6 space-y-5">
-          <div className="bg-white border border-[#E0E4EC] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <button
               type="button"
               onClick={() => handleGenerate('tecnico')}

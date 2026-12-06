@@ -61,7 +61,7 @@ export const EmailSentView: React.FC<EmailSentViewProps> = ({
   const formattedCountdown = `(00:${String(countdown).padStart(2, '0')})`;
 
   return (
-    <div className="w-full bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-100 flex flex-col relative">
+    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1] flex flex-col relative">
       {/* Sub-header: Back Arrow and Status Badge */}
       <div className="flex items-center justify-between w-full mb-4">
         <button
@@ -128,7 +128,7 @@ export const EmailSentView: React.FC<EmailSentViewProps> = ({
         {/* Open Email Client Action */}
         <a
           href={isValidEmail(recoveryEmail) ? `mailto:${encodeURIComponent(recoveryEmail.trim())}` : 'mailto:'}
-          className="w-full h-11 sm:h-12 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] transition-all rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-500/25 cursor-pointer"
+          className="w-full h-11 sm:h-12 bg-[#0F62FE] hover:bg-[#0043CE] active:scale-[0.99] transition-all rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 cursor-pointer"
         >
           <span>Abrir aplicativo de e-mail</span>
           <ArrowRight className="w-4 h-4" />
