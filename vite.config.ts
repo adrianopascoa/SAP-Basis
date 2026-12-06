@@ -61,9 +61,39 @@ export default defineConfig(() => {
             'assets/aistudio/WhatsApp_*',
             'assets/aistudio/image_*',
             'assets/aistudio/*.markdown',
+            'tesseract/**',
+            'pdfjs/**',
           ],
           navigateFallback: 'index.html',
           runtimeCaching: [
+            {
+              urlPattern: /^\/tesseract\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'su53-ocr-assets',
+                expiration: {
+                  maxEntries: 16,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^\/pdfjs\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'su53-pdfjs-assets',
+                expiration: {
+                  maxEntries: 8,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -99,6 +129,93 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      // Serves and copies Tesseract OCR & PDF.js worker assets locally (same origin)
+      {
+        name: 'su53-local-runtime-assets',
+        configureServer(server) {
+          const mounts = [
+            {prefix: '/tesseract/worker/', dir: path.resolve(rootDir, 'node_modules/tesseract.js/dist')},
+            {prefix: '/tesseract/core/', dir: path.resolve(rootDir, 'node_modules/tesseract.js-core')},
+            {prefix: '/tesseract/lang/', dir: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0')},
+            {prefix: '/pdfjs/', dir: path.resolve(rootDir, 'node_modules/pdfjs-dist/build')},
+          ];
+          const mimeFor = (filePath: string): string => {
+            if (filePath.endsWith('.js') || filePath.endsWith('.mjs')) return 'application/javascript; charset=utf-8';
+            if (filePath.endsWith('.wasm')) return 'application/wasm';
+            if (filePath.endsWith('.gz')) return 'application/gzip';
+            if (filePath.endsWith('.json')) return 'application/json; charset=utf-8';
+            return 'application/octet-stream';
+          };
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            for (const mount of mounts) {
+              if (!urlPath.startsWith(mount.prefix)) continue;
+              const rel = decodeURIComponent(urlPath.slice(mount.prefix.length)).replace(/^\/+/, '');
+              if (!rel || rel.includes('..')) break;
+              const candidate = path.resolve(mount.dir, rel);
+              if (!candidate.startsWith(mount.dir + path.sep) && candidate !== mount.dir) break;
+              if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+                res.setHeader('Content-Type', mimeFor(candidate));
+                res.setHeader('Cache-Control', 'public, max-age=86400');
+                fs.createReadStream(candidate).pipe(res);
+                return;
+              }
+            }
+            next();
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(rootDir, 'dist');
+          if (!fs.existsSync(distDir)) return;
+          const staticRuntimeMounts: Array<{
+            src: string;
+            dest: string;
+            filter: (filePath: string) => boolean;
+          }> = [
+            {
+              src: path.resolve(rootDir, 'node_modules/tesseract.js/dist'),
+              dest: path.resolve(distDir, 'tesseract/worker'),
+              filter: (filePath) =>
+                fs.statSync(filePath).isDirectory() ||
+                path.basename(filePath) === 'worker.min.js' ||
+                path.basename(filePath) === 'worker.min.js.LICENSE.txt',
+            },
+            {
+              src: path.resolve(rootDir, 'node_modules/tesseract.js-core'),
+              dest: path.resolve(distDir, 'tesseract/core'),
+              filter: (filePath) =>
+                fs.statSync(filePath).isDirectory() ||
+                /^tesseract-core(?:-(?:relaxed)?simd)?-lstm\.wasm\.js$/.test(
+                  path.basename(filePath)
+                ),
+            },
+            {
+              src: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0'),
+              dest: path.resolve(distDir, 'tesseract/lang'),
+              filter: (filePath) =>
+                fs.statSync(filePath).isDirectory() ||
+                filePath.endsWith('.traineddata.gz'),
+            },
+            {
+              src: path.resolve(rootDir, 'node_modules/pdfjs-dist/build'),
+              dest: path.resolve(distDir, 'pdfjs'),
+              filter: (filePath) =>
+                fs.statSync(filePath).isDirectory() ||
+                path.basename(filePath) === 'pdf.worker.min.mjs',
+            },
+          ];
+          for (const mount of staticRuntimeMounts) {
+            if (fs.existsSync(mount.src)) {
+              fs.cpSync(mount.src, mount.dest, {
+                recursive: true,
+                force: true,
+                filter: mount.filter,
+              });
+            }
+          }
+        },
+      },
       // Copies src/assets into dist/ and prunes unreferenced uploaded attachments
       // from dist/assets/aistudio so static deployments do not serve dead assets.
       {

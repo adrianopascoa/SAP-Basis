@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import {
@@ -60,6 +60,9 @@ const AuthFlow = lazy(() =>
 const LinksView = lazy(() =>
   import('./components/LinksView').then((m) => ({ default: m.LinksView }))
 );
+const ExtratorSu53View = lazy(() =>
+  import('./components/ExtratorSu53View').then((m) => ({ default: m.ExtratorSu53View }))
+);
 
 const SIGNATURE_STORAGE_KEY = 'sap_basis_signature_v1';
 const HISTORY_STORAGE_KEY = 'sap_basis_log_history_v1';
@@ -90,6 +93,7 @@ function getRouteOrder(r: AppRoute): number {
   if (r === 'logs-gerais') return 3;
   if (r === 'historico') return 4;
   if (r === 'links') return 5;
+  if (r === 'extrator-su53') return 6;
   return -1;
 }
 
@@ -117,6 +121,7 @@ function parseRouteFromLocation(
       'logs-gerais',
       'historico',
       'links',
+      'extrator-su53',
     ].some((r) => rawHash.startsWith(r));
 
   const candidatePath =
@@ -156,6 +161,7 @@ function parseRouteFromLocation(
   if (clean === '/logs-gerais') return 'logs-gerais';
   if (clean === '/historico') return 'historico';
   if (clean === '/links') return 'links';
+  if (clean === '/extrator-su53') return 'extrator-su53';
   return 'hub';
 }
 
@@ -805,15 +811,20 @@ export default function App() {
             >
               Links
             </button>
-            <a
-              href="https://extrator-su53.vercel.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003865] bg-slate-50 border border-[#CBD5E1] hover:bg-[#EFF5FF] hover:border-[#0F62FE] hover:text-[#0F62FE] rounded whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              onClick={() => setRoute('extrator-su53')}
+              onMouseEnter={() => prefetchRoute('extrator-su53')}
+              onFocus={() => prefetchRoute('extrator-su53')}
+              aria-current={route === 'extrator-su53' ? 'page' : undefined}
+              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
+                route === 'extrator-su53'
+                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
+                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
+              }`}
             >
-              <span>Extrator SU53</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-            </a>
+              Extrator SU53
+            </button>
           </nav>
 
           {/* Zone 3: Actions (Tema + Instalar App + Assinatura E-mail + Sair) */}
@@ -851,6 +862,11 @@ export default function App() {
             { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais' },
             { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico' },
             { id: 'links' as AppRoute, label: 'Links', active: route === 'links' },
+            {
+              id: 'extrator-su53' as AppRoute,
+              label: 'Extrator SU53',
+              active: route === 'extrator-su53',
+            },
           ].map((item) => (
             <button
               key={item.id}
@@ -874,15 +890,6 @@ export default function App() {
             <LogOut className="w-3 h-3" />
             <span>Sair</span>
           </button>
-          <a
-            href="https://extrator-su53.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-[#EFF5FF] hover:border-[#0F62FE] rounded whitespace-nowrap shrink-0"
-          >
-            <span>Extrator SU53</span>
-            <ExternalLink className="w-3 h-3 text-slate-400" />
-          </a>
         </nav>
       </header>
 
@@ -1023,6 +1030,13 @@ export default function App() {
                 onAddImportantLink={handleAddImportantLink}
                 onDeleteImportantLink={handleDeleteImportantLink}
                 onBackToHub={() => setRoute('hub')}
+              />
+            )}
+
+            {route === 'extrator-su53' && (
+              <ExtratorSu53View
+                onNotify={notify}
+                onCloseToHub={() => setRoute('hub')}
               />
             )}
           </div>

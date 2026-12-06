@@ -7,6 +7,12 @@
   --font-sans: "Public Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  --color-sap-50: #f0f7ff;
+  --color-sap-100: #e0effe;
+  --color-sap-500: #0070f2;
+  --color-sap-600: #005bb5;
+  --color-sap-700: #004080;
+  --color-sap-900: #0a192f;
   --color-sap-navy: #003865;
   --color-sap-deep: #002241;
   --color-sap-blue: #0F62FE;
