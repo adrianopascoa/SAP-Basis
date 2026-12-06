@@ -17,6 +17,7 @@ export type AppRoute =
   | 'logs-gerais'
   | 'historico'
   | 'links'
+  | 'extrator-su53'
   | AuthRoute;
 
 export type BuiltInGeneralLogId =

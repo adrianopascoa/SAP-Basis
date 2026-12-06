@@ -29,6 +29,9 @@ export function prefetchRoute(route: AppRoute): void {
     case 'links':
       void import('../components/LinksView');
       break;
+    case 'extrator-su53':
+      void import('../components/ExtratorSu53View');
+      break;
     default:
       break;
   }
