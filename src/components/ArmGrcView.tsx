@@ -293,7 +293,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Column 1 (3 cols): Tipo de solicitação, Opções temporárias & SNC */}
         <div className="xl:col-span-3 space-y-5">
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
               Tipo de Solicitação
             </h2>
@@ -473,7 +473,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </section>
 
           {/* Gerador SNC */}
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-3.5">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
               Gerador SNC (AD)
             </h2>
@@ -525,7 +525,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </section>
 
           {/* Aprovadores (Serv. Now) */}
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-3.5">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
               Aprovadores (Serv. Now)
             </h2>
@@ -568,7 +568,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
         {/* Column 2 (4 cols): Dados do Solicitante, Chamado & Usuário */}
         <div className="xl:col-span-4 space-y-5">
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
               Dados do Solicitante e Chamado
             </h2>
@@ -957,7 +957,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             </div>
           </section>
 
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-3.5">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
               Questionário
             </h2>

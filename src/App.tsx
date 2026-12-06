@@ -1,5 +1,16 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import {
+  Briefcase,
+  ChevronDown,
+  FileSearch,
+  FileText,
+  History,
+  Home,
+  Layers,
+  Link2,
+  LogOut,
+  Mail,
+} from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import {
@@ -74,6 +85,25 @@ const PREVIOUS_DEFAULT_SIGNATURE = `Você receberá uma Pesquisa de Satisfação
 Adriano Pascoa| Application Management Services SAP Basis
 
 Atenciosamente,`;
+
+function getUserInitials(currentSession: Session | null): string {
+  const fullName =
+    typeof currentSession?.user?.user_metadata?.full_name === 'string'
+      ? currentSession.user.user_metadata.full_name.trim()
+      : '';
+  if (fullName) {
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return fullName.slice(0, 2).toUpperCase();
+  }
+  const emailLocal = (currentSession?.user?.email || '').split('@')[0] || '';
+  const cleaned = emailLocal.replace(/[^a-zA-Z0-9]/g, '');
+  if (cleaned.length >= 2) return cleaned.slice(0, 2).toUpperCase();
+  if (cleaned.length === 1) return cleaned.toUpperCase();
+  return 'US';
+}
 
 function isAuthRoute(r: AppRoute): boolean {
   return (
@@ -228,11 +258,33 @@ export default function App() {
 
   const [pendingOpenCreateCustom, setPendingOpenCreateCustom] = useState(false);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<LogHistoryEntry[]>(history);
   historyRef.current = history;
   const customImportantLinksRef = useRef<ImportantLinkItem[]>(customImportantLinks);
   customImportantLinksRef.current = customImportantLinks;
+
+  useEffect(() => {
+    if (!isProfileMenuOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isProfileMenuOpen]);
 
   useEffect(() => {
     let isMounted = true;
@@ -710,15 +762,16 @@ export default function App() {
           onAnimationEnd={() => setShowRouteProgress(false)}
         />
       )}
-      {/* Top Bar Contract: 1 row, 3 zones separated by gap-8 */}
-      <header className="md:sticky md:top-0 z-30 bg-white border-b border-[#E0E4EC]">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-6 lg:gap-8">
-          {/* Zone 1: Brand logo */}
+      {/* Top Bar Contract: 1 row, 3 zones with segmented pill nav & profile menu */}
+      <header className="md:sticky md:top-0 z-30 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-4 lg:gap-6">
+          {/* Zone 1: Brand logo (kept untouched on the left) */}
           <button
             type="button"
+            data-list-row-btn="true"
             onClick={() => setRoute('hub')}
             aria-label="BASIS - Painel"
-            className="inline-flex items-center shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
+            className="inline-flex items-center shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] !opacity-100"
           >
             <img
               src="/basis-logo.png"
@@ -727,169 +780,187 @@ export default function App() {
             />
           </button>
 
-          {/* Zone 2: 5 concise single-line nav links + Extrator SU53 */}
-          <nav aria-label="Navegação principal" className="hidden md:flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setRoute('hub')}
-              aria-current={route === 'hub' ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                route === 'hub'
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              Painel
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('arm-grc')}
-              onMouseEnter={() => prefetchRoute('arm-grc')}
-              onFocus={() => prefetchRoute('arm-grc')}
-              aria-current={isArmActive ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                isArmActive
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              ARM
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('brm-manutencao')}
-              onMouseEnter={() => prefetchRoute('brm-manutencao')}
-              onFocus={() => prefetchRoute('brm-manutencao')}
-              aria-current={isBrmActive ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                isBrmActive
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              BRM
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('logs-gerais')}
-              onMouseEnter={() => prefetchRoute('logs-gerais')}
-              onFocus={() => prefetchRoute('logs-gerais')}
-              aria-current={route === 'logs-gerais' ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                route === 'logs-gerais'
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              Logs Gerais
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('historico')}
-              onMouseEnter={() => prefetchRoute('historico')}
-              onFocus={() => prefetchRoute('historico')}
-              aria-current={route === 'historico' ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                route === 'historico'
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              Histórico
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('links')}
-              onMouseEnter={() => prefetchRoute('links')}
-              onFocus={() => prefetchRoute('links')}
-              aria-current={route === 'links' ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                route === 'links'
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              Links
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute('extrator-su53')}
-              onMouseEnter={() => prefetchRoute('extrator-su53')}
-              onFocus={() => prefetchRoute('extrator-su53')}
-              aria-current={route === 'extrator-su53' ? 'page' : undefined}
-              className={`px-2.5 py-1.5 text-sm font-medium rounded-t border-b-2 whitespace-nowrap shrink-0 ${
-                route === 'extrator-su53'
-                  ? 'border-[#0F62FE] text-[#003865] font-semibold bg-[#EFF5FF]/70'
-                  : 'border-transparent text-slate-600 hover:text-[#003865] hover:bg-[#EFF5FF] hover:border-[#0F62FE]/60'
-              }`}
-            >
-              Extrator SU53
-            </button>
+          {/* Zone 2: Segmented pill navigation with icons */}
+          <nav
+            aria-label="Navegação principal"
+            className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto max-w-full"
+          >
+            {[
+              { id: 'hub' as AppRoute, label: 'Painel', active: route === 'hub', Icon: Home, prefetch: false },
+              { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers, prefetch: true },
+              {
+                id: 'brm-manutencao' as AppRoute,
+                label: 'BRM',
+                active: isBrmActive,
+                Icon: Briefcase,
+                prefetch: true,
+              },
+              {
+                id: 'logs-gerais' as AppRoute,
+                label: 'Logs Gerais',
+                active: route === 'logs-gerais',
+                Icon: FileText,
+                prefetch: true,
+              },
+              {
+                id: 'extrator-su53' as AppRoute,
+                label: 'Extrator SU53',
+                active: route === 'extrator-su53',
+                Icon: FileSearch,
+                prefetch: true,
+              },
+              {
+                id: 'links' as AppRoute,
+                label: 'Links',
+                active: route === 'links',
+                Icon: Link2,
+                prefetch: true,
+              },
+              {
+                id: 'historico' as AppRoute,
+                label: 'Histórico',
+                active: route === 'historico',
+                Icon: History,
+                prefetch: true,
+              },
+            ].map(({ id, label, active, Icon, prefetch }) => (
+              <button
+                key={id}
+                type="button"
+                data-list-row-btn="true"
+                onClick={() => setRoute(id)}
+                onMouseEnter={prefetch ? () => prefetchRoute(id) : undefined}
+                onFocus={prefetch ? () => prefetchRoute(id) : undefined}
+                aria-current={active ? 'page' : undefined}
+                className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 text-xs lg:text-[13px] rounded-full whitespace-nowrap shrink-0 transition-all ${
+                  active
+                    ? 'bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-[0_2px_8px_-2px_rgba(15,23,42,0.14)] !opacity-100'
+                    : 'font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80'
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    active ? 'text-[#0F62FE] dark:text-[#60A5FA]' : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{label}</span>
+              </button>
+            ))}
           </nav>
 
-          {/* Zone 3: Actions (Tema + Instalar App + Assinatura E-mail + Sair) */}
+          {/* Zone 3: Actions (Theme pill + Instalar App + Profile Dropdown) */}
           <div className="flex items-center gap-2 shrink-0">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <PWAInstallButton />
-            <button
-              type="button"
-              onClick={() => setIsSignatureModalOpen(true)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#003865] hover:bg-[#0F62FE] rounded whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Assinatura E-mail
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Sair da conta e voltar para o login"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sair</span>
-            </button>
+
+            <div ref={profileMenuRef} className="relative">
+              <button
+                id="header-profile-menu-btn"
+                type="button"
+                data-list-row-btn="true"
+                aria-haspopup="menu"
+                aria-expanded={isProfileMenuOpen}
+                aria-label="Menu da conta"
+                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 p-0.5 pr-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C273A] transition-colors cursor-pointer !opacity-100"
+              >
+                <span className="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#0F62FE] text-white text-xs font-bold inline-flex items-center justify-center shadow-xs">
+                  {getUserInitials(session)}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-300 transition-transform ${
+                    isProfileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {isProfileMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Menu do usuário"
+                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#111927] shadow-xl py-1.5 z-50"
+                >
+                  <div className="px-3.5 py-2 border-b border-[#E0E4EC]">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      Conta conectada
+                    </p>
+                    <p className="text-xs font-medium text-[#1E293B] truncate mt-0.5">
+                      {session?.user?.email || 'Sessão ativa'}
+                    </p>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-list-row-btn="true"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        setIsSignatureModalOpen(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
+                      <span>Assinatura E-mail</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-list-row-btn="true"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        void handleLogout();
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                    >
+                      <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Sair</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Mobile navigation strip */}
         <nav
           aria-label="Navegação móvel"
-          className="flex md:hidden items-center gap-1 px-4 py-2 border-t border-[#E0E4EC] overflow-x-auto bg-[#F8FAFC]"
+          className="flex md:hidden items-center gap-1.5 px-4 py-2 border-t border-[#E0E4EC] overflow-x-auto bg-[#F8FAFC]"
         >
           {[
-            { id: 'hub' as AppRoute, label: 'Painel', active: route === 'hub' },
-            { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive },
-            { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive },
-            { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais' },
-            { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico' },
-            { id: 'links' as AppRoute, label: 'Links', active: route === 'links' },
+            { id: 'hub' as AppRoute, label: 'Painel', active: route === 'hub', Icon: Home },
+            { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers },
+            { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive, Icon: Briefcase },
+            { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais', Icon: FileText },
+            { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: History },
+            { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2 },
             {
               id: 'extrator-su53' as AppRoute,
               label: 'Extrator SU53',
               active: route === 'extrator-su53',
+              Icon: FileSearch,
             },
-          ].map((item) => (
+          ].map(({ id, label, active, Icon }) => (
             <button
-              key={item.id}
+              key={id}
               type="button"
-              onClick={() => setRoute(item.id)}
-              aria-current={item.active ? 'page' : undefined}
-              className={`px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
-                item.active
-                  ? 'bg-[#0F62FE] text-white'
-                  : 'text-slate-600 hover:bg-[#EFF5FF] hover:text-[#003865]'
+              data-list-row-btn="true"
+              onClick={() => setRoute(id)}
+              aria-current={active ? 'page' : undefined}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors ${
+                active
+                  ? 'bg-[#0F62FE] text-white shadow-xs !opacity-100'
+                  : 'bg-white text-slate-600 border border-[#E0E4EC] hover:bg-[#EFF5FF] hover:text-[#003865]'
               }`}
             >
-              {item.label}
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
             </button>
           ))}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 text-rose-600 bg-rose-50 hover:bg-rose-100"
-          >
-            <LogOut className="w-3 h-3" />
-            <span>Sair</span>
-          </button>
         </nav>
       </header>
 

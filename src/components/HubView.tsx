@@ -178,7 +178,7 @@ export const HubView: React.FC<HubViewProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E0E4EC] pb-4">
         <div>
-          <h1 className="text-2xl font-semibold text-[#003865] tracking-tight">
+          <h1 className="text-2xl font-bold text-[#003865] tracking-tight">
             SAP BASIS
           </h1>
         </div>
@@ -197,7 +197,7 @@ export const HubView: React.FC<HubViewProps> = ({
         <div className="lg:col-span-7 space-y-5">
           <section
             aria-labelledby="hub-brm-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-5"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-[#E0E4EC]">
               <div>
@@ -239,7 +239,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
           <section
             aria-labelledby="hub-arm-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-5"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-[#E0E4EC]">
               <div>
@@ -281,7 +281,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
           <section
             aria-labelledby="hub-gerais-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-5"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E0E4EC]">
               <div>
@@ -429,7 +429,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
           <section
             aria-labelledby="hub-links-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-5"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E0E4EC]">
               <div>
@@ -557,7 +557,7 @@ export const HubView: React.FC<HubViewProps> = ({
         <div className="lg:col-span-5 space-y-6">
           <section
             aria-labelledby="hub-signature-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-6"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-6 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E0E4EC]">
               <div>
@@ -607,7 +607,7 @@ export const HubView: React.FC<HubViewProps> = ({
 
           <section
             aria-labelledby="hub-recent-heading"
-            className="bg-white border border-[#E0E4EC] rounded-lg p-6"
+            className="bg-white border border-[#CBD5E1] rounded-lg p-6 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
           >
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E0E4EC]">
               <h2 id="hub-recent-heading" className="text-base font-semibold text-[#003865]">

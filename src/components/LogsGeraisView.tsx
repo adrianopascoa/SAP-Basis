@@ -438,7 +438,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Template selection & dynamic parameters */}
         <div className="xl:col-span-5 space-y-5">
-          <section className="bg-white border border-[#E0E4EC] rounded-lg p-5 space-y-4">
+          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             {/* Search filter */}
             <div>
               <label
