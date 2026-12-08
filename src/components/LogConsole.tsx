@@ -10,10 +10,29 @@ interface LogConsoleProps {
   actionLabel?: string;
   highlightPlaceholders?: boolean;
   signatureToIgnore?: string;
+  downloadFileName?: string;
 }
 
 const PLACEHOLDER_SPLIT_REGEX = /(\b(?:XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)\b)/;
 const PLACEHOLDER_EXACT_REGEX = /^(?:XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)$/;
+
+function buildTxtFileName(rawName?: string): string {
+  const fallback = `sap-basis-log-${new Date().toISOString().slice(0, 10)}`;
+  const trimmed = rawName?.trim() || '';
+  if (!trimmed) return `${fallback}.txt`;
+
+  const withoutControlChars = Array.from(trimmed)
+    .filter((ch) => ch.charCodeAt(0) >= 32)
+    .join('');
+  const withoutExt = withoutControlChars.replace(/\.txt$/i, '');
+  const sanitized = withoutExt
+    .replace(/[<>:"/\\|?*]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s-]+|[.\s-]+$/g, '')
+    .slice(0, 120);
+
+  return `${sanitized || fallback}.txt`;
+}
 
 export const LogConsole: React.FC<LogConsoleProps> = ({
   title,
@@ -24,6 +43,7 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   actionLabel,
   highlightPlaceholders = false,
   signatureToIgnore,
+  downloadFileName,
 }) => {
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -93,7 +113,7 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `sap-basis-log-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.download = buildTxtFileName(downloadFileName);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

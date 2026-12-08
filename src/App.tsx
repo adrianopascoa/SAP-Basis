@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, ComponentType, ErrorInfo, ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   ChevronDown,
@@ -41,28 +41,99 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { ToastAction, ToastHost, ToastMessage, publishToast } from './components/Toast';
 
-const ArmGrcView = lazy(() =>
+function lazyWithRetry<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstError) {
+      await new Promise((resolve) => window.setTimeout(resolve, 300));
+      try {
+        return await importer();
+      } catch {
+        throw firstError;
+      }
+    }
+  });
+}
+
+class RouteErrorBoundary extends Component<
+  { resetKey: string; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Erro ao carregar módulo da rota:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-8 text-center space-y-3">
+          <h2 className="text-base font-semibold text-[#003865] dark:text-slate-100">
+            Não foi possível carregar este módulo
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Houve uma falha temporária ou atualização de versão. Tente recarregar a página.
+          </p>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="px-4 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors"
+            >
+              Tentar novamente
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors"
+            >
+              Recarregar página
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+const ArmGrcView = lazyWithRetry(() =>
   import('./components/ArmGrcView').then((m) => ({ default: m.ArmGrcView }))
 );
-const BrmView = lazy(() =>
+const BrmView = lazyWithRetry(() =>
   import('./components/BrmView').then((m) => ({ default: m.BrmView }))
 );
-const LogsGeraisView = lazy(() =>
+const LogsGeraisView = lazyWithRetry(() =>
   import('./components/LogsGeraisView').then((m) => ({ default: m.LogsGeraisView }))
 );
-const HistoryView = lazy(() =>
+const HistoryView = lazyWithRetry(() =>
   import('./components/HistoryView').then((m) => ({ default: m.HistoryView }))
 );
-const SignatureModal = lazy(() =>
+const SignatureModal = lazyWithRetry(() =>
   import('./components/SignatureModal').then((m) => ({ default: m.SignatureModal }))
 );
-const AuthFlow = lazy(() =>
+const AuthFlow = lazyWithRetry(() =>
   import('./components/auth/AuthFlow').then((m) => ({ default: m.AuthFlow }))
 );
-const LinksView = lazy(() =>
+const LinksView = lazyWithRetry(() =>
   import('./components/LinksView').then((m) => ({ default: m.LinksView }))
 );
-const ExtratorSu53View = lazy(() =>
+const ExtratorSu53View = lazyWithRetry(() =>
   import('./components/ExtratorSu53View').then((m) => ({ default: m.ExtratorSu53View }))
 );
 
@@ -941,13 +1012,14 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <Suspense
-          fallback={
-            <div className="bg-white border border-[#E0E4EC] rounded-lg p-10 text-center text-xs text-slate-500">
-              Carregando módulo...
-            </div>
-          }
-        >
+        <RouteErrorBoundary resetKey={route}>
+          <Suspense
+            fallback={
+              <div className="bg-white border border-[#E0E4EC] rounded-lg p-10 text-center text-xs text-slate-500">
+                Carregando módulo...
+              </div>
+            }
+          >
           <div key={route} className={transitionClass}>
             {route === 'hub' && (
               <HubView
@@ -1039,6 +1111,7 @@ export default function App() {
             )}
           </div>
         </Suspense>
+        </RouteErrorBoundary>
       </main>
 
       {isSignatureModalOpen && (

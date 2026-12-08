@@ -444,6 +444,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
             onCopy={handleCopyConsole}
             highlightPlaceholders
             signatureToIgnore={signature}
+            downloadFileName={form.numeroChamado}
             emptyHint="Preencha os dados da função e clique em Gerar log técnico ou Gerar e-mail cobrança."
           />
         </div>

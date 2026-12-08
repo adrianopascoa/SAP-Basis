@@ -6,24 +6,30 @@ export function prefetchRoute(route: AppRoute): void {
   if (prefetched.has(route)) return;
   prefetched.add(route);
 
+  const load = (importer: () => Promise<unknown>) => {
+    void importer().catch(() => {
+      prefetched.delete(route);
+    });
+  };
+
   switch (route) {
     case 'arm-grc':
-      void import('../components/ArmGrcView');
+      load(() => import('../components/ArmGrcView'));
       break;
     case 'brm-manutencao':
-      void import('../components/BrmView');
+      load(() => import('../components/BrmView'));
       break;
     case 'logs-gerais':
-      void import('../components/LogsGeraisView');
+      load(() => import('../components/LogsGeraisView'));
       break;
     case 'historico':
-      void import('../components/HistoryView');
+      load(() => import('../components/HistoryView'));
       break;
     case 'links':
-      void import('../components/LinksView');
+      load(() => import('../components/LinksView'));
       break;
     case 'extrator-su53':
-      void import('../components/ExtratorSu53View');
+      load(() => import('../components/ExtratorSu53View'));
       break;
     default:
       break;

@@ -1020,6 +1020,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             onCopy={handleCopyConsole}
             highlightPlaceholders
             signatureToIgnore={signature}
+            downloadFileName={form.chamado}
             emptyHint="Preencha os dados do chamado e clique em Gerar Log Anexo, Gerar Log GRC, Gerar Log Serv. Now ou Gerar SNC."
           />
         </div>
