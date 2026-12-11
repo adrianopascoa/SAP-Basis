@@ -310,6 +310,9 @@ export default function App() {
   const [pendingOpenCreateCustom, setPendingOpenCreateCustom] = useState(false);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [hasVisitedExtrator, setHasVisitedExtrator] = useState<boolean>(
+    () => route === 'extrator-su53'
+  );
   const { theme, toggleTheme } = useTheme();
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<LogHistoryEntry[]>(history);
@@ -412,6 +415,16 @@ export default function App() {
   const prevRouteRef = useRef<AppRoute>(route);
   const [progressKey, setProgressKey] = useState(0);
   const [showRouteProgress, setShowRouteProgress] = useState(false);
+
+  useEffect(() => {
+    if (!session) {
+      setHasVisitedExtrator(false);
+      return;
+    }
+    if (route === 'extrator-su53') {
+      setHasVisitedExtrator(true);
+    }
+  }, [route, session]);
 
   useEffect(() => {
     if (prevRouteRef.current !== route) {
@@ -753,6 +766,8 @@ export default function App() {
       console.error('Erro ao encerrar sessão:', err);
     }
     clearAllDrafts();
+    setHasVisitedExtrator(false);
+    void import('./utils/su53SessionStorage').then((m) => m.clearActiveWorkspaceAsync());
     setSession(null);
     setRoute('login');
     notify('info', 'Sessão encerrada', 'Você saiu da sua conta.');
@@ -1020,6 +1035,20 @@ export default function App() {
               </div>
             }
           >
+          {(hasVisitedExtrator || route === 'extrator-su53') && (
+            <div
+              className={route === 'extrator-su53' ? transitionClass : 'hidden'}
+              aria-hidden={route !== 'extrator-su53'}
+            >
+              <ExtratorSu53View
+                isActive={route === 'extrator-su53'}
+                onNotify={notify}
+                onCloseToHub={() => setRoute('hub')}
+              />
+            </div>
+          )}
+
+          {route !== 'extrator-su53' && (
           <div key={route} className={transitionClass}>
             {route === 'hub' && (
               <HubView
@@ -1102,14 +1131,8 @@ export default function App() {
                 onBackToHub={() => setRoute('hub')}
               />
             )}
-
-            {route === 'extrator-su53' && (
-              <ExtratorSu53View
-                onNotify={notify}
-                onCloseToHub={() => setRoute('hub')}
-              />
-            )}
           </div>
+          )}
         </Suspense>
         </RouteErrorBoundary>
       </main>

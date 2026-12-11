@@ -14,8 +14,11 @@ import {
 import { copyTextToClipboard } from '../utils/clipboard';
 import { loadCriticalItems, saveCriticalItems } from '../utils/criticalRules';
 import {
+  clearActiveWorkspaceAsync,
+  loadActiveWorkspaceAsync,
   loadSavedSessionsAsync,
   MAX_SAVED_SESSIONS,
+  saveActiveWorkspaceAsync,
   saveSavedSessionsAsync,
 } from '../utils/su53SessionStorage';
 import {
@@ -65,6 +68,7 @@ const MAX_TOTAL_QUEUE_BYTES = 150 * 1024 * 1024;
 const MAX_UNDO_STEPS = 25;
 
 interface ExtratorSu53ViewProps {
+  isActive?: boolean;
   onNotify: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
   onCloseToHub: () => void;
 }
@@ -149,10 +153,12 @@ function decodeHtmlArrayBuffer(buffer: ArrayBuffer): string {
 }
 
 export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
+  isActive = true,
   onNotify,
   onCloseToHub,
 }) => {
   const [loadedFiles, setLoadedFiles] = useState<LoadedFile[]>([]);
+  const [restoredFileNames, setRestoredFileNames] = useState<string[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractionProgress, setExtractionProgress] = useState<BatchProgressState | null>(null);
   const [resultState, setResultState] = useState<ResultHistoryState>({
@@ -176,6 +182,9 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   const extractionAbortRef = useRef<AbortController | null>(null);
   const loadedFilesRef = useRef<LoadedFile[]>([]);
   loadedFilesRef.current = loadedFiles;
+  const criticalItemsRef = useRef<string[]>(criticalItems);
+  criticalItemsRef.current = criticalItems;
+  const hasLocalResultMutationRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -184,10 +193,50 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         setSessions((prev) => (prev.length > 0 ? prev : loaded));
       }
     });
+    void loadActiveWorkspaceAsync().then((workspace) => {
+      if (!active || !workspace || hasLocalResultMutationRef.current) return;
+      setResultState({
+        current: reapplyCriticalRules(workspace.result, criticalItemsRef.current),
+        past: [],
+      });
+      setRestoredFileNames(workspace.fileNames);
+      setSelectedUser(workspace.selectedUser);
+      setSelectedObjects(workspace.selectedObjects);
+      setFilterQuery(workspace.filterQuery);
+      setOnlyCritical(workspace.onlyCritical);
+      setViewMode(workspace.viewMode);
+    });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!extractionResult) return;
+    const fileNames =
+      restoredFileNames.length > 0
+        ? restoredFileNames
+        : loadedFiles.map((f) => f.name);
+    void saveActiveWorkspaceAsync({
+      result: extractionResult,
+      fileNames,
+      selectedUser,
+      selectedObjects,
+      filterQuery,
+      onlyCritical,
+      viewMode,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    extractionResult,
+    filterQuery,
+    loadedFiles,
+    onlyCritical,
+    restoredFileNames,
+    selectedObjects,
+    selectedUser,
+    viewMode,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -350,6 +399,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
 
   // Permite colar capturas de tela (Ctrl+V) diretamente enquanto a tela estiver aberta
   useEffect(() => {
+    if (!isActive) return;
     const handlePaste = (e: ClipboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -388,7 +438,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [handleAddFiles]);
+  }, [handleAddFiles, isActive]);
 
   const handleRemoveFile = useCallback((id: string) => {
     const target = loadedFilesRef.current.find((f) => f.id === id);
@@ -399,6 +449,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   }, []);
 
   const handleClearAll = useCallback(() => {
+    hasLocalResultMutationRef.current = true;
     extractionAbortRef.current?.abort();
     for (const f of loadedFilesRef.current) {
       if (f.previewUrl?.startsWith('blob:')) {
@@ -406,11 +457,13 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
       }
     }
     setLoadedFiles([]);
+    setRestoredFileNames([]);
     setResultState({ current: null, past: [] });
     setSelectedUser('ALL');
     setSelectedObjects([]);
     setFilterQuery('');
     setOnlyCritical(false);
+    void clearActiveWorkspaceAsync();
   }, []);
 
   const handleCancelExtraction = useCallback(() => {
@@ -446,6 +499,9 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           },
         });
 
+        hasLocalResultMutationRef.current = true;
+        const processedNames = filesToProcess.map((f) => f.name);
+        setRestoredFileNames(processedNames);
         setResultState({ current: result, past: [] });
         setSelectedUser('ALL');
         setSelectedObjects([]);
@@ -455,7 +511,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         const newSession: SavedExtractionSession = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           createdAt: new Date().toISOString(),
-          fileNames: filesToProcess.map((f) => f.name),
+          fileNames: processedNames,
           result,
         };
         persistSessions([newSession, ...sessions].slice(0, MAX_SAVED_SESSIONS));
@@ -945,17 +1001,21 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   const handleDownload = useCallback(
     (plainText: string) => {
       if (!plainText) return;
+      const effectiveFileNames =
+        restoredFileNames.length > 0
+          ? restoredFileNames
+          : loadedFiles.map((f) => f.name);
       const userSuffix =
         selectedUser !== 'ALL' ? `_${sanitizeDownloadFilenamePart(selectedUser)}` : '';
       const safeBaseName =
-        loadedFiles.length === 1
-          ? sanitizeDownloadFilenamePart(loadedFiles[0].name) || 'su53'
+        effectiveFileNames.length === 1
+          ? sanitizeDownloadFilenamePart(effectiveFileNames[0]) || 'su53'
           : '';
       const downloadName =
-        loadedFiles.length === 1
+        effectiveFileNames.length === 1
           ? `${safeBaseName}${userSuffix}_extraido.txt`
-          : loadedFiles.length > 1
-            ? `su53_lote_${loadedFiles.length}_arquivos${userSuffix}.txt`
+          : effectiveFileNames.length > 1
+            ? `su53_lote_${effectiveFileNames.length}_arquivos${userSuffix}.txt`
             : `log_su53_consolidado${userSuffix}.txt`;
       const blob = new Blob([plainText], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -968,23 +1028,27 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
       URL.revokeObjectURL(url);
       showToast('Download do arquivo .TXT iniciado.');
     },
-    [loadedFiles, selectedUser, showToast]
+    [loadedFiles, restoredFileNames, selectedUser, showToast]
   );
 
   const handleExportExcel = useCallback(
     async (filteredObjects: ExtractedObject[]) => {
       if (!extractionResult || filteredObjects.length === 0) return;
+      const effectiveFileNames =
+        restoredFileNames.length > 0
+          ? restoredFileNames
+          : loadedFiles.map((f) => f.name);
       const userSuffix =
         selectedUser !== 'ALL' ? `_${sanitizeDownloadFilenamePart(selectedUser)}` : '';
       const safeBaseName =
-        loadedFiles.length === 1
-          ? sanitizeDownloadFilenamePart(loadedFiles[0].name) || 'su53'
+        effectiveFileNames.length === 1
+          ? sanitizeDownloadFilenamePart(effectiveFileNames[0]) || 'su53'
           : '';
       const downloadName =
-        loadedFiles.length === 1
+        effectiveFileNames.length === 1
           ? `${safeBaseName}${userSuffix}_extraido.xlsx`
-          : loadedFiles.length > 1
-            ? `su53_lote_${loadedFiles.length}_arquivos${userSuffix}.xlsx`
+          : effectiveFileNames.length > 1
+            ? `su53_lote_${effectiveFileNames.length}_arquivos${userSuffix}.xlsx`
             : `log_su53_consolidado${userSuffix}.xlsx`;
       try {
         const { buildAndDownloadSU53Excel } = await import('../utils/su53ExcelExport');
@@ -1001,11 +1065,13 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         showToast('Erro ao gerar a planilha Excel.', 'error');
       }
     },
-    [criticalItems, extractionResult, loadedFiles, selectedUser, showToast]
+    [criticalItems, extractionResult, loadedFiles, restoredFileNames, selectedUser, showToast]
   );
 
   const handleRestoreSession = useCallback(
     (session: SavedExtractionSession) => {
+      hasLocalResultMutationRef.current = true;
+      setRestoredFileNames(session.fileNames);
       setResultState({
         current: reapplyCriticalRules(session.result, criticalItems),
         past: [],
@@ -1137,6 +1203,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           viewMode={viewMode}
           hasManualEdits={hasManualEdits}
           undoCount={resultState.past.length}
+          isActive={isActive}
           onSelectedUserChange={setSelectedUser}
           onSelectedObjectsChange={setSelectedObjects}
           onFilterQueryChange={setFilterQuery}

@@ -58,6 +58,7 @@ interface ResultWorkspaceProps {
   viewMode: OutputViewMode;
   hasManualEdits: boolean;
   undoCount: number;
+  isActive?: boolean;
   onSelectedUserChange: (user: string) => void;
   onSelectedObjectsChange: (objects: string[]) => void;
   onFilterQueryChange: (val: string) => void;
@@ -523,6 +524,7 @@ export function ResultWorkspace({
   viewMode,
   hasManualEdits,
   undoCount,
+  isActive = true,
   onSelectedUserChange,
   onSelectedObjectsChange,
   onFilterQueryChange,
@@ -582,7 +584,7 @@ export function ResultWorkspace({
   }, [viewMode]);
 
   useEffect(() => {
-    if (undoCount === 0) return;
+    if (!isActive || undoCount === 0) return;
     const handleUndoShortcut = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') {
         return;
@@ -602,7 +604,7 @@ export function ResultWorkspace({
     };
     window.addEventListener('keydown', handleUndoShortcut);
     return () => window.removeEventListener('keydown', handleUndoShortcut);
-  }, [isConsoleEditing, onUndo, undoCount]);
+  }, [isActive, isConsoleEditing, onUndo, undoCount]);
 
   const criticalSet = useMemo(() => buildCriticalSet(criticalItems), [criticalItems]);
 

@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
+import { AlertTriangle, Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
 import { BrmFormState } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
@@ -11,6 +11,7 @@ import {
 } from '../utils/logGenerators';
 import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { detectBrmCriticalTokens, loadCriticalItems } from '../utils/criticalRules';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
 import {
@@ -86,6 +87,28 @@ export const BrmView: React.FC<BrmViewProps> = ({
 
   const hasPlaceholderWarning =
     placeholderCheck.tokens.length > 0 || placeholderCheck.missingFields.length > 0;
+
+  const [criticalItems, setCriticalItems] = useState<string[]>(() => loadCriticalItems());
+
+  useEffect(() => {
+    const syncRules = () => setCriticalItems(loadCriticalItems());
+    window.addEventListener('focus', syncRules);
+    window.addEventListener('storage', syncRules);
+    return () => {
+      window.removeEventListener('focus', syncRules);
+      window.removeEventListener('storage', syncRules);
+    };
+  }, []);
+
+  const criticalTransacoes = useMemo(
+    () => detectBrmCriticalTokens(form.transacoes, criticalItems),
+    [form.transacoes, criticalItems]
+  );
+
+  const criticalObjetos = useMemo(
+    () => detectBrmCriticalTokens(form.objetoNivelOrg, criticalItems),
+    [form.objetoNivelOrg, criticalItems]
+  );
 
   useEffect(() => {
     saveDraftDebounced(draftKey, form);
@@ -336,37 +359,117 @@ export const BrmView: React.FC<BrmViewProps> = ({
 
 
             <div className="pt-2 border-t border-[#E0E4EC]">
-              <label
-                htmlFor="brm-transacoes"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Transações inclusas
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="brm-transacoes"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Transações inclusas
+                </label>
+                {criticalTransacoes.length > 0 && (
+                  <span
+                    data-testid="brm-transacoes-critical-badge"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/70 text-[11px] font-semibold text-red-700 dark:text-red-300"
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      {criticalTransacoes.length === 1
+                        ? '1 crítica'
+                        : `${criticalTransacoes.length} críticas`}
+                    </span>
+                  </span>
+                )}
+              </div>
               <textarea
                 id="brm-transacoes"
                 rows={4}
                 placeholder="Ex.: SE16N"
                 value={form.transacoes}
                 onChange={(e) => updateField('transacoes', e.target.value)}
-                className="w-full rounded border border-[#CBD5E1] px-3 py-2 text-sm font-mono text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] focus:outline-none focus:ring-2 ${
+                  criticalTransacoes.length > 0
+                    ? 'border-red-400 dark:border-red-500/70 focus:border-red-500 focus:ring-red-500/20'
+                    : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                }`}
               />
+              {criticalTransacoes.length > 0 && (
+                <div
+                  role="status"
+                  data-testid="brm-transacoes-critical-alert"
+                  className="mt-1.5 rounded border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-xs text-red-800 dark:text-red-200 flex flex-wrap items-center gap-1.5"
+                >
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold">Crítico detectado:</span>
+                  {criticalTransacoes.map((token) => (
+                    <span
+                      key={token}
+                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-white/80 dark:bg-red-950/80 border border-red-200 dark:border-red-800/80 font-mono text-[11px] font-bold text-red-700 dark:text-red-300"
+                    >
+                      {token} [CRÍTICO]
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>
-              <label
-                htmlFor="brm-objetos"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Objetos
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="brm-objetos"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Objetos
+                </label>
+                {criticalObjetos.length > 0 && (
+                  <span
+                    data-testid="brm-objetos-critical-badge"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/70 text-[11px] font-semibold text-red-700 dark:text-red-300"
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>
+                      {criticalObjetos.length === 1
+                        ? '1 crítico'
+                        : `${criticalObjetos.length} críticos`}
+                    </span>
+                  </span>
+                )}
+              </div>
               <textarea
                 id="brm-objetos"
                 rows={6}
                 placeholder={`Z_OBJ_EXEMPLO\nACTVT: 03\nWERKS: 0001`}
                 value={form.objetoNivelOrg}
                 onChange={(e) => updateField('objetoNivelOrg', e.target.value)}
-                className="w-full rounded border border-[#CBD5E1] px-3 py-2 text-xs font-mono leading-relaxed text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                className={`w-full rounded border px-3 py-2 text-xs font-mono leading-relaxed text-[#1E293B] focus:outline-none focus:ring-2 ${
+                  criticalObjetos.length > 0
+                    ? 'border-red-400 dark:border-red-500/70 focus:border-red-500 focus:ring-red-500/20'
+                    : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                }`}
               />
+              {criticalObjetos.length > 0 && (
+                <div
+                  role="status"
+                  data-testid="brm-objetos-critical-alert"
+                  className="mt-1.5 rounded border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-xs text-red-800 dark:text-red-200 flex flex-wrap items-center gap-1.5"
+                >
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="font-semibold">Crítico detectado:</span>
+                  {criticalObjetos.map((token) => (
+                    <span
+                      key={token}
+                      className="inline-flex items-center px-1.5 py-0.5 rounded bg-white/80 dark:bg-red-950/80 border border-red-200 dark:border-red-800/80 font-mono text-[11px] font-bold text-red-700 dark:text-red-300"
+                    >
+                      {token} [CRÍTICO]
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3">
