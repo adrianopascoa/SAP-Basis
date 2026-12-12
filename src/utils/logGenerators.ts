@@ -130,15 +130,17 @@ function clean(value: string): string {
 
 function formatValidityLines(state: ArmFormState, now: Date = new Date()): string[] {
   const lines: string[] = [];
-  if (state.porData && (clean(state.dataDe) || clean(state.dataAte))) {
-    lines.push(`Período: De ${clean(state.dataDe) || '-'} até ${clean(state.dataAte) || '-'}`);
-  }
-  if (state.emDias && clean(state.dias)) {
-    lines.push(`Período: ${clean(state.dias)} dias`);
-    const daysCount = Number.parseInt(clean(state.dias), 10);
-    if (Number.isFinite(daysCount) && daysCount >= 0) {
-      lines.push(`De: ${getDatePlusDays(0, now)}`);
-      lines.push(`Até: ${getDatePlusDays(daysCount, now)}`);
+  if (state.requestType !== 'Remoção de perfil') {
+    if (state.porData && (clean(state.dataDe) || clean(state.dataAte))) {
+      lines.push(`Período: De ${clean(state.dataDe) || '-'} até ${clean(state.dataAte) || '-'}`);
+    }
+    if (state.emDias && clean(state.dias)) {
+      lines.push(`Período: ${clean(state.dias)} dias`);
+      const daysCount = Number.parseInt(clean(state.dias), 10);
+      if (Number.isFinite(daysCount) && daysCount >= 0) {
+        lines.push(`De: ${getDatePlusDays(0, now)}`);
+        lines.push(`Até: ${getDatePlusDays(daysCount, now)}`);
+      }
     }
   }
   if (state.portal) {
@@ -175,6 +177,12 @@ function formatArmDetailsBlock(
       `${variant === 'servnow' ? 'Cargo' : 'Cargo/Departamento'}: ${clean(state.cargo)}, ${clean(state.departamento)}`
     );
     lines.push(`Prorrogar perfil: ${clean(state.prorrogarPerfil)}`);
+  } else if (state.requestType === 'Remoção de perfil') {
+    lines.push(`Nome/Usuário: ${clean(state.nomeCompleto)} / ${clean(state.usuarioSap)}`);
+    lines.push(
+      `${variant === 'servnow' ? 'Cargo' : 'Cargo/Departamento'}: ${clean(state.cargo)}, ${clean(state.departamento)}`
+    );
+    lines.push(`Remover perfil: ${clean(state.perfil)}`);
   } else {
     lines.push(`Nome/Usuário: ${clean(state.nomeCompleto)} / ${clean(state.usuarioSap)}`);
     lines.push(
@@ -305,6 +313,8 @@ export function generateArmLog(state: ArmFormState, now: Date = new Date()): str
       lines.push(`Para perfil: ${clean(state.paraPerfil)}`);
     } else if (state.requestType === 'Prorrogação de acesso') {
       lines.push(`Perfis: ${clean(state.prorrogarPerfil)}`);
+    } else if (state.requestType === 'Remoção de perfil') {
+      lines.push(`Remover perfil: ${clean(state.perfil)}`);
     } else {
       lines.push(`Perfis: ${clean(state.perfil)}`);
     }

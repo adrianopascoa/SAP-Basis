@@ -1,0 +1,424 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  NOTEBOOK_TRASH_RETENTION_DAYS,
+  TAB_COLOR_MAP,
+  TAB_COLOR_ORDER,
+  computeNextReminderDueAt,
+  createDefaultNotebookState,
+  createDefaultWorkspaceState,
+  createEmptyNotebookItem,
+  createPageVersionSnapshot,
+  exportNotebookBackupJson,
+  exportSectionBackupJson,
+  exportWorkspaceBackupJson,
+  formatPtBrPageTimestamp,
+  getDueReminders,
+  getNotebookUserKey,
+  getTrashDaysRemaining,
+  hashSectionPassword,
+  importBackupToWorkspace,
+  importNotebookBackupJson,
+  moveNotebookToTrash,
+  parseNotebookState,
+  parseNotebookWorkspaceState,
+  restoreNotebookFromTrash,
+} from './notebookStorage';
+import {
+  buildHtmlTableMarkup,
+  escapeHtmlText,
+  NOTEBOOK_PAGE_TEMPLATES,
+  stripHtmlToPlainText,
+} from './notebookEditor';
+import type { NotebookReminder } from '../types/notebook';
+
+test('getNotebookUserKey derives stable lowercase per-user keys', () => {
+  assert.equal(
+    getNotebookUserKey({ email: '  Adriano.Pascoa@Empresa.com ', id: 'usr-1' }),
+    'adriano.pascoa@empresa.com'
+  );
+  assert.equal(getNotebookUserKey({ id: ' usr-42 ' }), 'usr-42');
+  assert.equal(getNotebookUserKey(null), 'local-default');
+});
+
+test('createDefaultNotebookState and export/import backup preserve structure and sanitize invalid payloads', () => {
+  const state = createDefaultNotebookState('2026-12-11T10:00:00.000Z');
+  assert.equal(state.tabs.length, 3);
+  assert.equal(state.tabs[0].name, 'Anotações gerais');
+  assert.equal(state.tabs[1].name, 'ARM');
+  assert.equal(state.tabs[2].name, 'BRM');
+
+  const json = exportNotebookBackupJson(state);
+  const imported = importNotebookBackupJson(json);
+  assert.ok(imported);
+  assert.equal(imported.notebookTitle, 'Caderno SAP BASIS');
+  assert.equal(imported.tabs.length, 3);
+  assert.equal(imported.tabs[0].pages[0].checklist.length, 2);
+
+  assert.equal(importNotebookBackupJson('{not valid json'), null);
+  assert.equal(parseNotebookState({ tabs: [] }), null);
+  assert.equal(parseNotebookState(null), null);
+});
+
+test('parseNotebookState normalizes malformed colors, attachments, and missing active IDs', () => {
+  const parsed = parseNotebookState({
+    notebookTitle: '  ',
+    activeTabId: 'missing-tab',
+    tabs: [
+      {
+        id: 'tab-1',
+        name: 'Seção Custom',
+        color: 'invalid-color',
+        activePageId: 'missing-page',
+        pages: [
+          {
+            id: 'pg-1',
+            title: 'Notas',
+            htmlContent: '<p>Texto</p>',
+            checklist: [
+              { id: 'c1', text: 'Item válido', done: true, priority: 'alta' },
+              { id: 'c2', text: 123 },
+            ],
+            attachments: [
+              {
+                id: 'a1',
+                name: 'evidencia.txt',
+                size: 120,
+                mimeType: 'text/plain',
+                dataUrl: 'data:text/plain;base64,QQ==',
+              },
+              {
+                id: 'a2',
+                name: 'inseguro.html',
+                size: 10,
+                mimeType: 'text/html',
+                dataUrl: 'javascript:alert(1)',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    reminders: [
+      {
+        id: 'rem-1',
+        title: 'Cobrar GRC',
+        dueAt: '2026-12-11T14:00:00.000Z',
+        repeat: 'daily',
+        priority: 'alta',
+        completed: false,
+      },
+      { title: '', dueAt: '2026-12-11T14:00:00.000Z' },
+    ],
+  });
+
+  assert.ok(parsed);
+  assert.equal(parsed.notebookTitle, 'Caderno SAP BASIS');
+  assert.equal(parsed.activeTabId, 'tab-1');
+  assert.equal(parsed.tabs[0].color, 'azul');
+  assert.equal(parsed.tabs[0].activePageId, 'pg-1');
+  assert.equal(parsed.tabs[0].pages[0].checklist.length, 1);
+  assert.equal(parsed.tabs[0].pages[0].attachments.length, 1);
+  assert.equal(parsed.tabs[0].pages[0].attachments[0].name, 'evidencia.txt');
+  assert.equal(parsed.reminders.length, 1);
+});
+
+test('OneNote color palette contains all 17 colors from attachment with accelerators', () => {
+  assert.equal(TAB_COLOR_ORDER.length, 17);
+  assert.deepEqual(TAB_COLOR_ORDER, [
+    'azul',
+    'amarelo',
+    'verde',
+    'vermelho',
+    'roxo',
+    'ciano',
+    'laranja',
+    'magenta',
+    'nevoa_azul',
+    'nevoa_lilas',
+    'marrom_claro',
+    'limao',
+    'maca',
+    'azul_petroleo',
+    'giz_vermelho',
+    'prateado',
+    'nenhum',
+  ]);
+  assert.equal(TAB_COLOR_MAP.azul.label, 'Azul');
+  assert.equal(TAB_COLOR_MAP.prateado.isSilver, true);
+  assert.equal(TAB_COLOR_MAP.nenhum.isNone, true);
+});
+
+test('reminder recurrence and due filtering behave accurately', () => {
+  const base = '2026-12-11T10:00:00.000Z';
+  assert.equal(computeNextReminderDueAt(base, 'none'), null);
+  assert.equal(computeNextReminderDueAt(base, 'daily'), '2026-12-12T10:00:00.000Z');
+  assert.equal(computeNextReminderDueAt(base, 'weekly'), '2026-12-18T10:00:00.000Z');
+
+  const reminders: NotebookReminder[] = [
+    {
+      id: 'r1',
+      title: 'Atrasado não disparado',
+      dueAt: '2026-12-11T09:00:00.000Z',
+      repeat: 'none',
+      priority: 'alta',
+      completed: false,
+      createdAt: base,
+    },
+    {
+      id: 'r2',
+      title: 'Já disparado',
+      dueAt: '2026-12-11T09:00:00.000Z',
+      repeat: 'none',
+      priority: 'media',
+      completed: false,
+      firedAt: '2026-12-11T09:01:00.000Z',
+      createdAt: base,
+    },
+    {
+      id: 'r3',
+      title: 'Concluído',
+      dueAt: '2026-12-11T08:00:00.000Z',
+      repeat: 'none',
+      priority: 'baixa',
+      completed: true,
+      createdAt: base,
+    },
+    {
+      id: 'r4',
+      title: 'Futuro',
+      dueAt: '2026-12-11T12:00:00.000Z',
+      repeat: 'none',
+      priority: 'media',
+      completed: false,
+      createdAt: base,
+    },
+  ];
+
+  const nowMs = new Date('2026-12-11T10:00:00.000Z').getTime();
+  const due = getDueReminders(reminders, nowMs);
+  assert.deepEqual(
+    due.map((r) => r.id),
+    ['r1']
+  );
+
+  const ts = formatPtBrPageTimestamp(base);
+  assert.ok(ts.dateLabel.includes('2026'));
+  assert.ok(ts.timeLabel.includes(':'));
+});
+
+test('notebookEditor helpers escape HTML, build clamped tables, and expose templates', () => {
+  assert.equal(escapeHtmlText('<script>"&\''), '&lt;script&gt;&quot;&amp;&#39;');
+  assert.equal(stripHtmlToPlainText('<h2>Título</h2><p>Corpo da nota</p>'), 'Título Corpo da nota');
+
+  const tableHtml = buildHtmlTableMarkup(3, 4);
+  assert.ok(tableHtml.includes('<th>Coluna 4</th>'));
+  assert.equal((tableHtml.match(/<tr>/g) || []).length, 3);
+
+  assert.ok(NOTEBOOK_PAGE_TEMPLATES.length >= 4);
+});
+
+test('hashSectionPassword, passwordHash normalization, and exportSectionBackupJson work reliably', async () => {
+  const hash1 = await hashSectionPassword('segredo-sap');
+  const hash2 = await hashSectionPassword('segredo-sap');
+  const hash3 = await hashSectionPassword('outra-senha');
+  assert.equal(hash1, hash2);
+  assert.notEqual(hash1, hash3);
+
+  const state = createDefaultNotebookState('2026-12-11T10:00:00.000Z');
+  state.tabs[0].passwordHash = hash1;
+  const parsed = parseNotebookState(state);
+  assert.ok(parsed);
+  assert.equal(parsed.tabs[0].passwordHash, hash1);
+
+  const exportedSection = JSON.parse(exportSectionBackupJson(parsed.tabs[0])) as {
+    app: string;
+    section: { name: string; passwordHash?: string };
+  };
+  assert.equal(exportedSection.app, 'SAP-BASIS-Notebook-Section');
+  assert.equal(exportedSection.section.name, 'Anotações gerais');
+  assert.equal(exportedSection.section.passwordHash, hash1);
+});
+
+test('multi-notebook creation, deletion to 30-day trash, expiration purging, and restoration work properly', () => {
+  const baseMs = Date.parse('2026-12-01T12:00:00.000Z');
+  const ws = createDefaultWorkspaceState('2026-12-01T12:00:00.000Z');
+  assert.equal(ws.version, 2);
+  assert.equal(ws.notebooks.length, 1);
+
+  const second = createEmptyNotebookItem('Projeto S/4HANA', '2026-12-01T12:05:00.000Z');
+  const withTwo = {
+    ...ws,
+    notebooks: [...ws.notebooks, second],
+    activeNotebookId: second.id,
+  };
+
+  // Delete second notebook -> moves to 30-day trash and activates first notebook
+  const afterDelete = moveNotebookToTrash(withTwo, second.id, baseMs);
+  assert.equal(afterDelete.notebooks.length, 1);
+  assert.equal(afterDelete.activeNotebookId, ws.notebooks[0].id);
+  assert.equal(afterDelete.trashedNotebooks.length, 1);
+  assert.equal(afterDelete.trashedNotebooks[0].notebook.title, 'Projeto S/4HANA');
+  assert.equal(
+    getTrashDaysRemaining(afterDelete.trashedNotebooks[0].expiresAt, baseMs),
+    NOTEBOOK_TRASH_RETENTION_DAYS
+  );
+
+  // At 29 days, trashed notebook is still preserved and restorable
+  const day29Ms = baseMs + 29 * 24 * 60 * 60 * 1000;
+  const parsedDay29 = parseNotebookWorkspaceState(afterDelete, day29Ms);
+  assert.ok(parsedDay29);
+  assert.equal(parsedDay29.trashedNotebooks.length, 1);
+  assert.equal(getTrashDaysRemaining(parsedDay29.trashedNotebooks[0].expiresAt, day29Ms), 1);
+
+  const restored = restoreNotebookFromTrash(parsedDay29, second.id, day29Ms);
+  assert.equal(restored.notebooks.length, 2);
+  assert.equal(restored.activeNotebookId, second.id);
+  assert.equal(restored.trashedNotebooks.length, 0);
+
+  // At 30 days + 1ms, expired trashed entries are automatically purged
+  const day31Ms = baseMs + 30 * 24 * 60 * 60 * 1000 + 1;
+  const parsedExpired = parseNotebookWorkspaceState(afterDelete, day31Ms);
+  assert.ok(parsedExpired);
+  assert.equal(parsedExpired.trashedNotebooks.length, 0);
+
+  // Backup export/import preserves multi-notebook workspace and upgrades v1 backups
+  const exportedWsJson = exportWorkspaceBackupJson(restored);
+  const reimportedWs = importBackupToWorkspace(exportedWsJson);
+  assert.ok(reimportedWs);
+  assert.equal(reimportedWs.notebooks.length, 2);
+
+  const legacyV1Json = exportNotebookBackupJson(createDefaultNotebookState('2026-12-01T10:00:00.000Z'));
+  const upgradedFromV1 = importBackupToWorkspace(legacyV1Json);
+  assert.ok(upgradedFromV1);
+  assert.equal(upgradedFromV1.version, 2);
+  assert.equal(upgradedFromV1.notebooks.length, 1);
+  assert.equal(upgradedFromV1.notebooks[0].tabs.length, 3);
+});
+
+test('page indentLevel, isUnread, and version snapshots normalize and deduplicate accurately', () => {
+  let versions = createPageVersionSnapshot(
+    { title: 'Página 1', htmlContent: '<p>v1</p>', versions: [] },
+    '2026-12-11T09:00:00.000Z'
+  );
+  assert.equal(versions.length, 1);
+  assert.equal(versions[0].title, 'Página 1');
+
+  // Identical consecutive snapshot should deduplicate
+  const deduped = createPageVersionSnapshot(
+    { title: 'Página 1', htmlContent: '<p>v1</p>', versions },
+    '2026-12-11T09:05:00.000Z'
+  );
+  assert.equal(deduped.length, 1);
+
+  // Add 16 more distinct versions -> capped at 15 most recent
+  for (let i = 2; i <= 17; i += 1) {
+    versions = createPageVersionSnapshot(
+      { title: `Página ${i}`, htmlContent: `<p>v${i}</p>`, versions },
+      `2026-12-11T10:${String(i).padStart(2, '0')}:00.000Z`
+    );
+  }
+  assert.equal(versions.length, 15);
+  assert.equal(versions[0].title, 'Página 17');
+
+  const parsed = parseNotebookState({
+    tabs: [
+      {
+        id: 't1',
+        name: 'Seção',
+        color: 'azul',
+        activePageId: 'p1',
+        pages: [
+          {
+            id: 'p1',
+            title: 'Subpágina',
+            htmlContent: '<p>conteúdo</p>',
+            indentLevel: 2,
+            isUnread: true,
+            versions,
+          },
+          {
+            id: 'p2',
+            title: 'Inválida',
+            htmlContent: '',
+            indentLevel: 99,
+            isUnread: false,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.ok(parsed);
+  assert.equal(parsed.tabs[0].pages[0].indentLevel, 2);
+  assert.equal(parsed.tabs[0].pages[0].isUnread, true);
+  assert.equal(parsed.tabs[0].pages[0].versions?.length, 15);
+  assert.equal(parsed.tabs[0].pages[1].indentLevel, undefined);
+  assert.equal(parsed.tabs[0].pages[1].isUnread, undefined);
+});
+
+test('noteContainers normalize geometry and trigger distinct version snapshots', () => {
+  const baseContainers = [
+    {
+      id: 'nc-1',
+      x: 120.4,
+      y: -15,
+      width: 90,
+      htmlContent: '<p>Bloco flutuante</p>',
+      createdAt: '2026-12-12T10:00:00.000Z',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+    },
+  ];
+
+  const parsed = parseNotebookState({
+    tabs: [
+      {
+        id: 't1',
+        name: 'Seção',
+        color: 'azul',
+        activePageId: 'p1',
+        pages: [
+          {
+            id: 'p1',
+            title: 'Canvas Livre',
+            htmlContent: '',
+            noteContainers: baseContainers,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.ok(parsed);
+  const nc = parsed.tabs[0].pages[0].noteContainers?.[0];
+  assert.ok(nc);
+  assert.equal(nc.x, 120);
+  assert.equal(nc.y, 0);
+  assert.equal(nc.width, 140);
+  assert.equal(nc.htmlContent, '<p>Bloco flutuante</p>');
+
+  const v1 = createPageVersionSnapshot(
+    { title: 'Canvas Livre', htmlContent: '', noteContainers: [nc], versions: [] },
+    '2026-12-12T10:05:00.000Z'
+  );
+  assert.equal(v1.length, 1);
+
+  const deduped = createPageVersionSnapshot(
+    { title: 'Canvas Livre', htmlContent: '', noteContainers: [nc], versions: v1 },
+    '2026-12-12T10:06:00.000Z'
+  );
+  assert.equal(deduped.length, 1);
+
+  const v2 = createPageVersionSnapshot(
+    {
+      title: 'Canvas Livre',
+      htmlContent: '',
+      noteContainers: [{ ...nc, htmlContent: '<p>Bloco atualizado</p>' }],
+      versions: deduped,
+    },
+    '2026-12-12T10:07:00.000Z'
+  );
+  assert.equal(v2.length, 2);
+});
+
+

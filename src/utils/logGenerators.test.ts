@@ -232,6 +232,38 @@ test('ARM switches cleanly for Troca de perfil, Delegação de aprovações, and
     new Date(2026, 10, 24)
   );
   assert.match(armEmDias, /Período: 30 dias\nDe: 24\.11\.2026\nAté: 24\.12\.2026$/);
+
+  const remocaoAnexo = generateArmLogAnexo({
+    ...DEFAULT_ARM_STATE,
+    requestType: 'Remoção de perfil',
+    chamado: 'RITM555',
+    abertoPor: 'Fernanda',
+    ambiente: 'EP1',
+    nomeCompleto: 'Roberto',
+    usuarioSap: 'ROBERTO1',
+    cargo: 'Analista',
+    departamento: 'Fiscal',
+    perfil: 'Z_FI_FISCAL_OLD',
+  });
+  assert.match(remocaoAnexo, /com solicitação Remoção de perfil ao ambiente SAP EP1/);
+  assert.match(remocaoAnexo, /Remover perfil: Z_FI_FISCAL_OLD/);
+
+  const remocaoLog = generateArmLog({
+    ...DEFAULT_ARM_STATE,
+    requestType: 'Remoção de perfil',
+    chamado: 'RITM555',
+    nomeCompleto: 'Roberto',
+    usuarioSap: 'ROBERTO1',
+    cargo: 'Analista',
+    departamento: 'Fiscal',
+    perfil: 'Z_FI_FISCAL_OLD',
+    terceiro: true,
+    porData: true,
+    dataDe: '20.11.2026',
+    dataAte: '31.12.2026',
+  });
+  assert.match(remocaoLog, /\nRemover perfil: Z_FI_FISCAL_OLD$/);
+  assert.doesNotMatch(remocaoLog, /Período:/);
 });
 
 test('ARM Gerar SNC formats AD user to p:CN=...', () => {

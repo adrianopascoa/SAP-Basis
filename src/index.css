@@ -307,6 +307,7 @@ html.dark *::selection {
 }
 
 .dark .bg-rose-50,
+.dark .bg-rose-50\/40,
 .dark .bg-red-50 {
   background-color: rgba(218, 30, 40, 0.14);
 }
@@ -407,11 +408,13 @@ html.dark *::selection {
 .dark .hover\:bg-slate-50:hover,
 .dark .hover\:bg-slate-100:hover,
 .dark .hover\:bg-slate-200:hover,
+.dark .hover\:bg-white:hover,
 .dark .hover\:bg-white\/70:hover,
 .dark .hover\:bg-\[\#DCE9FF\]:hover {
   background-color: #1e2e4a;
 }
 
+.dark .hover\:bg-rose-50:hover,
 .dark .hover\:bg-rose-100:hover {
   background-color: rgba(218, 30, 40, 0.25);
 }
@@ -451,3 +454,328 @@ html.dark *::selection {
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Rich-text Notebook Editor (.nb-editor) */
+.nb-editor {
+  outline: none;
+  word-break: break-word;
+}
+
+.nb-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.dark .nb-editor:empty::before {
+  color: #64748b;
+}
+
+.nb-editor h1 {
+  font-size: 1.375rem;
+  font-weight: 400;
+  line-height: 1.3;
+  margin: 0.75rem 0 0.4rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h1 {
+  color: #60a5fa;
+}
+
+.nb-editor h1.nb-style-page-title {
+  font-size: 1.65rem;
+  font-weight: 300;
+  line-height: 1.25;
+  margin: 0.75rem 0 0.5rem;
+  color: #1e293b;
+}
+
+.dark .nb-editor h1.nb-style-page-title {
+  color: #f1f5f9;
+}
+
+.nb-editor h2 {
+  font-size: 1.15rem;
+  font-weight: 400;
+  line-height: 1.35;
+  margin: 0.65rem 0 0.35rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h2 {
+  color: #60a5fa;
+}
+
+.nb-editor h3 {
+  font-size: 1rem;
+  font-weight: 400;
+  margin: 0.5rem 0 0.25rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h3 {
+  color: #60a5fa;
+}
+
+.nb-editor h4 {
+  font-size: 0.94rem;
+  font-style: italic;
+  font-weight: 400;
+  margin: 0.45rem 0 0.2rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h4 {
+  color: #60a5fa;
+}
+
+.nb-editor h5 {
+  font-size: 0.875rem;
+  font-weight: 400;
+  margin: 0.4rem 0 0.2rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h5 {
+  color: #60a5fa;
+}
+
+.nb-editor h6 {
+  font-size: 0.82rem;
+  font-style: italic;
+  font-weight: 400;
+  margin: 0.35rem 0 0.15rem;
+  color: #2e75b5;
+}
+
+.dark .nb-editor h6 {
+  color: #60a5fa;
+}
+
+.nb-editor p {
+  margin: 0.25rem 0;
+}
+
+.nb-editor ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.35rem 0;
+}
+
+.nb-editor ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.35rem 0;
+}
+
+.nb-editor blockquote {
+  border-left: 3px solid #94a3b8;
+  padding: 0.35rem 0.75rem;
+  margin: 0.5rem 0;
+  background-color: #f8fafc;
+  color: #475569;
+  border-radius: 0 4px 4px 0;
+}
+
+.nb-editor blockquote.nb-style-citation {
+  font-size: 0.82rem;
+  font-style: normal;
+  color: #64748b;
+  border-left-color: #cbd5e1;
+}
+
+.nb-editor blockquote.nb-style-quote-italic {
+  font-size: 0.88rem;
+  font-style: italic;
+  color: #475569;
+}
+
+.dark .nb-editor blockquote {
+  background-color: #17263e;
+  color: #cbd5e1;
+  border-left-color: #475569;
+}
+
+.dark .nb-editor blockquote.nb-style-citation {
+  color: #94a3b8;
+}
+
+.dark .nb-editor blockquote.nb-style-quote-italic {
+  color: #e2e8f0;
+}
+
+.nb-editor pre {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.65rem 0.85rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.dark .nb-editor pre {
+  background-color: #0b1220;
+  border-color: #233046;
+  color: #e2e8f0;
+}
+
+.nb-editor a {
+  color: #0070f2;
+  text-decoration: underline;
+}
+
+.dark .nb-editor a {
+  color: #60a5fa;
+}
+
+.nb-editor hr {
+  border: none;
+  border-top: 1px dashed #cbd5e1;
+  margin: 0.9rem 0;
+}
+
+.dark .nb-editor hr {
+  border-top-color: #334155;
+}
+
+.nb-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.65rem 0;
+  font-size: 0.875rem;
+}
+
+.nb-editor th,
+.nb-editor td {
+  border: 1px solid #cbd5e1;
+  padding: 0.45rem 0.65rem;
+  min-width: 72px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.nb-editor th {
+  background-color: #f1f5f9;
+  font-weight: 600;
+  color: #003865;
+}
+
+.dark .nb-editor th,
+.dark .nb-editor td {
+  border-color: #334155;
+}
+
+.dark .nb-editor th {
+  background-color: #17263e;
+  color: #7cc4ff;
+}
+
+.nb-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  margin: 0.5rem 0;
+}
+
+.dark .nb-editor img {
+  border-color: #233046;
+}
+
+.nb-editor .nb-inline-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.1rem 0.25rem;
+  border-radius: 4px;
+}
+
+.nb-editor .nb-inline-task input[type='checkbox'] {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: #0f62fe;
+  cursor: pointer;
+}
+
+.nb-editor .nb-note-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: baseline;
+}
+
+/* Row 2 Ribbon Controls: icons/text stay 100% crisp; hover adds a visible shaded tile like OneNote */
+.nb-ribbon-row2 > button,
+.nb-ribbon-row2 > div > button,
+.nb-ribbon-row2 > div > div > button,
+.nb-ribbon-row2 > div > select {
+  opacity: 1 !important;
+  transition:
+    background-color 120ms ease-in-out,
+    border-color 120ms ease-in-out,
+    color 120ms ease-in-out !important;
+}
+
+/* Modo claro: destaque/esmaecimento de fundo visível sem apagar o ícone */
+html:not(.dark) .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
+html:not(.dark) .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
+html:not(.dark) .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+  opacity: 1 !important;
+  background-color: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+}
+
+html:not(.dark) .nb-ribbon-row2 > div > select:hover:not(:disabled) {
+  opacity: 1 !important;
+  background-color: #eef2f7 !important;
+  border-color: #94a3b8 !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+html:not(.dark) .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
+html:not(.dark) .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
+html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+  opacity: 1 !important;
+  background-color: #cbd5e1 !important;
+}
+
+/* Modo escuro: destaque de fundo translúcido estilo OneNote mantendo ícone nítido */
+.dark .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
+.dark .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
+.dark .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+  opacity: 1 !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.dark .nb-ribbon-row2 > div > select:hover:not(:disabled) {
+  opacity: 1 !important;
+  background-color: #1e2e4a !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.dark .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
+.dark .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
+.dark .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+  opacity: 1 !important;
+  background-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Menus suspensos e seus itens permanecem nítidos e legíveis quando abertos */
+.nb-ribbon-row2 [role="menu"],
+.nb-ribbon-row2 [role="menu"] *,
+.nb-ribbon-row2 [role="menu"] button,
+.nb-ribbon-row2 [role="menu"] button:hover,
+.nb-ribbon-row2 [role="menuitem"],
+.nb-ribbon-row2 [role="menuitem"]:hover {
+  opacity: 1 !important;
+}
+

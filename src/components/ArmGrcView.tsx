@@ -41,6 +41,7 @@ const REQUEST_TYPES: ArmRequestType[] = [
   'Delegação de aprovações',
   'Prorrogação de acesso',
   'Atribuição de perfil',
+  'Remoção de perfil',
 ];
 
 export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
@@ -86,11 +87,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         }
       }
 
-      if (currentForm.porData && (!currentForm.dataDe.trim() || !currentForm.dataAte.trim())) {
-        missing.push('Período (De/Até)');
-      }
-      if (currentForm.emDias && !currentForm.dias.trim()) {
-        missing.push('Dias');
+      if (currentForm.requestType !== 'Remoção de perfil') {
+        if (currentForm.porData && (!currentForm.dataDe.trim() || !currentForm.dataAte.trim())) {
+          missing.push('Período (De/Até)');
+        }
+        if (currentForm.emDias && !currentForm.dias.trim()) {
+          missing.push('Dias');
+        }
       }
     }
 
@@ -125,10 +128,11 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   };
 
   const showValidityOptions =
-    form.terceiro ||
-    form.temporario ||
-    form.requestType === 'Delegação de aprovações' ||
-    form.requestType === 'Prorrogação de acesso';
+    form.requestType !== 'Remoção de perfil' &&
+    (form.terceiro ||
+      form.temporario ||
+      form.requestType === 'Delegação de aprovações' ||
+      form.requestType === 'Prorrogação de acesso');
 
   const hasError = (field: string) => missingFields.includes(field);
 
@@ -916,12 +920,16 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         htmlFor="arm-perfil"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        Perfil
+                        {form.requestType === 'Remoção de perfil' ? 'Remover perfil' : 'Perfil'}
                       </label>
                       <textarea
                         id="arm-perfil"
                         rows={3}
-                        placeholder="Ex.: Z:EXEMPLO_PERFIL_01"
+                        placeholder={
+                          form.requestType === 'Remoção de perfil'
+                            ? 'Perfil(is) a remover (ex.: Z:EXEMPLO_PERFIL_01)'
+                            : 'Ex.: Z:EXEMPLO_PERFIL_01'
+                        }
                         value={form.perfil}
                         onChange={(e) => updateField('perfil', e.target.value)}
                         className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${

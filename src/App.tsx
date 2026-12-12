@@ -5,11 +5,11 @@ import {
   FileSearch,
   FileText,
   History,
-  Home,
   Layers,
   Link2,
   LogOut,
   Mail,
+  NotebookPen,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
@@ -831,7 +831,7 @@ export default function App() {
             type="button"
             data-list-row-btn="true"
             onClick={() => setRoute('hub')}
-            aria-label="BASIS - Painel"
+            aria-label="BASIS - BasisNote"
             className="inline-flex items-center shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] !opacity-100"
           >
             <img
@@ -847,7 +847,7 @@ export default function App() {
             className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto max-w-full"
           >
             {[
-              { id: 'hub' as AppRoute, label: 'Painel', active: route === 'hub', Icon: Home, prefetch: false },
+              { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen, prefetch: false },
               { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers, prefetch: true },
               {
                 id: 'brm-manutencao' as AppRoute,
@@ -993,7 +993,7 @@ export default function App() {
           className="flex md:hidden items-center gap-1.5 px-4 py-2 border-t border-[#E0E4EC] overflow-x-auto bg-[#F8FAFC]"
         >
           {[
-            { id: 'hub' as AppRoute, label: 'Painel', active: route === 'hub', Icon: Home },
+            { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen },
             { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers },
             { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive, Icon: Briefcase },
             { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais', Icon: FileText },
@@ -1052,26 +1052,12 @@ export default function App() {
           <div key={route} className={transitionClass}>
             {route === 'hub' && (
               <HubView
-                signature={signature}
-                onSaveSignature={handleSaveSignature}
-                onNavigate={setRoute}
-                onPrefetchRoute={prefetchRoute}
-                onOpenGeneralLog={(id) => {
-                  setSelectedGeneralLogId(id);
-                  setRoute('logs-gerais');
-                }}
-                onCreateCustomGeneralLog={() => {
-                  setPendingOpenCreateCustom(true);
-                  setRoute('logs-gerais');
-                }}
-                favoriteGeneralIds={favoriteGeneralIds}
-                customGeneralTemplates={customGeneralTemplates}
-                onToggleFavoriteGeneralLog={handleToggleFavoriteGeneralLog}
-                customImportantLinks={customImportantLinks}
-                onAddImportantLink={handleAddImportantLink}
-                onDeleteImportantLink={handleDeleteImportantLink}
-                recentLogs={history}
-                onCopyLog={handleCopyEntry}
+                userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+                userId={session?.user?.id}
+                userEmail={session?.user?.email || undefined}
+                isDark={theme === 'dark'}
+                onToggleTheme={toggleTheme}
+                onNotify={notify}
               />
             )}
 

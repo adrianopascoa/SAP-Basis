@@ -7,8 +7,8 @@ import {
   type User,
 } from '@supabase/supabase-js';
 
-const rawUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const rawAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const rawUrl = import.meta.env?.VITE_SUPABASE_URL?.trim();
+const rawAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY?.trim();
 
 const isConfigured =
   Boolean(rawUrl) &&
@@ -419,4 +419,5 @@ if (isConfigured && rawUrl && rawAnonKey) {
   client = createMockSupabaseClient();
 }
 
+export const isSupabaseConfigured = isConfigured;
 export const supabase = client;

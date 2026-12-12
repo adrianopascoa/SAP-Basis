@@ -74,7 +74,8 @@ export type ArmRequestType =
   | 'Troca de perfil'
   | 'Delegação de aprovações'
   | 'Prorrogação de acesso'
-  | 'Atribuição de perfil';
+  | 'Atribuição de perfil'
+  | 'Remoção de perfil';
 
 export interface ArmFormState {
   requestType: ArmRequestType;

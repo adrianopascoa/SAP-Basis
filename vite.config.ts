@@ -56,6 +56,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
             'assets/aistudio/WhatsApp_*',
@@ -254,6 +255,12 @@ export default defineConfig(() => {
             }
             if (id.includes('node_modules/lucide-react/')) {
               return 'icons-vendor';
+            }
+            if (id.includes('node_modules/jspdf/') || id.includes('node_modules/docx/')) {
+              return 'document-export-vendor';
+            }
+            if (id.includes('node_modules/xlsx/')) {
+              return 'spreadsheet-vendor';
             }
             return undefined;
           },
