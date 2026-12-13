@@ -3,7 +3,6 @@ import {
   Bell,
   BookOpen,
   Check,
-  CheckSquare,
   ChevronDown,
   Copy,
   Download,
@@ -26,7 +25,6 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  ChecklistItem,
   LinkedNoteRef,
   NotebookAttachment,
   NotebookItem,
@@ -438,7 +436,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [activeRibbon, setActiveRibbon] = useState<RibbonSection>('inicio');
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [openCreateReminder, setOpenCreateReminder] = useState(false);
-  const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [showPageDetails, setShowPageDetails] = useState(false);
@@ -509,10 +506,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [newCustomTagSymbol, setNewCustomTagSymbol] = useState('★');
   const [newCustomTagColorIdx, setNewCustomTagColorIdx] = useState(0);
   const [newCustomTagMode, setNewCustomTagMode] = useState<'badge' | 'task'>('badge');
-
-  // Checklist input state
-  const [newCheckText, setNewCheckText] = useState('');
-  const [newCheckPriority, setNewCheckPriority] = useState<ReminderPriority>('media');
 
   // Histórico, Revisão & Exibir states
   const [viewPrefs, setViewPrefs] = useState<NotebookViewPreferences>(() =>
@@ -2849,23 +2842,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const handleApplyPageTemplate = useCallback(
     (tpl: NotebookPageTemplate) => {
       forceDiscreteUndoNextRef.current = true;
-      const nowIso = new Date().toISOString();
-      const newChecklist: ChecklistItem[] = (tpl.checklist || []).map((txt) => ({
-        id: generateNotebookId('chk'),
-        text: txt,
-        done: false,
-        priority: 'media',
-        createdAt: nowIso,
-      }));
       updateActivePage((pg) => ({
         ...pg,
         title: pg.title.trim() ? pg.title : tpl.defaultTitle,
         htmlContent: pg.htmlContent.trim()
           ? `${pg.htmlContent}<hr />${tpl.html}`
           : tpl.html,
-        checklist: [...pg.checklist, ...newChecklist],
       }));
-      if (newChecklist.length > 0) setIsChecklistOpen(true);
       externalSyncCounterRef.current += 1;
       setEditorSyncKey(`tpl-${externalSyncCounterRef.current}`);
       onNotify?.('success', 'Modelo aplicado', tpl.name);
@@ -4659,43 +4642,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     onNotify?.('success', 'Anotação rápida criada no caderno', newPage.title);
   };
 
-  // Checklist operations
-  const handleAddChecklistItem = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = newCheckText.trim();
-    if (!clean) return;
-    const item: ChecklistItem = {
-      id: generateNotebookId('chk'),
-      text: clean,
-      done: false,
-      priority: newCheckPriority,
-      createdAt: new Date().toISOString(),
-    };
-    updateActivePage((pg) => ({ ...pg, checklist: [...pg.checklist, item] }));
-    setNewCheckText('');
-  };
-
-  const handleToggleChecklistItem = (itemId: string) => {
-    updateActivePage((pg) => ({
-      ...pg,
-      checklist: pg.checklist.map((c) => (c.id === itemId ? { ...c, done: !c.done } : c)),
-    }));
-  };
-
-  const handleDeleteChecklistItem = (itemId: string) => {
-    updateActivePage((pg) => ({
-      ...pg,
-      checklist: pg.checklist.filter((c) => c.id !== itemId),
-    }));
-  };
-
-  const handleClearCompletedChecklist = () => {
-    updateActivePage((pg) => ({
-      ...pg,
-      checklist: pg.checklist.filter((c) => !c.done),
-    }));
-  };
-
   // Reminders operations
   const handleAddReminder = (draft: {
     title: string;
@@ -4965,9 +4911,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [activeReminders, nowMs]
   );
 
-  const checklistItems = activePage?.checklist || [];
-  const checklistDoneCount = checklistItems.filter((c) => c.done).length;
-  const shouldShowChecklist = Boolean(activePage && (isChecklistOpen || checklistItems.length > 0));
   const pagePlainStats = useMemo(() => {
     const txt = stripHtmlToPlainText(getCombinedPageHtml(activePage));
     const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
@@ -5101,9 +5044,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             if (sec === 'lembretes') {
               setIsRemindersOpen((prev) => !prev || activeRibbon !== 'lembretes');
             }
-            if (sec === 'checklist') {
-              setIsChecklistOpen(true);
-            }
           }}
           pendingReminderCount={pendingReminderCount}
           overdueReminderCount={overdueReminderCount}
@@ -5134,8 +5074,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             setOpenCreateReminder(true);
             setIsRemindersOpen(true);
           }}
-          onToggleChecklistPanel={() => setIsChecklistOpen((v) => !v)}
-          isChecklistOpen={isChecklistOpen}
           onToggleGlobalSearch={() => setIsGlobalSearchOpen((v) => !v)}
           onCopyPageText={() => void handleCopyPageText()}
           onShowPageDetails={() => setShowPageDetails(true)}
@@ -5856,7 +5794,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       data-rule-lines-layer="true"
                       className={`pointer-events-none absolute -left-6 -right-6 z-0 ${
                         activePage.hideTitle ? '-top-6' : 'top-0'
-                      } ${shouldShowChecklist ? 'bottom-0' : '-bottom-6'}`}
+                      } -bottom-6`}
                       style={activeRuleBodyStyle}
                     />
                   )}
@@ -6196,136 +6134,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               );
             })()}
 
-            {/* Checklist Section (Page Tasks) */}
-            {shouldShowChecklist && (
-              <div className="mt-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CheckSquare className="w-4 h-4 text-[#0F62FE]" />
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-[#003865]">
-                      Checklist da Página
-                    </h3>
-                    {activePage.checklist.length > 0 && (
-                      <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                        {checklistDoneCount}/{activePage.checklist.length} concluídas
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {checklistDoneCount > 0 && (
-                      <button
-                        type="button"
-                        data-list-row-btn="true"
-                        onClick={handleClearCompletedChecklist}
-                        className="text-[11px] font-medium text-slate-500 hover:text-rose-600 !opacity-100"
-                      >
-                        Limpar concluídas
-                      </button>
-                    )}
-                    {activePage.checklist.length === 0 && (
-                      <button
-                        type="button"
-                        data-list-row-btn="true"
-                        onClick={() => setIsChecklistOpen(false)}
-                        className="text-[11px] text-slate-400 hover:text-slate-700 !opacity-100"
-                      >
-                        Ocultar
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {activePage.checklist.length > 0 && (
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-600 transition-all"
-                      style={{
-                        width: `${Math.round(
-                          (checklistDoneCount / activePage.checklist.length) * 100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  {activePage.checklist.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-2 bg-white border border-[#E0E4EC] rounded px-3 py-1.5"
-                    >
-                      <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={item.done}
-                          onChange={() => handleToggleChecklistItem(item.id)}
-                          className="w-4 h-4 accent-[#0F62FE] shrink-0"
-                        />
-                        <span
-                          className={`text-xs truncate ${
-                            item.done ? 'line-through text-slate-400' : 'text-[#1E293B]'
-                          }`}
-                        >
-                          {item.text}
-                        </span>
-                      </label>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                            item.priority === 'alta'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:ring-1 dark:ring-inset dark:ring-rose-400/35'
-                              : item.priority === 'media'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:ring-1 dark:ring-inset dark:ring-amber-400/35'
-                              : 'bg-slate-100 text-slate-600 dark:ring-1 dark:ring-inset dark:ring-slate-500/40'
-                          }`}
-                        >
-                          {item.priority}
-                        </span>
-                        <button
-                          type="button"
-                          data-list-row-btn="true"
-                          onClick={() => handleDeleteChecklistItem(item.id)}
-                          aria-label={`Remover tarefa ${item.text}`}
-                          className="p-1 text-slate-400 hover:text-rose-600 !opacity-100"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <form onSubmit={handleAddChecklistItem} className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={newCheckText}
-                    onChange={(e) => setNewCheckText(e.target.value)}
-                    placeholder="Adicionar item ao checklist..."
-                    className="flex-1 min-w-[200px] h-8 rounded border border-[#CBD5E1] bg-white px-3 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
-                  />
-                  <select
-                    aria-label="Prioridade da tarefa"
-                    value={newCheckPriority}
-                    onChange={(e) => setNewCheckPriority(e.target.value as ReminderPriority)}
-                    className="h-8 rounded border border-[#CBD5E1] bg-white px-2 text-xs text-[#1E293B]"
-                  >
-                    <option value="alta">Alta</option>
-                    <option value="media">Média</option>
-                    <option value="baixa">Baixa</option>
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={!newCheckText.trim()}
-                    className="px-3 h-8 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-300 rounded"
-                  >
-                    Adicionar
-                  </button>
-                </form>
-              </div>
-            )}
-
             {/* Legacy unpositioned Attachments Section (only shown for older attachments without canvas x/y) */}
             {(() => {
               const legacyAttachments = activePage.attachments.filter(
@@ -6458,7 +6266,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               const isActive = pg.id === activePage.id;
               const isRenaming = renamingPageId === pg.id;
               const isConfirmDel = confirmDeletePageId === pg.id;
-              const doneTasks = pg.checklist.filter((c) => c.done).length;
               const hasLinkedReminder = activeNotebook.reminders.some(
                 (r) => !r.completed && r.pageId === pg.id
               );
@@ -6571,20 +6378,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                             {pg.title || 'Página sem título'}
                           </p>
                         </div>
-                        {(pg.checklist.length > 0 ||
-                          hasLinkedReminder ||
+                        {(hasLinkedReminder ||
                           pg.isPinned ||
                           (pg.versions?.length || 0) > 0 ||
                           viewPrefs.showAuthors) && (
                           <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-white/75 dark:text-[#475569]">
                             {pg.isPinned && (
                               <Pin className="w-2.5 h-2.5 text-[#7CC4FF] dark:text-[#0F62FE]" />
-                            )}
-                            {pg.checklist.length > 0 && (
-                              <span className="inline-flex items-center gap-0.5 tabular-nums">
-                                <CheckSquare className="w-2.5 h-2.5" />
-                                {doneTasks}/{pg.checklist.length}
-                              </span>
                             )}
                             {hasLinkedReminder && (
                               <Bell className="w-2.5 h-2.5 text-amber-300 dark:text-amber-600" />
@@ -7193,9 +6993,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-400">Tarefas / Anexos</dt>
+                <dt className="text-slate-400">Anexos</dt>
                 <dd className="font-medium text-[#1E293B] mt-0.5 tabular-nums">
-                  {checklistDoneCount}/{activePage.checklist.length} tarefas ·{' '}
                   {activePage.attachments.length} anexos
                 </dd>
               </div>

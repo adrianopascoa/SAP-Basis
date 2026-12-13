@@ -11,7 +11,6 @@ import {
   CalendarClock,
   Check,
   CheckCheck,
-  CheckSquare,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -109,7 +108,6 @@ export type RibbonSection =
   | 'historico'
   | 'revisao'
   | 'exibir'
-  | 'checklist'
   | 'lembretes';
 
 const RIBBON_FLAT_BTN =
@@ -233,8 +231,6 @@ interface NotebookRibbonProps {
   onInsertImageUrl: (url: string) => void;
   onApplyPageTemplate: (tpl: NotebookPageTemplate) => void;
   onOpenNewReminder: () => void;
-  onToggleChecklistPanel: () => void;
-  isChecklistOpen: boolean;
   onToggleGlobalSearch: () => void;
   onCopyPageText: () => void;
   onShowPageDetails: () => void;
@@ -344,8 +340,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   onInsertImageUrl,
   onApplyPageTemplate,
   onOpenNewReminder,
-  onToggleChecklistPanel,
-  isChecklistOpen,
   onToggleGlobalSearch,
   onCopyPageText,
   onShowPageDetails,
@@ -1831,17 +1825,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 </RibbonFloatingBox>
               )}
             </div>
-
-            {/* Quick schedule reminder */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={onOpenNewReminder}
-              className={RIBBON_FLAT_BTN}
-            >
-              <Bell className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Agendar Lembrete</span>
-            </button>
           </>
         )}
 
@@ -2694,31 +2677,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Nova Anotação Rápida</span>
             </button>
           </>
-        )}
-
-        {activeRibbon === 'checklist' && (
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={onToggleChecklistPanel}
-              className={isChecklistOpen ? RIBBON_FLAT_BTN_ACTIVE : RIBBON_FLAT_BTN}
-            >
-              <CheckSquare className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>{isChecklistOpen ? 'Ocultar Checklist da Página' : 'Exibir Checklist da Página'}</span>
-            </button>
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onMouseDown={keepFocus}
-              onClick={onInsertInlineTask}
-              className={RIBBON_FLAT_BTN}
-            >
-              <CheckSquare className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Inserir Checkbox no Texto</span>
-            </button>
-          </div>
         )}
 
         {activeRibbon === 'lembretes' && (

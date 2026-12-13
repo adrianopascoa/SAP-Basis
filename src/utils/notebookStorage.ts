@@ -321,23 +321,8 @@ export function createDefaultNotebookState(nowIso = new Date().toISOString()): N
     id: generateNotebookId('pg'),
     title: 'Bem-vindo ao Bloco de Notas',
     htmlContent:
-      '<p>Use este espaço como seu caderno corporativo integrado ao <strong>SAP BASIS</strong>. Crie novas abas coloridas acima, adicione páginas à direita, formate textos, insira tabelas/imagens, monte checklists e agende lembretes.</p>',
-    checklist: [
-      {
-        id: generateNotebookId('chk'),
-        text: 'Revisar chamados pendentes de ARM e BRM',
-        done: false,
-        priority: 'alta',
-        createdAt: nowIso,
-      },
-      {
-        id: generateNotebookId('chk'),
-        text: 'Validar retornos de aprovação no GRC',
-        done: false,
-        priority: 'media',
-        createdAt: nowIso,
-      },
-    ],
+      '<p>Use este espaço como seu caderno corporativo integrado ao <strong>SAP BASIS</strong>. Crie novas abas coloridas acima, adicione páginas à direita, formate textos, insira tabelas/imagens e agende lembretes.</p>',
+    checklist: [],
     attachments: [],
     isPinned: false,
     createdAt: nowIso,

@@ -62,7 +62,7 @@ test('createDefaultNotebookState and export/import backup preserve structure and
   assert.ok(imported);
   assert.equal(imported.notebookTitle, 'Caderno SAP BASIS');
   assert.equal(imported.tabs.length, 3);
-  assert.equal(imported.tabs[0].pages[0].checklist.length, 2);
+  assert.equal(imported.tabs[0].pages[0].checklist.length, 0);
 
   assert.equal(importNotebookBackupJson('{not valid json'), null);
   assert.equal(parseNotebookState({ tabs: [] }), null);
