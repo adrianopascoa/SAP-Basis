@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
   AlertTriangle,
+  Briefcase,
   Check,
   Copy,
   Download,
@@ -48,6 +49,14 @@ type EditingCellState =
   | { kind: 'values'; objectName: string; fieldName: string; draft: string }
   | { kind: 'users'; objectName: string; draft: string };
 
+export interface Su53ToBrmPayload {
+  usuarioSap?: string;
+  transacoes?: string;
+  objetoNivelOrg?: string;
+  objectCount: number;
+  tcodeCount: number;
+}
+
 interface ResultWorkspaceProps {
   result: BatchExtractionResult | null;
   criticalItems: string[];
@@ -67,6 +76,7 @@ interface ResultWorkspaceProps {
   onCopy: (plainText: string) => void;
   onDownload: (plainText: string) => void;
   onExportExcel: (filteredObjects: ExtractedObject[]) => void;
+  onSendToBrm?: (payload: Su53ToBrmPayload) => void;
   onOpenCriticalRules: () => void;
   onUpdateObjectName: (oldName: string, newName: string) => void;
   onUpdateObjectUsers: (objectName: string, newUsers: string[]) => void;
@@ -533,6 +543,7 @@ export function ResultWorkspace({
   onCopy,
   onDownload,
   onExportExcel,
+  onSendToBrm,
   onOpenCriticalRules,
   onUpdateObjectName,
   onUpdateObjectUsers,
@@ -773,6 +784,56 @@ export function ResultWorkspace({
     setConsoleDraft(plainOutput);
     setIsConsoleEditing(true);
   }, [plainOutput]);
+
+  const handleSendFilteredToBrm = useCallback(() => {
+    if (!onSendToBrm || filteredObjects.length === 0) return;
+
+    const tcodeSet = new Set<string>();
+    const nonTcodeObjects: ExtractedObject[] = [];
+
+    for (const obj of filteredObjects) {
+      if (obj.name.trim().toUpperCase() === 'S_TCODE') {
+        const otherFields: ExtractedField[] = [];
+        for (const f of obj.fields) {
+          if (f.name.trim().toUpperCase() === 'TCD') {
+            for (const val of f.values) {
+              const cleaned = val.trim();
+              if (cleaned) tcodeSet.add(cleaned);
+            }
+          } else {
+            otherFields.push(f);
+          }
+        }
+        if (otherFields.length > 0) {
+          nonTcodeObjects.push({ ...obj, fields: otherFields });
+        }
+      } else {
+        nonTcodeObjects.push(obj);
+      }
+    }
+
+    const tcodes = Array.from(tcodeSet);
+    const formattedObjects =
+      nonTcodeObjects.length > 0 ? formatPlainSU53Output(nonTcodeObjects) : '';
+
+    let resolvedUser: string | undefined;
+    if (effectiveSelectedUser !== 'ALL' && effectiveSelectedUser !== UNIDENTIFIED_USER) {
+      resolvedUser = effectiveSelectedUser;
+    } else {
+      const realUsers = availableUsers.filter((u) => u !== UNIDENTIFIED_USER);
+      if (realUsers.length === 1) {
+        resolvedUser = realUsers[0];
+      }
+    }
+
+    onSendToBrm({
+      usuarioSap: resolvedUser,
+      transacoes: tcodes.length > 0 ? tcodes.join('\n') : undefined,
+      objetoNivelOrg: formattedObjects || undefined,
+      objectCount: nonTcodeObjects.length,
+      tcodeCount: tcodes.length,
+    });
+  }, [onSendToBrm, filteredObjects, criticalSet, effectiveSelectedUser, availableUsers]);
 
   if (!result) {
     return (
@@ -1044,6 +1105,19 @@ export function ResultWorkspace({
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <span>Exportar Excel</span>
             </button>
+
+            {onSendToBrm && (
+              <button
+                type="button"
+                onClick={handleSendFilteredToBrm}
+                disabled={filteredObjects.length === 0}
+                title="Preencher automaticamente Usuário SAP, Transações e Objetos no módulo BRM"
+                className="min-h-[40px] px-4 py-2 bg-[#0F62FE] hover:bg-[#0043CE] disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F62FE] dark:focus-visible:ring-offset-slate-900"
+              >
+                <Briefcase className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Enviar para BRM</span>
+              </button>
+            )}
 
             <button
               type="button"

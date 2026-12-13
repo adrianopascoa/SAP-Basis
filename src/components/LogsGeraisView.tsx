@@ -452,6 +452,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                 <input
                   id="general-log-search"
                   type="text"
+                  autoComplete="off"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Digite SU53, senha, aprovadores..."
@@ -564,7 +565,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                   title={isCurrentFavorite ? 'Remover dos fixados' : 'Fixar no topo da lista'}
                   className={`h-9 w-9 inline-flex items-center justify-center rounded border transition-colors shrink-0 ${
                     isCurrentFavorite
-                      ? 'border-amber-300 bg-amber-50 text-amber-500 hover:bg-amber-100'
+                      ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50 text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-500/25'
                       : 'border-[#CBD5E1] bg-white text-slate-400 hover:text-amber-500 hover:bg-slate-50'
                   }`}
                 >
@@ -698,6 +699,8 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                         <input
                           id={inputId}
                           type="text"
+                          autoComplete="off"
+                          aria-autocomplete="none"
                           placeholder={field.placeholder}
                           value={values[field.key]}
                           onClick={() => setIsCalendarOpen(true)}
@@ -767,6 +770,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                       <input
                         id={inputId}
                         type="text"
+                        autoComplete="off"
                         placeholder={field.placeholder}
                         value={values[field.key]}
                         onChange={(e) => updateField(field.key, e.target.value)}

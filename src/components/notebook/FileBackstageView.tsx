@@ -49,6 +49,7 @@ import {
   collectPagesForScope,
   downloadBlob,
   exportScopeToPdfBlob,
+  getFormatExtension,
   getScopeDefaultTitle,
   printHtmlDocument,
   sanitizeExportFilename,
@@ -97,6 +98,7 @@ interface FileBackstageViewProps {
   activeNotebook: NotebookItem | null;
   activeTab: NotebookTab | null;
   activePage: NotebookPage | null;
+  unlockedTabIds?: Record<string, boolean>;
   userEmail?: string;
   userKey: string;
   initialSection?: BackstageSection;
@@ -122,6 +124,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   activeNotebook,
   activeTab,
   activePage,
+  unlockedTabIds = {},
   userEmail,
   userKey,
   initialSection = 'info',
@@ -203,6 +206,8 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
 
   const accountLabel = userEmail || userKey || 'Conta Pessoal';
 
+  const isActiveTabLocked = Boolean(activeTab?.passwordHash && !unlockedTabIds[activeTab.id]);
+
   const exportContext: ExportScopeContext | null = useMemo(() => {
     if (!activeNotebook || !activeTab || !activePage) return null;
     return {
@@ -210,8 +215,9 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       notebook: activeNotebook,
       tab: activeTab,
       page: activePage,
+      unlockedTabIds,
     };
-  }, [activeNotebook, activePage, activeTab, workspace]);
+  }, [activeNotebook, activePage, activeTab, unlockedTabIds, workspace]);
 
   const notebookStats = useMemo(() => {
     if (!activeNotebook) return { sections: 0, pages: 0, checklists: 0, pendingReminders: 0 };
@@ -296,7 +302,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
         exportContext
       );
       const customName = copyLocalFilename.trim() || filename;
-      const ext = copyLocalFormat === 'basisnote' ? 'json' : copyLocalFormat;
+      const ext = getFormatExtension(copyLocalFormat);
       const finalName = customName.toLowerCase().endsWith(`.${ext}`)
         ? customName
         : sanitizeExportFilename(customName.replace(/\.[^.]+$/, ''), ext);
@@ -349,6 +355,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       onNotify?.('warning', 'Nenhuma página selecionada para imprimir');
       return;
     }
+    if (collectPagesForScope(printScope, exportContext).length === 0) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de imprimir seu conteúdo.'
+      );
+      return;
+    }
     const html = buildStandaloneHtmlDocument(printScope, exportContext, {
       forPrint: true,
       orientation: printOrientation,
@@ -361,6 +375,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
 
   const handleDownloadPreviewPdf = async () => {
     if (!exportContext) return;
+    if (collectPagesForScope(printScope, exportContext).length === 0) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de gerar o PDF.'
+      );
+      return;
+    }
     setIsExporting(true);
     try {
       const blob = await exportScopeToPdfBlob(printScope, exportContext, printOrientation);
@@ -377,6 +399,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   const handleRunExport = async () => {
     if (!exportContext) {
       onNotify?.('warning', 'Nenhum caderno ativo para exportar');
+      return;
+    }
+    if (collectPagesForScope(exportScope, exportContext).length === 0) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de exportar seu conteúdo.'
+      );
       return;
     }
     setIsExporting(true);
@@ -421,6 +451,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   ) => {
     if (!exportContext || !activePage || !activeTab) {
       onNotify?.('warning', 'Nenhuma página ativa selecionada');
+      return;
+    }
+    if (isActiveTabLocked) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de enviar a página por e-mail.'
+      );
       return;
     }
     setSendingAction(mode);
@@ -488,6 +526,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
     if (mode === 'link') {
       const ok = await copyTextToClipboard(pageUrl);
       if (ok) onNotify?.('success', 'Link da página copiado');
+      return;
+    }
+    if (isActiveTabLocked) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de compartilhar o conteúdo da página.'
+      );
       return;
     }
     if (mode === 'text') {
@@ -676,11 +722,11 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       aria-label="Menu Arquivo BasisNote"
       className="flex flex-col md:flex-row min-h-[540px] bg-white dark:bg-[#111927]"
     >
-      {/* Hidden input for Opening .json notebook/backup files */}
+      {/* Hidden input for Opening .json / .one / .onepkg notebook or section files */}
       <input
         ref={openFileInputRef}
         type="file"
-        accept=".json"
+        accept=".json,.one,.onepkg"
         className="hidden"
         onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -723,7 +769,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   type="button"
                   data-list-row-btn="true"
                   onClick={() => setSection(item.id)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-colors border text-left !opacity-100 cursor-pointer ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-200 ease-out border text-left !opacity-100 cursor-pointer ${
                     isActive
                       ? 'border-white/85 dark:border-[#7CC4FF]/80 bg-white/14 dark:bg-[#1E2E4A] text-white font-semibold shadow-[inset_3px_0_0_0_#7CC4FF]'
                       : 'border-transparent text-white/85 hover:bg-white/10 hover:text-white'
@@ -740,6 +786,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
 
       {/* Right Content Canvas */}
       <div className="flex-1 min-w-0 p-5 sm:p-8 overflow-y-auto">
+        <div key={section} className="nb-ribbon-switch-forward">
         {/* 1. INFORMAÇÕES */}
         {section === 'info' && (
           <div className="max-w-3xl space-y-6">
@@ -1044,8 +1091,8 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       Procurar no Computador
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Selecione um arquivo de bloco de anotações (<code>.json</code>) do seu
-                      dispositivo para adicionar como um novo caderno no BasisNote.
+                      Selecione um arquivo de bloco ou seção (<code>.json</code>, <code>.one</code>,{' '}
+                      <code>.onepkg</code>) do seu dispositivo para adicionar no BasisNote.
                     </p>
                     <button
                       type="button"
@@ -1056,7 +1103,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE]"
                     >
                       <FolderOpen className="w-4 h-4" />
-                      <span>Procurar Arquivo (.json)...</span>
+                      <span>Procurar Arquivo (.json, .one, .onepkg)...</span>
                     </button>
                   </div>
                 ) : (
@@ -1263,10 +1310,10 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   <div className="space-y-4 max-w-md">
                     <div>
                       <h3 className="text-sm font-bold text-[#003865] dark:text-[#7CC4FF]">
-                        Abrir Arquivo Local (.json)
+                        Abrir Arquivo Local (.json, .one, .onepkg)
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Importe um backup exportado anteriormente pelo BasisNote.
+                        Importe um backup ou seção exportada anteriormente pelo BasisNote.
                       </p>
                     </div>
 
@@ -1313,7 +1360,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE]"
                     >
                       <Upload className="w-4 h-4" />
-                      <span>Selecionar Arquivo (.json)...</span>
+                      <span>Selecionar Arquivo...</span>
                     </button>
                   </div>
                 )}
@@ -1437,8 +1484,10 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                         className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
                       >
                         <option value="basisnote">Backup BasisNote (.json)</option>
-                        <option value="docx">Documento do Word (.docx)</option>
+                        <option value="onepkg">Pacote de Arquivo Único do OneNote (.onepkg)</option>
+                        <option value="docx">Documento XML do Microsoft Word (.docx)</option>
                         <option value="pdf">Documento PDF (.pdf)</option>
+                        <option value="xps">Documento XPS (.xps)</option>
                         <option value="mht">Página da Web de Arquivo Único (.mht)</option>
                         <option value="html">Página da Web HTML (.html)</option>
                       </select>
@@ -1700,7 +1749,24 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       key={item.id}
                       type="button"
                       data-list-row-btn="true"
-                      onClick={() => setExportScope(item.id)}
+                      onClick={() => {
+                        setExportScope(item.id);
+                        if (item.id === 'section') {
+                          const sectionIds: ExportFormat[] = [
+                            'one',
+                            'onepkg',
+                            'mht',
+                            'pdf',
+                            'xps',
+                            'docx',
+                          ];
+                          if (!sectionIds.includes(exportFormat)) {
+                            setExportFormat('one');
+                          }
+                        } else if (exportFormat === 'one') {
+                          setExportFormat(item.id === 'notebook' ? 'onepkg' : 'basisnote');
+                        }
+                      }}
                       className={`w-full text-left px-3.5 py-2.5 rounded border flex items-center gap-3 transition-colors !opacity-100 cursor-pointer ${
                         isSel
                           ? 'bg-[#EFF5FF] dark:bg-[#1E2E4A] border-[#0F62FE] dark:border-[#7CC4FF] text-[#003865] dark:text-white'
@@ -1732,50 +1798,126 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     Tipos de Arquivos
                   </div>
                   <div className="divide-y divide-[#E0E4EC] dark:divide-[#233046]">
-                    {(
-                      [
-                        {
-                          id: 'basisnote' as const,
-                          label: 'BasisNote — Backup (.json)',
-                          badge: (
-                            <span className="w-6 h-6 rounded bg-[#003865] dark:bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center">
-                              B
-                            </span>
-                          ),
-                        },
-                        {
-                          id: 'docx' as const,
-                          label: 'Documento do Word (*.docx)',
-                          badge: (
-                            <span className="w-6 h-6 rounded bg-[#185ABD] text-white text-[11px] font-bold inline-flex items-center justify-center">
-                              W
-                            </span>
-                          ),
-                        },
-                        {
-                          id: 'pdf' as const,
-                          label: 'PDF (*.pdf)',
-                          badge: (
-                            <span className="w-6 h-6 rounded bg-rose-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
-                              PDF
-                            </span>
-                          ),
-                        },
-                        {
-                          id: 'mht' as const,
-                          label: 'Página da Web de Arquivo Único (*.mht)',
-                          badge: (
-                            <Globe className="w-5 h-5 text-[#0F62FE] dark:text-[#38BDF8]" />
-                          ),
-                        },
-                        {
-                          id: 'html' as const,
-                          label: 'Página da Web HTML (*.html)',
-                          badge: (
-                            <FileCode2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                          ),
-                        },
-                      ] as const
+                    {(exportScope === 'section'
+                      ? [
+                          {
+                            id: 'one' as const,
+                            label: 'Seção do OneNote (*.one)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-[#7719AA] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                                N
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'onepkg' as const,
+                            label: 'Pacote de Arquivo Único do OneNote (*.onepkg)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[10px] font-bold inline-flex items-center justify-center">
+                                PKG
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'mht' as const,
+                            label: 'Página da Web de Arquivo Único (*.mht)',
+                            badge: (
+                              <Globe className="w-5 h-5 text-[#0F62FE] dark:text-[#38BDF8]" />
+                            ),
+                          },
+                          {
+                            id: 'pdf' as const,
+                            label: 'PDF (*.pdf)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-rose-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                                PDF
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'xps' as const,
+                            label: 'Documento XPS (*.xps)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-sky-700 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                                XPS
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'docx' as const,
+                            label: 'Documento XML do Microsoft Word (*.docx)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-[#185ABD] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                                W
+                              </span>
+                            ),
+                          },
+                        ]
+                      : [
+                          ...(exportScope === 'notebook'
+                            ? [
+                                {
+                                  id: 'onepkg' as const,
+                                  label: 'Pacote de Arquivo Único do OneNote (*.onepkg)',
+                                  badge: (
+                                    <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[10px] font-bold inline-flex items-center justify-center">
+                                      PKG
+                                    </span>
+                                  ),
+                                },
+                              ]
+                            : []),
+                          {
+                            id: 'basisnote' as const,
+                            label: 'BasisNote — Backup (.json)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-[#003865] dark:bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                                B
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'docx' as const,
+                            label: 'Documento XML do Microsoft Word (*.docx)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-[#185ABD] text-white text-[11px] font-bold inline-flex items-center justify-center">
+                                W
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'pdf' as const,
+                            label: 'PDF (*.pdf)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-rose-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                                PDF
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'xps' as const,
+                            label: 'Documento XPS (*.xps)',
+                            badge: (
+                              <span className="w-6 h-6 rounded bg-sky-700 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                                XPS
+                              </span>
+                            ),
+                          },
+                          {
+                            id: 'mht' as const,
+                            label: 'Página da Web de Arquivo Único (*.mht)',
+                            badge: (
+                              <Globe className="w-5 h-5 text-[#0F62FE] dark:text-[#38BDF8]" />
+                            ),
+                          },
+                          {
+                            id: 'html' as const,
+                            label: 'Página da Web HTML (*.html)',
+                            badge: (
+                              <FileCode2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                            ),
+                          },
+                        ]
                     ).map((fmt) => {
                       const isSel = exportFormat === fmt.id;
                       return (
@@ -1948,6 +2090,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Print Preview Modal */}
@@ -1956,7 +2099,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="print-preview-title"
-          className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-3 sm:p-6"
         >
           <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden">
             {/* Toolbar */}

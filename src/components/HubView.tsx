@@ -1,5 +1,6 @@
 import React from 'react';
 import { OneNoteWorkspace } from './notebook/OneNoteWorkspace';
+import type { ReminderNavigationRequest } from './notebook/GlobalReminderWatcher';
 
 interface HubViewProps {
   userKey: string;
@@ -12,6 +13,8 @@ interface HubViewProps {
     title: string,
     description?: string
   ) => void;
+  pendingReminderNav?: ReminderNavigationRequest | null;
+  onConsumePendingReminderNav?: () => void;
 }
 
 export const HubView: React.FC<HubViewProps> = ({
@@ -21,6 +24,8 @@ export const HubView: React.FC<HubViewProps> = ({
   isDark,
   onToggleTheme,
   onNotify,
+  pendingReminderNav,
+  onConsumePendingReminderNav,
 }) => {
   return (
     <OneNoteWorkspace
@@ -30,6 +35,8 @@ export const HubView: React.FC<HubViewProps> = ({
       isDark={isDark}
       onToggleTheme={onToggleTheme}
       onNotify={onNotify}
+      pendingReminderNav={pendingReminderNav}
+      onConsumePendingReminderNav={onConsumePendingReminderNav}
     />
   );
 };

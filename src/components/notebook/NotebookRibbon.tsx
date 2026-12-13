@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Accessibility,
   AlignCenter,
   AlignJustify,
   AlignLeft,
@@ -9,23 +8,17 @@ import {
   Bell,
   Bold,
   BookOpen,
-  BookOpenCheck,
   CalendarClock,
-  Captions,
   Check,
   CheckCheck,
   CheckSquare,
   ChevronDown,
   ChevronRight,
-  Columns2,
+  Clock,
   Copy,
   Eraser,
-  ExternalLink,
-  FileCheck2,
   FileSpreadsheet,
   FileText,
-  FileX2,
-  Grid3x3,
   Highlighter,
   History,
   Image as ImageIcon,
@@ -39,14 +32,11 @@ import {
   List,
   ListOrdered,
   Lock,
-  Maximize2,
-  MoonStar,
   Outdent,
   PaintBucket,
   PanelLeft,
   Paperclip,
   Pencil,
-  Pin,
   Plus,
   Redo2,
   RotateCcw,
@@ -92,7 +82,25 @@ import {
   type CustomNotebookTag,
   type NotebookTagDefinition,
 } from './NoteTagsMenu';
+import {
+  BulletLibraryDropdown,
+  NumberingLibraryDropdown,
+  WORD_FONT_FAMILIES,
+  WORD_FONT_SIZES,
+  type BulletStyleId,
+  type NumberingStyleId,
+} from './NoteListMenus';
+import { SymbolPickerModal } from './SymbolPickerModal';
+import {
+  QUICK_INSERT_SYMBOLS,
+  buildSymbolInsertHtml,
+  loadRecentSymbols,
+  recordRecentSymbol,
+} from '../../utils/notebookSymbols';
 import type { CloudSyncStatus } from '../../utils/notebookCloudSync';
+import type { FormatPainterMode } from '../../utils/formatPainter';
+import { FormatPainterIcon } from './FormatPainterIcon';
+import { useMenuViewportClamp, useSubmenuSide } from './useMenuViewportClamp';
 
 export type RibbonSection =
   | 'arquivo'
@@ -103,6 +111,88 @@ export type RibbonSection =
   | 'exibir'
   | 'checklist'
   | 'lembretes';
+
+const RIBBON_FLAT_BTN =
+  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-white/15 rounded transition-colors cursor-pointer';
+const RIBBON_FLAT_BTN_ACTIVE =
+  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#DCE9FF] dark:bg-[#1E2E4A] rounded transition-colors cursor-pointer';
+
+interface RibbonFloatingBoxProps {
+  role?: 'menu' | 'tooltip';
+  ariaLabel?: string;
+  className: string;
+  allowFlipVertical?: boolean;
+  constrainHeight?: boolean;
+  children: React.ReactNode;
+}
+
+const RibbonFloatingBox: React.FC<RibbonFloatingBoxProps> = ({
+  role = 'menu',
+  ariaLabel,
+  className,
+  allowFlipVertical = true,
+  constrainHeight = true,
+  children,
+}) => {
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp([], {
+    allowFlipVertical,
+  });
+
+  return (
+    <div
+      ref={menuRef}
+      role={role}
+      aria-label={ariaLabel}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: constrainHeight && maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute left-0 ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] max-w-[calc(100vw-16px)] ${
+        constrainHeight && maxHeight ? 'overflow-y-auto overflow-x-hidden' : ''
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+interface RibbonFloatingFormProps {
+  ariaLabel?: string;
+  onSubmit: (e: React.FormEvent) => void;
+  className: string;
+  children: React.ReactNode;
+}
+
+const RibbonFloatingForm: React.FC<RibbonFloatingFormProps> = ({
+  ariaLabel,
+  onSubmit,
+  className,
+  children,
+}) => {
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp<HTMLFormElement>([]);
+
+  return (
+    <form
+      ref={menuRef}
+      role="dialog"
+      aria-label={ariaLabel}
+      onSubmit={onSubmit}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute left-0 ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] max-w-[calc(100vw-16px)] ${
+        maxHeight ? 'overflow-y-auto overflow-x-hidden' : ''
+      } ${className}`}
+    >
+      {children}
+    </form>
+  );
+};
 
 interface NotebookRibbonProps {
   notebookTitle: string;
@@ -123,6 +213,10 @@ interface NotebookRibbonProps {
   saveStatus: 'saved' | 'saving';
   cloudStatus?: CloudSyncStatus;
   onExecCommand: (command: string, value?: string) => void;
+  formatPainterMode?: FormatPainterMode;
+  onActivateFormatPainter?: (locked: boolean) => void;
+  onApplyBulletStyle?: (styleId: BulletStyleId) => void;
+  onApplyNumberingStyle?: (styleId: NumberingStyleId, startAt?: number) => void;
   onInsertHtml: (html: string) => void;
   onApplyStyleTag: (styleType: NoteStyleId) => void;
   onInsertInlineTask: () => void;
@@ -133,6 +227,7 @@ interface NotebookRibbonProps {
   personAName?: string;
   personBName?: string;
   onAttachFile: (file: File) => void;
+  onInsertFilePrintout: (file: File) => void;
   onImportSpreadsheet: (file: File) => void;
   onInsertImageFile: (file: File) => void;
   onInsertImageUrl: (url: string) => void;
@@ -145,6 +240,8 @@ interface NotebookRibbonProps {
   onShowPageDetails: () => void;
   // Histórico props
   activePageVersionCount: number;
+  sectionVersionCount: number;
+  notebookVersionCount: number;
   activePageIsUnread: boolean;
   unreadCount: number;
   trashedPageCount: number;
@@ -152,8 +249,9 @@ interface NotebookRibbonProps {
   showAuthors: boolean;
   showUnreadHighlights: boolean;
   onOpenPageVersions: () => void;
-  onSavePageVersionNow: () => void;
-  onClearPageVersions: () => void;
+  onPreparePageVersionsMenu?: () => void;
+  onClearSectionVersions: () => void;
+  onClearNotebookVersions: () => void;
   onOpenNotebookTrash: () => void;
   onEmptyNotebookTrash: () => void;
   onToggleHistoryDisabled: () => void;
@@ -207,22 +305,6 @@ interface NotebookRibbonProps {
   onToggleKeepAlwaysVisible: () => void;
 }
 
-const FONT_FAMILIES = [
-  { label: 'Calibri / Sans', value: '"Public Sans", Calibri, sans-serif' },
-  { label: 'Plus Jakarta', value: '"Plus Jakarta Sans", sans-serif' },
-  { label: 'Serifada (Georgia)', value: 'Georgia, serif' },
-  { label: 'Monoespaçada', value: '"JetBrains Mono", monospace' },
-];
-
-const FONT_SIZES = [
-  { label: '12', execValue: '2' },
-  { label: '14', execValue: '3' },
-  { label: '16', execValue: '4' },
-  { label: '20', execValue: '5' },
-  { label: '24', execValue: '6' },
-  { label: '32', execValue: '7' },
-];
-
 export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   notebookTitle,
   notebooks,
@@ -242,6 +324,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   saveStatus,
   cloudStatus,
   onExecCommand,
+  formatPainterMode = 'off',
+  onActivateFormatPainter,
+  onApplyBulletStyle,
+  onApplyNumberingStyle,
   onInsertHtml,
   onApplyStyleTag,
   onInsertInlineTask,
@@ -252,6 +338,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   personAName,
   personBName,
   onAttachFile,
+  onInsertFilePrintout,
   onImportSpreadsheet,
   onInsertImageFile,
   onInsertImageUrl,
@@ -263,6 +350,8 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   onCopyPageText,
   onShowPageDetails,
   activePageVersionCount,
+  sectionVersionCount,
+  notebookVersionCount,
   activePageIsUnread,
   unreadCount,
   trashedPageCount,
@@ -270,8 +359,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   showAuthors,
   showUnreadHighlights,
   onOpenPageVersions,
-  onSavePageVersionNow,
-  onClearPageVersions,
+  onPreparePageVersionsMenu,
+  onClearSectionVersions,
+  onClearNotebookVersions,
   onOpenNotebookTrash,
   onEmptyNotebookTrash,
   onToggleHistoryDisabled,
@@ -333,6 +423,8 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     | null
     | 'textColor'
     | 'highlight'
+    | 'bullets'
+    | 'numbering'
     | 'styles'
     | 'tags'
     | 'table'
@@ -340,6 +432,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     | 'templates'
     | 'link'
     | 'datetime'
+    | 'symbol'
     | 'histVersions'
     | 'histTrash'
     | 'histRecent'
@@ -351,20 +444,81 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     | 'viewPageColor'
   >(null);
   const [showRuleColorSubmenu, setShowRuleColorSubmenu] = useState(false);
+  const { anchorRef: ruleColorSubmenuAnchorRef, side: ruleColorSubmenuSide } = useSubmenuSide(
+    showRuleColorSubmenu,
+    198
+  );
 
   const [hoverTable, setHoverTable] = useState<{ r: number; c: number }>({ r: 3, c: 3 });
   const [lastTextColor, setLastTextColor] = useState('#FFFF00');
   const [lastHighlightColor, setLastHighlightColor] = useState('#FFFF00');
+  const [activeBulletStyle, setActiveBulletStyle] = useState<BulletStyleId>('disc-md');
+  const [activeNumberingStyle, setActiveNumberingStyle] = useState<NumberingStyleId>('decimal-dot');
   const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [imageUrlInput, setImageUrlInput] = useState('');
+  const [isSymbolModalOpen, setIsSymbolModalOpen] = useState(false);
+  const [recentSymbols, setRecentSymbols] = useState<string[]>(() => loadRecentSymbols());
+  const [showPrintoutTip, setShowPrintoutTip] = useState(false);
+  const [showFormatPainterTip, setShowFormatPainterTip] = useState(false);
 
   const ribbonRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const tabBtnRefs = useRef<Partial<Record<RibbonSection, HTMLButtonElement | null>>>({});
+  const prevRibbonRef = useRef<RibbonSection>(activeRibbon);
+  const [ribbonDirection, setRibbonDirection] = useState<'none' | 'forward' | 'backward'>('none');
+  const [navIndicator, setNavIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
   const notebookBtnRef = useRef<HTMLButtonElement>(null);
   const notebookPortalRef = useRef<HTMLDivElement>(null);
   const attachInputRef = useRef<HTMLInputElement>(null);
+  const printoutInputRef = useRef<HTMLInputElement>(null);
   const spreadsheetInputRef = useRef<HTMLInputElement>(null);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
+
+  if (prevRibbonRef.current !== activeRibbon) {
+    const order: RibbonSection[] = [
+      'arquivo',
+      'inicio',
+      'inserir',
+      'historico',
+      'revisao',
+      'exibir',
+      'lembretes',
+    ];
+    const prevIdx = order.indexOf(prevRibbonRef.current);
+    const nextIdx = order.indexOf(activeRibbon);
+    prevRibbonRef.current = activeRibbon;
+    const nextDir = nextIdx > prevIdx ? 'forward' : nextIdx < prevIdx ? 'backward' : 'none';
+    if (nextDir !== ribbonDirection) {
+      setRibbonDirection(nextDir);
+    }
+  }
+
+  useLayoutEffect(() => {
+    const updateIndicator = () => {
+      const navEl = navRef.current;
+      const btnEl = tabBtnRefs.current[activeRibbon];
+      if (!navEl || !btnEl) return;
+      setNavIndicator({
+        left: btnEl.offsetLeft + 6,
+        width: Math.max(16, btnEl.offsetWidth - 12),
+        ready: true,
+      });
+    };
+    updateIndicator();
+
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateIndicator);
+    ro.observe(navEl);
+    const activeBtn = tabBtnRefs.current[activeRibbon];
+    if (activeBtn) ro.observe(activeBtn);
+    return () => ro.disconnect();
+  }, [activeRibbon, pendingReminderCount]);
 
   useEffect(() => {
     setTitleDraft(notebookTitle);
@@ -463,6 +617,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     setOpenMenu(null);
   };
 
+  const handleInsertSymbolGlyph = (symbol: string, fontFamily = '(texto normal)') => {
+    onInsertHtml(buildSymbolInsertHtml(symbol, fontFamily));
+    setRecentSymbols((prev) => recordRecentSymbol(symbol, prev));
+    setOpenMenu(null);
+  };
+
   const handleInsertLinkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUrl = linkUrl.trim();
@@ -488,7 +648,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   };
 
   return (
-    <div ref={ribbonRef} className="border-b border-[#E0E4EC] bg-[#F8FAFC] select-none">
+    <div
+      ref={ribbonRef}
+      className={`relative z-30 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0F172A] select-none ${
+        isFullPageMode ? '' : 'rounded-t-[7px]'
+      }`}
+    >
       {/* Hidden file inputs */}
       <input
         ref={attachInputRef}
@@ -497,6 +662,17 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) onAttachFile(f);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={printoutInputRef}
+        type="file"
+        accept=".pdf,.txt,.csv,.md,.json,.xml,.log,.sql,.xlsx,.xls,.doc,.docx,image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onInsertFilePrintout(f);
           e.target.value = '';
         }}
       />
@@ -523,12 +699,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         }}
       />
 
-      {/* Row 1: All on the SAME single line: [B] Caderno | Ribbon Tabs | BasisNote (centered) | Utilities */}
-      <div className="px-3 sm:px-4 h-12 flex items-center justify-between gap-2 border-b border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] relative whitespace-nowrap overflow-hidden [&_button]:transition-opacity [&_button]:duration-150 [&_button:hover]:opacity-70 [&_button:active]:opacity-50">
-        {/* Left: Notebook Switcher + Ribbon Tabs */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 z-10 shrink">
+      {/* Row 1: Responsive bar — 2 clean sub-rows below xl, single 3-column grid row on xl+ with BasisNote centered */}
+      <div
+        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 border-b border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] relative z-20 whitespace-nowrap ${
+          isFullPageMode ? '' : 'rounded-t-[7px]'
+        }`}
+      >
+        {/* Left group: Notebook Switcher + Nav (contents below xl so Nav wraps to row 2; flex in col 1 on xl+) */}
+        <div className="contents xl:flex xl:items-center xl:gap-1.5 xl:min-w-0 xl:col-start-1 xl:row-start-1">
           {/* Notebook name & selector */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="col-start-1 row-start-1 flex items-center gap-1.5 sm:gap-2 min-w-0 xl:shrink-0 py-2 xl:py-0">
             <span
               aria-hidden="true"
               className="w-6 h-6 inline-flex items-center justify-center shrink-0"
@@ -564,7 +744,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }
                 }}
                 aria-label="Nome do caderno"
-                className="h-7 px-2 text-xs sm:text-sm font-bold text-[#003865] bg-white border border-[#0F62FE] rounded focus:outline-none"
+                className="h-7 w-full max-w-[120px] sm:max-w-[165px] min-w-0 px-2 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] bg-white dark:bg-[#111927] border border-[#0F62FE] rounded focus:outline-none"
               />
             ) : (
               <button
@@ -581,7 +761,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }
                 }}
                 title="Gerenciar cadernos (trocar, criar, excluir ou recuperar)"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity max-w-[120px] sm:max-w-[160px] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity min-w-0 max-w-full sm:max-w-[180px] xl:max-w-[120px] 2xl:max-w-[160px] cursor-pointer"
               >
                 <span className="truncate">{hasActiveNotebook ? notebookTitle : 'Sem caderno ativo'}</span>
                 <ChevronDown
@@ -591,15 +771,25 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 />
               </button>
             )}
+            <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden xl:block ml-0.5" />
           </div>
 
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden sm:block" />
-
-          {/* Ribbon section navigation tabs */}
+          {/* Ribbon section navigation tabs: own scrollable row below xl, inline in col 1 on xl+ */}
           <nav
+            ref={navRef}
             aria-label="Faixa de opções do Bloco de Notas"
-            className="flex items-center gap-0.5 overflow-x-auto min-w-0"
+            className="relative col-span-3 row-start-2 w-full xl:w-auto xl:flex-1 flex items-center gap-0.5 overflow-x-auto min-w-0 border-t border-slate-100 dark:border-[#233046] xl:border-t-0 py-1.5 xl:py-1"
           >
+            {navIndicator.ready && (
+              <span
+                aria-hidden="true"
+                style={{
+                  transform: `translateX(${navIndicator.left}px)`,
+                  width: `${navIndicator.width}px`,
+                }}
+                className="pointer-events-none absolute left-0 bottom-0.5 h-[2px] rounded-full bg-[#0F62FE] dark:bg-[#38BDF8] transition-[transform,width,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              />
+            )}
             {(
               [
                 { id: 'arquivo', label: 'Arquivo' },
@@ -608,7 +798,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 { id: 'historico', label: 'Histórico' },
                 { id: 'revisao', label: 'Revisão' },
                 { id: 'exibir', label: 'Exibir' },
-                { id: 'checklist', label: 'Checklist' },
                 { id: 'lembretes', label: 'Lembretes' },
               ] as const
             ).map((tab) => {
@@ -616,16 +805,20 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabBtnRefs.current[tab.id] = el;
+                  }}
                   type="button"
                   data-list-row-btn="true"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     setOpenMenu(null);
                     onSelectRibbon(tab.id);
                   }}
-                  className={`px-2 sm:px-2.5 py-1 text-xs font-semibold rounded transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-1 hover:opacity-70 active:opacity-50 cursor-pointer ${
+                  className={`relative px-2 xl:px-1.5 2xl:px-2.5 py-1 text-xs xl:text-[11px] 2xl:text-xs font-semibold rounded transition-[color,background-color] duration-200 ease-out whitespace-nowrap shrink-0 inline-flex items-center gap-1 !opacity-100 cursor-pointer ${
                     isActive
-                      ? 'bg-[#EFF5FF] dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] font-bold shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-white hover:bg-slate-50 dark:hover:bg-[#1E293B]'
+                      ? 'bg-[#EFF5FF] dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] font-bold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/10'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -646,15 +839,15 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           </nav>
         </div>
 
-        {/* Center: Program Title BasisNote in the exact style of the attachment */}
-        <div className="absolute left-1/2 -translate-x-1/2 pointer-events-none flex items-center justify-center z-0">
+        {/* Center: Program Title BasisNote always centered in column 2 */}
+        <div className="col-start-2 row-start-1 justify-self-center shrink-0 px-1.5 sm:px-2 py-2 xl:py-0 flex items-center justify-center">
           <h1 className="text-xs font-bold text-[#003865] dark:text-[#7CC4FF] tracking-tight whitespace-nowrap">
             BasisNote
           </h1>
         </div>
 
         {/* Right: utilities (Save status, Search, Bell) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 z-10">
+        <div className="col-start-3 row-start-1 justify-self-end flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 py-2 xl:py-0">
           <span
             className="text-[11px] text-slate-400 tabular-nums hidden xl:inline"
             title={
@@ -702,7 +895,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
       {/* Row 2: Active Ribbon Commands (hidden when Arquivo Backstage is open) */}
       {activeRibbon !== 'arquivo' && (
-      <div className="nb-ribbon-row2 px-3 py-2 flex flex-wrap items-center gap-1.5 min-h-[46px]">
+      <div
+        key={activeRibbon}
+        className={`nb-ribbon-row2 relative z-10 px-3 py-2 flex flex-wrap items-center gap-1.5 min-h-[46px] ${
+          ribbonDirection === 'backward'
+            ? 'nb-ribbon-switch-backward'
+            : ribbonDirection === 'forward'
+              ? 'nb-ribbon-switch-forward'
+              : ''
+        }`}
+      >
         {activeRibbon === 'inicio' && (
           <>
             {/* Undo / Redo / Clear formatting */}
@@ -737,18 +939,90 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <Eraser className="w-3.5 h-3.5" />
               </button>
+
+              {/* Pincel de Formatação (Format Painter) */}
+              <div
+                className="relative inline-flex items-center"
+                onMouseEnter={() => setShowFormatPainterTip(true)}
+                onMouseLeave={() => setShowFormatPainterTip(false)}
+              >
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={(e) => {
+                    setShowFormatPainterTip(false);
+                    onActivateFormatPainter?.(e.detail >= 2);
+                  }}
+                  onDoubleClick={() => {
+                    setShowFormatPainterTip(false);
+                    onActivateFormatPainter?.(true);
+                  }}
+                  aria-label="Pincel de Formatação (Ctrl+Alt+C)"
+                  aria-pressed={formatPainterMode !== 'off'}
+                  className={`relative p-1.5 rounded transition-colors !opacity-100 ${
+                    formatPainterMode !== 'off'
+                      ? 'bg-[#DCE9FF] dark:bg-[#0F62FE]/30 text-[#003865] dark:text-[#7CC4FF] ring-1 ring-[#0F62FE]/60 dark:ring-[#38BDF8]/60'
+                      : 'hover:bg-white text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <FormatPainterIcon className="w-3.5 h-3.5" />
+                  {formatPainterMode === 'locked' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-[#161F30]"
+                    />
+                  )}
+                </button>
+                {showFormatPainterTip && (
+                  <RibbonFloatingBox
+                    role="tooltip"
+                    allowFlipVertical={false}
+                    constrainHeight={false}
+                    className="pointer-events-none w-72 rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] text-left shadow-lg overflow-hidden"
+                  >
+                    <div className="px-3 py-2.5 space-y-2">
+                      <p className="text-xs font-bold text-[#1E293B] dark:text-[#F1F5F9]">
+                        Pincel de Formatação (Ctrl+Alt+C)
+                      </p>
+                      <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                        Gostou da aparência de uma seleção específica? Você pode aplicar essa
+                        aparência em outro conteúdo no documento.
+                      </p>
+                      <div className="text-[11px] leading-snug text-slate-600 dark:text-slate-300 space-y-0.5">
+                        <p className="font-medium text-[#1E293B] dark:text-slate-200">
+                          Para começar:
+                        </p>
+                        <p>1. Selecione o conteúdo com a formatação desejada</p>
+                        <p>2. Clique em Pincel de Formatação</p>
+                        <p>3. Selecione algo para aplicar automaticamente a formatação</p>
+                      </div>
+                      <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                        INFO: para aplicar a formatação em vários locais, clique duas vezes no
+                        Pincel de Formatação.
+                      </p>
+                    </div>
+                    <div className="px-3 py-1.5 border-t border-[#E0E4EC] dark:border-[#334155] flex items-center gap-1.5 text-[11px] font-medium text-[#0070F2] dark:text-[#60A5FA] bg-white/60 dark:bg-black/15">
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current text-[10px] font-bold">
+                        ?
+                      </span>
+                      <span>Dê-me mais informações</span>
+                    </div>
+                  </RibbonFloatingBox>
+                )}
+              </div>
             </div>
 
             {/* Font family & size */}
             <div className="flex items-center gap-1 pr-1.5 border-r border-[#CBD5E1]">
               <select
                 aria-label="Fonte"
-                defaultValue={FONT_FAMILIES[0].value}
+                defaultValue={WORD_FONT_FAMILIES[0].value}
                 onChange={(e) => onExecCommand('fontName', e.target.value)}
-                className="h-7 rounded border border-[#CBD5E1] bg-white px-2 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                className="h-7 max-w-[155px] rounded border border-[#CBD5E1] bg-white px-2 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
               >
-                {FONT_FAMILIES.map((f) => (
-                  <option key={f.label} value={f.value}>
+                {WORD_FONT_FAMILIES.map((f) => (
+                  <option key={f.label} value={f.value} style={{ fontFamily: f.value }}>
                     {f.label}
                   </option>
                 ))}
@@ -756,13 +1030,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
               <select
                 aria-label="Tamanho da fonte"
-                defaultValue="3"
-                onChange={(e) => onExecCommand('fontSize', e.target.value)}
-                className="h-7 rounded border border-[#CBD5E1] bg-white px-1.5 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                defaultValue="11"
+                onChange={(e) => onExecCommand('fontSize', `${e.target.value}pt`)}
+                className="h-7 w-[54px] rounded border border-[#CBD5E1] bg-white px-1.5 text-xs text-[#1E293B] tabular-nums focus:border-[#0F62FE] focus:outline-none"
               >
-                {FONT_SIZES.map((s) => (
-                  <option key={s.label} value={s.execValue}>
-                    {s.label}
+                {WORD_FONT_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
                   </option>
                 ))}
               </select>
@@ -848,17 +1122,104 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
             {/* Lists, indent & alignment */}
             <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1]">
+              {/* Marcadores (split button + Biblioteca de Marcadores) */}
+              <div className="relative inline-flex items-center">
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={() => {
+                    const nextStyle: BulletStyleId =
+                      activeBulletStyle === 'none' ? 'disc-md' : activeBulletStyle;
+                    if (onApplyBulletStyle) {
+                      onApplyBulletStyle(nextStyle);
+                    } else {
+                      onExecCommand('insertUnorderedList');
+                    }
+                  }}
+                  title="Marcadores"
+                  aria-label="Marcadores"
+                  className="p-1.5 rounded-l hover:bg-white text-slate-700"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={() => setOpenMenu((m) => (m === 'bullets' ? null : 'bullets'))}
+                  title="Biblioteca de Marcadores"
+                  aria-label="Abrir Biblioteca de Marcadores"
+                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white text-slate-600"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                {openMenu === 'bullets' && (
+                  <BulletLibraryDropdown
+                    activeBullet={activeBulletStyle}
+                    onKeepFocus={keepFocus}
+                    onSelectBullet={(styleId) => {
+                      setActiveBulletStyle(styleId);
+                      if (onApplyBulletStyle) {
+                        onApplyBulletStyle(styleId);
+                      } else {
+                        onExecCommand('insertUnorderedList');
+                      }
+                      setOpenMenu(null);
+                    }}
+                  />
+                )}
+              </div>
 
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onMouseDown={keepFocus}
-                onClick={() => onExecCommand('insertOrderedList')}
-                title="Numeração"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
-              >
-                <ListOrdered className="w-3.5 h-3.5" />
-              </button>
+              {/* Numeração (split button + Biblioteca de Numeração) */}
+              <div className="relative inline-flex items-center">
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={() => {
+                    const nextStyle: NumberingStyleId =
+                      activeNumberingStyle === 'none' ? 'decimal-dot' : activeNumberingStyle;
+                    if (onApplyNumberingStyle) {
+                      onApplyNumberingStyle(nextStyle);
+                    } else {
+                      onExecCommand('insertOrderedList');
+                    }
+                  }}
+                  title="Numeração"
+                  aria-label="Numeração"
+                  className="p-1.5 rounded-l hover:bg-white text-slate-700"
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={() => setOpenMenu((m) => (m === 'numbering' ? null : 'numbering'))}
+                  title="Biblioteca de Numeração"
+                  aria-label="Abrir Biblioteca de Numeração"
+                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white text-slate-600"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                {openMenu === 'numbering' && (
+                  <NumberingLibraryDropdown
+                    activeNumbering={activeNumberingStyle}
+                    onKeepFocus={keepFocus}
+                    onSelectNumbering={(styleId, startAt) => {
+                      setActiveNumberingStyle(styleId);
+                      if (onApplyNumberingStyle) {
+                        onApplyNumberingStyle(styleId, startAt);
+                      } else {
+                        onExecCommand('insertOrderedList');
+                      }
+                      setOpenMenu(null);
+                    }}
+                  />
+                )}
+              </div>
+
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -913,30 +1274,19 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             </div>
 
             {/* Tags & Styles */}
-            <div className="flex items-center gap-1 pr-1.5 border-r border-[#CBD5E1]">
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onMouseDown={keepFocus}
-                onClick={onInsertInlineTask}
-                title="Inserir caixa de seleção (Pendência) no texto"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-              >
-                <CheckSquare className="w-3.5 h-3.5 text-[#0F62FE]" />
-                <span>Pendente</span>
-              </button>
-
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="flex items-center gap-0.5">
               <div className="relative">
                 <button
                   type="button"
                   data-list-row-btn="true"
                   onMouseDown={keepFocus}
                   onClick={() => setOpenMenu((m) => (m === 'tags' ? null : 'tags'))}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                  className={RIBBON_FLAT_BTN}
                 >
                   <NoteTagButtonIcon className="w-4 h-4 text-[#003865] dark:text-[#7CC4FF]" />
                   <span>Rótulos</span>
-                  <ChevronDown className="w-3 h-3" />
+                  <ChevronDown className="w-3 h-3 text-slate-500" />
                 </button>
                 {openMenu === 'tags' && (
                   <NoteTagsDropdown
@@ -970,11 +1320,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   data-list-row-btn="true"
                   onMouseDown={keepFocus}
                   onClick={() => setOpenMenu((m) => (m === 'styles' ? null : 'styles'))}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                  className={RIBBON_FLAT_BTN}
                 >
                   <NoteStyleButtonIcon className="w-4 h-4 text-[#003865] dark:text-[#7CC4FF]" />
                   <span>Estilos</span>
-                  <ChevronDown className="w-3 h-3" />
+                  <ChevronDown className="w-3 h-3 text-slate-500" />
                 </button>
                 {openMenu === 'styles' && (
                   <NoteStylesDropdown
@@ -986,30 +1336,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   />
                 )}
               </div>
-            </div>
-
-            {/* Copy & Page details */}
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={onCopyPageText}
-                title="Copiar texto da página"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] hover:bg-white rounded"
-              >
-                <Copy className="w-3.5 h-3.5 text-[#0F62FE]" />
-                <span>Copiar</span>
-              </button>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={onShowPageDetails}
-                title="Detalhes da página"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] hover:bg-white rounded"
-              >
-                <Info className="w-3.5 h-3.5 text-[#0F62FE]" />
-                <span>Detalhes</span>
-              </button>
             </div>
           </>
         )}
@@ -1023,15 +1349,18 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => setOpenMenu((m) => (m === 'table' ? null : 'table'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Table2 className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Tabela</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'table' && (
-                <div className="absolute left-0 mt-1.5 z-40 bg-white border border-[#CBD5E1] rounded-lg shadow-lg p-3 w-48">
-                  <p className="text-[11px] font-semibold text-[#003865] mb-2">
+                <RibbonFloatingBox
+                  ariaLabel="Inserir tabela"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl p-3 w-48"
+                >
+                  <p className="text-[11px] font-semibold text-[#003865] dark:text-[#7CC4FF] mb-2">
                     Tabela {hoverTable.r} × {hoverTable.c}
                   </p>
                   <div className="grid grid-cols-6 gap-1">
@@ -1067,14 +1396,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                             className={`w-5 h-5 rounded-xs border ${
                               active
                                 ? 'bg-[#0F62FE] border-[#0043CE]'
-                                : 'bg-slate-50 border-[#CBD5E1]'
+                                : 'bg-slate-50 dark:bg-[#1E293B] border-[#CBD5E1] dark:border-[#334155]'
                             }`}
                           />
                         );
                       })
                     )}
                   </div>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1084,18 +1413,73 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               data-list-row-btn="true"
               onMouseDown={keepFocus}
               onClick={() => onInsertHtml('<hr /><p><br></p>')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <SeparatorHorizontal className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Inserir Espaço / Divisor</span>
             </button>
+
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+
+            {/* File Printout (Cópia Impressa de Arquivo) */}
+            <div
+              className="relative"
+              onMouseEnter={() => setShowPrintoutTip(true)}
+              onMouseLeave={() => setShowPrintoutTip(false)}
+            >
+              <button
+                type="button"
+                data-list-row-btn="true"
+                onFocus={() => setShowPrintoutTip(true)}
+                onBlur={() => setShowPrintoutTip(false)}
+                onClick={() => {
+                  setShowPrintoutTip(false);
+                  printoutInputRef.current?.click();
+                }}
+                aria-label="Cópia Impressa de Arquivo"
+                className={RIBBON_FLAT_BTN}
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  className="w-3.5 h-3.5 text-[#0F62FE] shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.25"
+                  aria-hidden="true"
+                >
+                  <path d="M3 1.5h6.5L13 5v9.5H3V1.5z" />
+                  <path d="M9.5 1.5V5H13" />
+                  <rect x="4.8" y="6.2" width="6.4" height="5.4" rx="0.5" />
+                  <path d="M6 8h4M6 9.8h3" strokeLinecap="round" />
+                </svg>
+                <span>Cópia Impressa de Arquivo</span>
+              </button>
+              {showPrintoutTip && (
+                <RibbonFloatingBox
+                  role="tooltip"
+                  allowFlipVertical={false}
+                  constrainHeight={false}
+                  className="pointer-events-none w-64 rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#1E293B] px-3 py-2.5 text-left shadow-lg"
+                >
+                  <p className="text-xs font-bold text-[#1E293B] dark:text-[#F1F5F9]">
+                    Cópia Impressa de Arquivo
+                  </p>
+                  <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                    Adicione uma cópia impressa de um arquivo a esta página.
+                  </p>
+                  <p className="mt-1.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                    O BasisNote pode procurar texto nas impressões.
+                  </p>
+                </RibbonFloatingBox>
+              )}
+            </div>
 
             {/* File Attachment */}
             <button
               type="button"
               data-list-row-btn="true"
               onClick={() => attachInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <Paperclip className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Anexo de Arquivo</span>
@@ -1107,7 +1491,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               data-list-row-btn="true"
               onClick={() => spreadsheetInputRef.current?.click()}
               title="Importar arquivo Excel (.xlsx) ou CSV como tabela"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
               <span>Planilha</span>
@@ -1120,14 +1504,17 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => setOpenMenu((m) => (m === 'image' ? null : 'image'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Imagens</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'image' && (
-                <div className="absolute left-0 mt-1.5 z-40 bg-white border border-[#CBD5E1] rounded-lg shadow-lg p-3 w-72 space-y-2.5">
+                <RibbonFloatingBox
+                  ariaLabel="Inserir imagem"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl p-3 w-72 space-y-2.5"
+                >
                   <button
                     type="button"
                     data-list-row-btn="true"
@@ -1135,12 +1522,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                       imageFileInputRef.current?.click();
                     }}
-                    className="w-full px-3 py-2 text-xs font-semibold text-[#003865] bg-[#EFF5FF] hover:bg-[#DCE9FF] rounded text-left"
+                    className="w-full px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#1E2E4A] hover:bg-[#DCE9FF] dark:hover:bg-[#273B5E] rounded text-left"
                   >
                     Carregar imagem do computador...
                   </button>
-                  <form onSubmit={handleInsertImageUrlSubmit} className="space-y-1.5 pt-1 border-t border-[#E0E4EC]">
-                    <label className="block text-[11px] font-medium text-slate-500">
+                  <form onSubmit={handleInsertImageUrlSubmit} className="space-y-1.5 pt-1 border-t border-[#E0E4EC] dark:border-[#233046]">
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       Ou inserir por URL (HTTPS):
                     </label>
                     <div className="flex items-center gap-1.5">
@@ -1149,7 +1536,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                         value={imageUrlInput}
                         onChange={(e) => setImageUrlInput(e.target.value)}
                         placeholder="https://..."
-                        className="flex-1 h-7 rounded border border-[#CBD5E1] px-2 text-xs text-[#1E293B]"
+                        className="flex-1 h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2 text-xs text-[#1E293B] dark:text-slate-100"
                       />
                       <button
                         type="submit"
@@ -1159,9 +1546,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </button>
                     </div>
                   </form>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
+
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
 
             {/* Page Templates */}
             <div className="relative">
@@ -1169,14 +1558,17 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'templates' ? null : 'templates'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <FileText className="w-3.5 h-3.5 text-[#7719AA]" />
                 <span>Modelos de Página</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'templates' && (
-                <div className="absolute left-0 mt-1.5 z-40 bg-white border border-[#CBD5E1] rounded-lg shadow-lg py-1 w-72">
+                <RibbonFloatingBox
+                  ariaLabel="Modelos de página"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl py-1 w-72"
+                >
                   {NOTEBOOK_PAGE_TEMPLATES.map((tpl) => (
                     <button
                       key={tpl.id}
@@ -1186,13 +1578,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                         onApplyPageTemplate(tpl);
                         setOpenMenu(null);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-[#EFF5FF]"
+                      className="w-full text-left px-3 py-2 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A]"
                     >
-                      <p className="text-xs font-semibold text-[#003865]">{tpl.name}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{tpl.description}</p>
+                      <p className="text-xs font-semibold text-[#003865] dark:text-[#7CC4FF]">{tpl.name}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{tpl.description}</p>
                     </button>
                   ))}
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1203,22 +1595,23 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => setOpenMenu((m) => (m === 'link' ? null : 'link'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Link2 className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Link</span>
               </button>
               {openMenu === 'link' && (
-                <form
+                <RibbonFloatingForm
+                  ariaLabel="Inserir link"
                   onSubmit={handleInsertLinkSubmit}
-                  className="absolute left-0 mt-1.5 z-40 bg-white border border-[#CBD5E1] rounded-lg shadow-lg p-3 w-72 space-y-2"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl p-3 w-72 space-y-2"
                 >
                   <input
                     type="text"
                     value={linkText}
                     onChange={(e) => setLinkText(e.target.value)}
                     placeholder="Texto de exibição"
-                    className="w-full h-8 rounded border border-[#CBD5E1] px-2.5 text-xs text-[#1E293B]"
+                    className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2.5 text-xs text-[#1E293B] dark:text-slate-100"
                   />
                   <input
                     type="url"
@@ -1226,13 +1619,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     onChange={(e) => setLinkUrl(e.target.value)}
                     placeholder="https://..."
                     required
-                    className="w-full h-8 rounded border border-[#CBD5E1] px-2.5 text-xs font-mono text-[#1E293B]"
+                    className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2.5 text-xs font-mono text-[#1E293B] dark:text-slate-100"
                   />
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
                       onClick={() => setOpenMenu(null)}
-                      className="px-2.5 py-1 text-xs text-slate-600 rounded border border-[#CBD5E1]"
+                      className="px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300 rounded border border-[#CBD5E1] dark:border-[#334155]"
                     >
                       Cancelar
                     </button>
@@ -1243,9 +1636,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       Inserir
                     </button>
                   </div>
-                </form>
+                </RibbonFloatingForm>
               )}
             </div>
+
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
 
             {/* Date & Time */}
             <div className="relative">
@@ -1254,42 +1649,186 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => setOpenMenu((m) => (m === 'datetime' ? null : 'datetime'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'datetime'}
+                className={RIBBON_FLAT_BTN}
               >
-                <CalendarClock className="w-3.5 h-3.5 text-[#0F62FE]" />
+                <svg
+                  viewBox="0 0 18 18"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="1.5"
+                    y="3"
+                    width="12"
+                    height="11"
+                    rx="1.2"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                  />
+                  <path d="M4.5 1.5v2.5M10.5 1.5v2.5M1.5 6.2h12" stroke="currentColor" strokeWidth="1.2" />
+                  <circle cx="13" cy="13" r="3.8" fill="#0F62FE" stroke="#ffffff" strokeWidth="1" />
+                  <path d="M13 11.2v2l1.2.8" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" />
+                </svg>
                 <span>Data e Hora</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'datetime' && (
-                <div className="absolute left-0 mt-1.5 z-40 bg-white border border-[#CBD5E1] rounded-lg shadow-lg py-1 w-44">
+                <RibbonFloatingBox
+                  ariaLabel="Opções de Data e Hora"
+                  className="bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] rounded-md shadow-xl py-1 w-44"
+                >
                   <button
                     type="button"
+                    role="menuitem"
                     data-list-row-btn="true"
                     onMouseDown={keepFocus}
                     onClick={() => insertFormattedDateTime('date')}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] hover:bg-[#EFF5FF]"
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#334155]"
                   >
-                    Somente Data
+                    <svg
+                      viewBox="0 0 18 18"
+                      className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        x="2"
+                        y="3.2"
+                        width="14"
+                        height="12.5"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                      />
+                      <path d="M5.5 1.8v2.4M12.5 1.8v2.4M2 6.5h14" stroke="currentColor" strokeWidth="1.2" />
+                      <text
+                        x="9"
+                        y="13.2"
+                        textAnchor="middle"
+                        fill="currentColor"
+                        fontSize="7"
+                        fontWeight="600"
+                      >
+                        7
+                      </text>
+                    </svg>
+                    <span>
+                      <u className="underline underline-offset-2">D</u>ata
+                    </span>
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
                     data-list-row-btn="true"
                     onMouseDown={keepFocus}
                     onClick={() => insertFormattedDateTime('time')}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] hover:bg-[#EFF5FF]"
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#334155]"
                   >
-                    Somente Hora
+                    <Clock className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" />
+                    <span>
+                      <u className="underline underline-offset-2">H</u>ora
+                    </span>
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
                     data-list-row-btn="true"
                     onMouseDown={keepFocus}
                     onClick={() => insertFormattedDateTime('both')}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] hover:bg-[#EFF5FF]"
+                    className="w-full flex items-center gap-2.5 text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#334155]"
                   >
-                    Data e Hora
+                    <svg
+                      viewBox="0 0 18 18"
+                      className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <rect
+                        x="1.5"
+                        y="3"
+                        width="12"
+                        height="11"
+                        rx="1.2"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                      />
+                      <path d="M4.5 1.5v2.5M10.5 1.5v2.5M1.5 6.2h12" stroke="currentColor" strokeWidth="1.2" />
+                      <circle cx="13" cy="13" r="3.8" fill="#0F62FE" stroke="#ffffff" strokeWidth="1" />
+                      <path d="M13 11.2v2l1.2.8" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" />
+                    </svg>
+                    <span>
+                      <u className="underline underline-offset-2">D</u>ata e Hora
+                    </span>
                   </button>
-                </div>
+                </RibbonFloatingBox>
+              )}
+            </div>
+
+            {/* Symbol (Símbolo) */}
+            <div className="relative">
+              <button
+                type="button"
+                data-list-row-btn="true"
+                onMouseDown={keepFocus}
+                onClick={() => setOpenMenu((m) => (m === 'symbol' ? null : 'symbol'))}
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'symbol'}
+                className={RIBBON_FLAT_BTN}
+              >
+                <span
+                  aria-hidden="true"
+                  className="text-[15px] leading-none font-serif text-[#003865] dark:text-[#7CC4FF]"
+                >
+                  Ω
+                </span>
+                <span>Símbolo</span>
+                <ChevronDown className="w-3 h-3 text-slate-500" />
+              </button>
+              {openMenu === 'symbol' && (
+                <RibbonFloatingBox
+                  ariaLabel="Símbolos rápidos"
+                  className="bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] rounded-md shadow-xl w-[224px] overflow-hidden"
+                >
+                  <div className="grid grid-cols-5 gap-1 p-2">
+                    {QUICK_INSERT_SYMBOLS.map((sym) => (
+                      <button
+                        key={sym}
+                        type="button"
+                        role="menuitem"
+                        data-list-row-btn="true"
+                        onMouseDown={keepFocus}
+                        onClick={() => handleInsertSymbolGlyph(sym)}
+                        title={`Inserir ${sym}`}
+                        className="h-9 rounded flex items-center justify-center text-base font-normal text-[#1E293B] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#263348] hover:bg-[#EFF5FF] dark:hover:bg-[#334155] border border-transparent hover:border-[#0F62FE]/40 transition-colors"
+                      >
+                        {sym}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="border-t border-[#E0E4EC] dark:border-[#334155] p-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-list-row-btn="true"
+                      onMouseDown={keepFocus}
+                      onClick={() => {
+                        setOpenMenu(null);
+                        setIsSymbolModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded text-xs font-medium text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#334155]"
+                    >
+                      <span aria-hidden="true" className="text-sm font-serif leading-none">
+                        Ω
+                      </span>
+                      <span>
+                        <u className="underline underline-offset-2">M</u>ais Símbolos...
+                      </span>
+                    </button>
+                  </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1298,7 +1837,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               type="button"
               data-list-row-btn="true"
               onClick={onOpenNewReminder}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-[#EFF5FF] border border-[#0F62FE]/40 hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <Bell className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Agendar Lembrete</span>
@@ -1313,10 +1852,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <button
                 type="button"
                 data-list-row-btn="true"
-                onClick={() =>
-                  setOpenMenu((m) => (m === 'histVersions' ? null : 'histVersions'))
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                onClick={() => {
+                  const willOpen = openMenu !== 'histVersions';
+                  if (willOpen) {
+                    onPreparePageVersionsMenu?.();
+                  }
+                  setOpenMenu((m) => (m === 'histVersions' ? null : 'histVersions'));
+                }}
+                className={RIBBON_FLAT_BTN}
               >
                 <Layers className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Versões de Página</span>
@@ -1325,40 +1868,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {activePageVersionCount}
                   </span>
                 )}
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'histVersions' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-64"
+                <RibbonFloatingBox
+                  ariaLabel="Versões de Página"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-80"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-list-row-btn="true"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      onOpenPageVersions();
-                    }}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center gap-2"
-                  >
-                    <History className="w-3.5 h-3.5 text-[#0F62FE]" />
-                    <span>Abrir Versões de Página...</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-list-row-btn="true"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      onSavePageVersionNow();
-                    }}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center gap-2"
-                  >
-                    <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Salvar Versão Atual Agora</span>
-                  </button>
-                  <div className="my-1 border-t border-[#E0E4EC] dark:border-[#233046]" />
                   <button
                     type="button"
                     role="menuitem"
@@ -1366,14 +1882,94 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     disabled={activePageVersionCount === 0}
                     onClick={() => {
                       setOpenMenu(null);
-                      onClearPageVersions();
+                      onOpenPageVersions();
                     }}
-                    className="w-full text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 flex items-center gap-2"
+                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] disabled:text-slate-400 dark:disabled:text-slate-500 disabled:hover:bg-transparent disabled:cursor-default flex items-center justify-between gap-2 !opacity-100"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Excluir Versões desta Página</span>
+                    <span className="inline-flex items-center gap-2.5 min-w-0">
+                      <Layers
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          activePageVersionCount === 0
+                            ? 'text-slate-400 dark:text-slate-500'
+                            : 'text-[#0F62FE]'
+                        }`}
+                      />
+                      <span className="truncate">
+                        <u>V</u>ersões de Página
+                      </span>
+                    </span>
+                    {activePageVersionCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] text-[10px] font-bold tabular-nums shrink-0">
+                        {activePageVersionCount}
+                      </span>
+                    )}
                   </button>
-                </div>
+
+                  <div className="my-1 border-t border-[#E0E4EC] dark:border-[#233046]" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-list-row-btn="true"
+                    disabled={sectionVersionCount === 0}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onClearSectionVersions();
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] disabled:text-slate-400 dark:disabled:text-slate-500 disabled:hover:bg-transparent disabled:cursor-default flex items-center justify-between gap-2 pl-9 !opacity-100"
+                  >
+                    <span className="truncate">
+                      Excluir Todas as Ver<u>s</u>ões na Seção
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-list-row-btn="true"
+                    disabled
+                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] disabled:text-slate-400 dark:disabled:text-slate-500 disabled:hover:bg-transparent disabled:cursor-default flex items-center justify-between gap-2 pl-9 !opacity-100"
+                  >
+                    <span className="truncate">
+                      Excluir Todas as Versões no <u>G</u>rupo de Seção
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-list-row-btn="true"
+                    disabled={notebookVersionCount === 0}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onClearNotebookVersions();
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] disabled:text-slate-400 dark:disabled:text-slate-500 disabled:hover:bg-transparent disabled:cursor-default flex items-center justify-between gap-2 pl-9 !opacity-100"
+                  >
+                    <span className="truncate">
+                      Excluir Todas as Versões no <u>B</u>loco de Anotações
+                    </span>
+                  </button>
+
+                  <div className="my-1 border-t border-[#E0E4EC] dark:border-[#233046]" />
+
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={historyDisabled}
+                    data-list-row-btn="true"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onToggleHistoryDisabled();
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center justify-between gap-2 pl-9 !opacity-100"
+                  >
+                    <span className="truncate">
+                      Desativar o <u>H</u>istórico para Este Notebook
+                    </span>
+                    {historyDisabled && <Check className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />}
+                  </button>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1383,7 +1979,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'histTrash' ? null : 'histTrash'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Trash2 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 <span>Lixeira do Bloco de Anotações</span>
@@ -1392,12 +1988,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {trashedPageCount + trashedNotebooks.length}
                   </span>
                 )}
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'histTrash' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
+                <RibbonFloatingBox
+                  ariaLabel="Lixeira do Bloco de Anotações"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
                 >
                   <button
                     type="button"
@@ -1426,21 +2022,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                     <span>Esvaziar Lixeira</span>
                   </button>
-                  <div className="my-1 border-t border-[#E0E4EC] dark:border-[#233046]" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-list-row-btn="true"
-                    onClick={() => {
-                      setOpenMenu(null);
-                      onToggleHistoryDisabled();
-                    }}
-                    className="w-full text-left px-3 py-1.5 text-xs text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center justify-between gap-2"
-                  >
-                    <span>Desativar o Histórico para Este Notebook</span>
-                    {historyDisabled && <Check className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />}
-                  </button>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1452,16 +2034,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'histRecent' ? null : 'histRecent'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <History className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Edições Recentes</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'histRecent' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
+                <RibbonFloatingBox
+                  ariaLabel="Edições Recentes"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
                 >
                   {RECENT_EDIT_OPTIONS.map((opt) => (
                     <button
@@ -1478,7 +2060,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       {opt.label}
                     </button>
                   ))}
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1490,7 +2072,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenFindByAuthor();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <UserSearch className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Encontrar por Autor</span>
@@ -1502,11 +2084,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               data-list-row-btn="true"
               aria-pressed={!showAuthors}
               onClick={onToggleShowAuthors}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                !showAuthors
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
+              className={!showAuthors ? RIBBON_FLAT_BTN_ACTIVE : RIBBON_FLAT_BTN}
             >
               <UserMinus className="w-3.5 h-3.5" />
               <span>Ocultar Autores</span>
@@ -1520,16 +2098,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'histUnread' ? null : 'histUnread'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Marcar como Lida</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'histUnread' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-80"
+                <RibbonFloatingBox
+                  ariaLabel="Marcar como Lida"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-80"
                 >
                   <button
                     type="button"
@@ -1579,26 +2157,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </span>
                     <span>Mostrar Alterações Não Lidas deste Bloco de Anotações</span>
                   </button>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
-
-            {/* Próxima Não Lida */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              disabled={unreadCount === 0}
-              onClick={onGoToNextUnread}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] disabled:opacity-40 rounded"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Próxima Não Lida</span>
-              {unreadCount > 0 && (
-                <span className="px-1 rounded bg-[#0F62FE] text-white text-[10px] font-bold tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
           </>
         )}
 
@@ -1613,7 +2174,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenReviewPanel('spell');
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <SpellCheck className="w-3.5 h-3.5 text-emerald-600" />
               <span>Ortografia</span>
@@ -1628,26 +2189,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenReviewPanel('thesaurus');
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <BookOpen className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Dicionário de Sinônimos</span>
-            </button>
-
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-
-            {/* Verificar Acessibilidade */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenReviewPanel('accessibility');
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <Accessibility className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Verificar Acessibilidade</span>
             </button>
 
             <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
@@ -1659,16 +2204,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => setOpenMenu((m) => (m === 'revTranslate' ? null : 'revTranslate'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Languages className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Traduzir</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'revTranslate' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-56"
+                <RibbonFloatingBox
+                  ariaLabel="Traduzir"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-56"
                 >
                   <button
                     type="button"
@@ -1695,7 +2240,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   >
                     Traduzir Página Inteira
                   </button>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1705,19 +2250,19 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'revLanguage' ? null : 'revLanguage'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Languages className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 <span>Idioma</span>
                 <span className="text-[10px] font-bold text-[#0F62FE]">
                   {SPELL_LANGUAGE_OPTIONS.find((l) => l.id === spellLanguage)?.short}
                 </span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'revLanguage' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
+                <RibbonFloatingBox
+                  ariaLabel="Idioma de revisão"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
                 >
                   {SPELL_LANGUAGE_OPTIONS.map((lang) => (
                     <button
@@ -1735,7 +2280,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       {spellLanguage === lang.id && <Check className="w-3.5 h-3.5 text-[#0F62FE]" />}
                     </button>
                   ))}
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -1750,11 +2295,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenSectionPasswordModal();
               }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                isSectionProtected
-                  ? 'bg-[#EFF5FF] text-[#003865] border-[#0F62FE]/50'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
+              className={isSectionProtected ? RIBBON_FLAT_BTN_ACTIVE : RIBBON_FLAT_BTN}
             >
               <Lock className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
               <span>Senha</span>
@@ -1770,7 +2311,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenReviewPanel('linked');
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <Link2 className="w-3.5 h-3.5 text-[#7719AA]" />
               <span>Anotações Vinculadas</span>
@@ -1780,56 +2321,22 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
         {activeRibbon === 'exibir' && (
           <>
-            {/* Encaixar na Área de Trabalho */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={isDockedMode}
-              onClick={onToggleDockedMode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                isDockedMode
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <Columns2 className="w-3.5 h-3.5" />
-              <span>Encaixar na Área de Trabalho</span>
-            </button>
-
-            {/* Modo de Página Inteira */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={isFullPageMode}
-              onClick={onToggleFullPageMode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                isFullPageMode
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>Modo de Página Inteira</span>
-            </button>
-
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-
             {/* Guias Layout */}
             <div className="relative">
               <button
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'viewLayout' ? null : 'viewLayout'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <LayoutPanelLeft className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Guias Layout</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'viewLayout' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
+                <RibbonFloatingBox
+                  ariaLabel="Layout das guias"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
                 >
                   <button
                     type="button"
@@ -1863,39 +2370,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </span>
                     {tabsLayout === 'horizontal' && <Check className="w-3.5 h-3.5 text-[#0F62FE]" />}
                   </button>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
-
-            {/* Leitura Avançada */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenImmersiveReader();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <BookOpenCheck className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Leitura Avançada</span>
-            </button>
-
-            {/* Legendas ao Vivo */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={isLiveCaptionsOpen}
-              onClick={onToggleLiveCaptions}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                isLiveCaptionsOpen
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <Captions className="w-3.5 h-3.5" />
-              <span>Legendas ao Vivo</span>
-            </button>
 
             <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
 
@@ -1929,7 +2406,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onClick={() => onSetZoomPercent(Math.min(200, zoomPercent + 15))}
                 title="Aumentar zoom"
                 aria-label="Aumentar zoom"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-[#E2E8F0] dark:hover:bg-white/15 text-[#1E293B] dark:text-[#E2E8F0] transition-colors cursor-pointer"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -1939,7 +2416,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onClick={() => onSetZoomPercent(Math.max(50, zoomPercent - 15))}
                 title="Reduzir zoom"
                 aria-label="Reduzir zoom"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-[#E2E8F0] dark:hover:bg-white/15 text-[#1E293B] dark:text-[#E2E8F0] transition-colors cursor-pointer"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -1948,9 +2425,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 data-list-row-btn="true"
                 onClick={() => onSetZoomPercent(100)}
                 title="Redefinir zoom para 100%"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#003865] hover:bg-white rounded tabular-nums"
+                className={`${RIBBON_FLAT_BTN} tabular-nums`}
               >
-                <FileText className="w-3.5 h-3.5 text-slate-500" />
+                <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                 <span>100%</span>
               </button>
             </div>
@@ -1966,16 +2443,17 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   setShowRuleColorSubmenu(false);
                   setOpenMenu((m) => (m === 'viewRuleLines' ? null : 'viewRuleLines'));
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <Ruler className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Linhas da Régua</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'viewRuleLines' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl p-2.5 w-64 space-y-2.5"
+                <RibbonFloatingBox
+                  ariaLabel="Linhas da Régua"
+                  constrainHeight={false}
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl p-2.5 w-64 space-y-2.5"
                 >
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-bold text-[#003865] dark:text-[#7CC4FF]">
@@ -2072,7 +2550,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-1.5 border-t border-[#E0E4EC] dark:border-[#233046] space-y-1 relative">
+                  <div
+                    ref={ruleColorSubmenuAnchorRef}
+                    className="pt-1.5 border-t border-[#E0E4EC] dark:border-[#233046] space-y-1 relative"
+                  >
                     <button
                       type="button"
                       role="menuitem"
@@ -2088,7 +2569,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {showRuleColorSubmenu && (
                       <div
                         role="menu"
-                        className="sm:absolute sm:left-full sm:top-0 sm:ml-1.5 z-50 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48 max-h-72 overflow-y-auto"
+                        aria-label="Cor da Linha de Regra"
+                        className={`sm:absolute sm:top-0 ${
+                          ruleColorSubmenuSide === 'left'
+                            ? 'sm:right-full sm:mr-1.5'
+                            : 'sm:left-full sm:ml-1.5'
+                        } z-[9999] bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48 max-w-[calc(100vw-24px)] max-h-72 overflow-y-auto`}
                       >
                         {RULE_LINE_COLORS.map((col) => {
                           const isColSel = activeRuleLineColor === col.id;
@@ -2140,7 +2626,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </span>
                     </button>
                   </div>
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
@@ -2150,16 +2636,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 type="button"
                 data-list-row-btn="true"
                 onClick={() => setOpenMenu((m) => (m === 'viewPageColor' ? null : 'viewPageColor'))}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+                className={RIBBON_FLAT_BTN}
               >
                 <PaintBucket className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Cor da Página</span>
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="w-3 h-3 text-slate-500" />
               </button>
               {openMenu === 'viewPageColor' && (
-                <div
-                  role="menu"
-                  className="absolute left-0 mt-1.5 z-40 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-52"
+                <RibbonFloatingBox
+                  ariaLabel="Cor da Página"
+                  className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-52"
                 >
                   {PAGE_COLOR_OPTIONS.map((col) => {
                     const isSel = activePageColor === col.id;
@@ -2188,120 +2674,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </button>
                     );
                   })}
-                </div>
+                </RibbonFloatingBox>
               )}
             </div>
 
-            {/* Ocultar Título da Página */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={activePageHideTitle}
-              onClick={onToggleHidePageTitle}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                activePageHideTitle
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <FileX2 className="w-3.5 h-3.5" />
-              <span>Ocultar Título da Página</span>
-            </button>
-
             <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-
-            {/* Modo de Exibição Normal */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onResetNormalView();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <LayoutPanelLeft className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Modo de Exibição Normal</span>
-            </button>
-
-            {/* Largura da Página */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={zoomPageWidth}
-              onClick={() => {
-                setOpenMenu(null);
-                onSetZoomPageWidth();
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                zoomPageWidth
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <Grid3x3 className={`w-3.5 h-3.5 ${zoomPageWidth ? 'text-white' : 'text-[#0F62FE]'}`} />
-              <span>Largura da Página</span>
-            </button>
-
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-
-            {/* Tamanho do Papel... */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenPaperSizeModal();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Tamanho do Papel...</span>
-            </button>
-
-            {/* Alternar tela de fundo */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onToggleCanvasTheme();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <MoonStar className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Alternar tela de fundo</span>
-            </button>
-
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-
-            {/* Nova Janela Encaixada */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenNewDockedWindow();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <Columns2 className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Nova Janela Encaixada</span>
-            </button>
-
-            {/* Nova Janela */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => {
-                setOpenMenu(null);
-                onOpenNewBrowserWindow();
-              }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Nova Janela</span>
-            </button>
 
             {/* Nova Anotação Rápida */}
             <button
@@ -2311,54 +2688,32 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 setOpenMenu(null);
                 onOpenQuickStickyNote();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <StickyNote className="w-3.5 h-3.5 text-amber-500" />
               <span>Nova Anotação Rápida</span>
-            </button>
-
-            {/* Manter Visível */}
-            <button
-              type="button"
-              data-list-row-btn="true"
-              aria-pressed={keepAlwaysVisible}
-              onClick={() => {
-                setOpenMenu(null);
-                onToggleKeepAlwaysVisible();
-              }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded border ${
-                keepAlwaysVisible
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
-            >
-              <Pin className={`w-3.5 h-3.5 ${keepAlwaysVisible ? 'text-white' : 'text-[#0F62FE]'}`} />
-              <span>Manter Visível</span>
             </button>
           </>
         )}
 
         {activeRibbon === 'checklist' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               data-list-row-btn="true"
               onClick={onToggleChecklistPanel}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border ${
-                isChecklistOpen
-                  ? 'bg-[#0F62FE] text-white border-[#0F62FE]'
-                  : 'bg-white text-[#003865] border-[#CBD5E1] hover:border-[#0F62FE]'
-              }`}
+              className={isChecklistOpen ? RIBBON_FLAT_BTN_ACTIVE : RIBBON_FLAT_BTN}
             >
-              <CheckSquare className="w-3.5 h-3.5" />
+              <CheckSquare className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>{isChecklistOpen ? 'Ocultar Checklist da Página' : 'Exibir Checklist da Página'}</span>
             </button>
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
             <button
               type="button"
               data-list-row-btn="true"
               onMouseDown={keepFocus}
               onClick={onInsertInlineTask}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:border-[#0F62FE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
               <CheckSquare className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Inserir Checkbox no Texto</span>
@@ -2367,17 +2722,18 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         )}
 
         {activeRibbon === 'lembretes' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               data-list-row-btn="true"
               onClick={onOpenNewReminder}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded"
+              className={RIBBON_FLAT_BTN}
             >
-              <Bell className="w-3.5 h-3.5" />
+              <Bell className="w-3.5 h-3.5 text-[#0F62FE]" />
               <span>Novo Lembrete Agendado</span>
             </button>
-            <span className="text-xs text-slate-500">
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               Gerencie os lembretes pendentes, atrasados e concluídos no painel abaixo.
             </span>
           </div>
@@ -2398,7 +2754,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               top: notebookMenuAnchor.top,
               left: notebookMenuAnchor.left,
             }}
-            className="z-[90] w-[340px] max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl p-3 space-y-3 text-xs"
+            className="z-[9999] w-[340px] max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl p-3 space-y-3 text-xs"
           >
             <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-2">
               <div className="flex items-center gap-1.5 font-bold text-[#003865] dark:text-[#7CC4FF]">
@@ -2635,6 +2991,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           </div>,
           document.body
         )}
+
+      <SymbolPickerModal
+        isOpen={isSymbolModalOpen}
+        recentSymbols={recentSymbols}
+        onInsertSymbol={(sym, font) => handleInsertSymbolGlyph(sym, font)}
+        onClose={() => setIsSymbolModalOpen(false)}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useMenuViewportClamp } from './useMenuViewportClamp';
 
 export type NoteStyleId =
   | 'h1'
@@ -181,6 +182,7 @@ export const NoteStylesDropdown: React.FC<NoteStylesDropdownProps> = ({
   onKeepFocus,
   align = 'left',
 }) => {
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp([align]);
   const resolvedActiveStyle = React.useMemo(
     () => activeStyle || detectSelectionNoteStyle(),
     [activeStyle]
@@ -188,11 +190,16 @@ export const NoteStylesDropdown: React.FC<NoteStylesDropdownProps> = ({
 
   return (
     <div
+      ref={menuRef}
       role="menu"
       aria-label="Estilos de texto"
-      className={`absolute ${
-        align === 'right' ? 'right-0' : 'left-0'
-      } top-full mt-1.5 z-[9999] w-60 bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-hidden select-none`}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] w-60 max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-y-auto overflow-x-hidden select-none`}
     >
       <div className="py-1.5 px-1 space-y-0.5 max-h-[420px] overflow-y-auto">
         {NOTE_STYLE_OPTIONS.map((item) => {

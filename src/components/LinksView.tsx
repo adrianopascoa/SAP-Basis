@@ -1,5 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ExternalLink, Globe, Plus, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ExternalLink,
+  Globe,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { ImportantLinkItem } from '../types/sapLogs';
 import { DEFAULT_IMPORTANT_LINKS } from '../utils/importantLinks';
 import { sanitizeHttpUrl } from '../utils/storageValidation';
@@ -7,49 +16,56 @@ import { sanitizeHttpUrl } from '../utils/storageValidation';
 interface LinksViewProps {
   customImportantLinks: ImportantLinkItem[];
   onAddImportantLink: (draft: { label: string; url: string }) => void;
+  onUpdateImportantLink: (id: string, draft: { label: string; url: string }) => void;
   onDeleteImportantLink: (id: string) => void;
   onBackToHub: () => void;
+}
+
+function getDisplayHost(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.hostname.replace(/^www\./i, '');
+  } catch {
+    return rawUrl;
+  }
 }
 
 export const LinksView: React.FC<LinksViewProps> = ({
   customImportantLinks,
   onAddImportantLink,
+  onUpdateImportantLink,
   onDeleteImportantLink,
   onBackToHub,
 }) => {
   const [newLabel, setNewLabel] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterScope, setFilterScope] = useState<'all' | 'custom' | 'default'>('all');
+
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [isLinksMenuOpen, setIsLinksMenuOpen] = useState(false);
-  const linksMenuRef = useRef<HTMLDivElement>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLabel, setEditLabel] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
 
-  const combinedLinks = [...DEFAULT_IMPORTANT_LINKS, ...customImportantLinks];
+  const combinedLinks = useMemo(
+    () => [...DEFAULT_IMPORTANT_LINKS, ...customImportantLinks],
+    [customImportantLinks]
+  );
 
-  useEffect(() => {
-    if (!isLinksMenuOpen) return;
-
-    const handleMouseDown = (event: MouseEvent) => {
-      if (linksMenuRef.current && !linksMenuRef.current.contains(event.target as Node)) {
-        setIsLinksMenuOpen(false);
-        setConfirmDeleteId(null);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsLinksMenuOpen(false);
-        setConfirmDeleteId(null);
-      }
-    };
-
-    document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isLinksMenuOpen]);
+  const filteredLinks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return combinedLinks.filter((item) => {
+      if (filterScope === 'custom' && !item.isCustom) return false;
+      if (filterScope === 'default' && item.isCustom) return false;
+      if (!q) return true;
+      return (
+        item.label.toLowerCase().includes(q) || item.url.toLowerCase().includes(q)
+      );
+    });
+  }, [combinedLinks, searchQuery, filterScope]);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,8 +87,39 @@ export const LinksView: React.FC<LinksViewProps> = ({
     setFormError(null);
   };
 
+  const startEditing = (item: ImportantLinkItem) => {
+    setConfirmDeleteId(null);
+    setEditingId(item.id);
+    setEditLabel(item.label);
+    setEditUrl(item.url);
+    setEditError(null);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditLabel('');
+    setEditUrl('');
+    setEditError(null);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const cleanLabel = editLabel.trim();
+    if (!cleanLabel) {
+      setEditError('Informe o título do link.');
+      return;
+    }
+    const safeUrl = sanitizeHttpUrl(editUrl);
+    if (!safeUrl) {
+      setEditError('Informe uma URL válida iniciada por http:// ou https://.');
+      return;
+    }
+    onUpdateImportantLink(id, { label: cleanLabel, url: safeUrl });
+    cancelEditing();
+  };
+
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
         <div>
           <p className="text-xs text-slate-500">Painel / Links</p>
@@ -90,10 +137,11 @@ export const LinksView: React.FC<LinksViewProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Add link */}
-        <div className="md:col-span-5">
+        <div className="lg:col-span-4">
           <form
+            autoComplete="off"
             onSubmit={handleAdd}
             noValidate
             className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
@@ -118,6 +166,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
               <input
                 id="link-label"
                 type="text"
+                autoComplete="off"
                 placeholder="Ex.: Portal SAP Basis"
                 value={newLabel}
                 onChange={(e) => {
@@ -135,6 +184,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
               <input
                 id="link-url"
                 type="url"
+                autoComplete="off"
                 placeholder="https://..."
                 value={newUrl}
                 onChange={(e) => {
@@ -156,74 +206,214 @@ export const LinksView: React.FC<LinksViewProps> = ({
           </form>
         </div>
 
-        {/* Right: Links dropdown menu */}
-        <div className="md:col-span-7">
-          <div className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <div className="flex items-center justify-between gap-3 pb-2 border-b border-[#E0E4EC]">
-              <h2 className="text-sm font-semibold text-[#003865]">
-                Atalhos Disponíveis ({combinedLinks.length})
-              </h2>
-              <span className="text-xs text-slate-500">Abre em nova aba</span>
+        {/* Right: Direct searchable list with 1-click access & inline editing */}
+        <div className="lg:col-span-8">
+          <div className="bg-white border border-[#CBD5E1] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden">
+            <div className="p-5 pb-4 border-b border-[#E0E4EC] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#003865]">
+                    Atalhos Disponíveis ({filteredLinks.length}
+                    {filteredLinks.length !== combinedLinks.length
+                      ? ` de ${combinedLinks.length}`
+                      : ''}
+                    )
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Clique em qualquer atalho para abrir em uma nova aba.
+                  </p>
+                </div>
+
+                {customImportantLinks.length > 0 && (
+                  <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-[#1C273A] rounded-md">
+                    {(
+                      [
+                        { id: 'all', label: 'Todos' },
+                        { id: 'default', label: 'Padrão' },
+                        { id: 'custom', label: `Personalizados (${customImportantLinks.length})` },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setFilterScope(tab.id)}
+                        aria-pressed={filterScope === tab.id}
+                        className={`px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap ${
+                          filterScope === tab.id
+                            ? 'bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="relative">
+                <Search
+                  className="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                  aria-hidden="true"
+                />
+                <input
+                  id="links-search-input"
+                  type="text"
+                  autoComplete="off"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar por nome ou endereço do link..."
+                  aria-label="Buscar links importantes"
+                  className="w-full h-9 pl-9 pr-8 rounded border border-[#CBD5E1] bg-white text-xs sm:text-sm text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpar busca de links"
+                    className="p-1 text-slate-400 hover:text-slate-700 absolute right-1.5 top-1/2 -translate-y-1/2 rounded"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div ref={linksMenuRef} className="relative">
-              <button
-                id="links-view-menu-button"
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={isLinksMenuOpen}
-                onClick={() =>
-                  setIsLinksMenuOpen((prev) => {
-                    if (prev) setConfirmDeleteId(null);
-                    return !prev;
-                  })
-                }
-                className="w-full inline-flex items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-white bg-[#003865] hover:bg-[#002241] rounded transition-colors"
-              >
-                <span>Selecione um link</span>
-                <ChevronDown
-                  className={`w-4 h-4 shrink-0 transition-transform ${
-                    isLinksMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+            {filteredLinks.length === 0 ? (
+              <div className="px-5 py-10 text-center space-y-2">
+                <p className="text-sm font-medium text-slate-600">
+                  Nenhum link encontrado para este filtro.
+                </p>
+                {(searchQuery || filterScope !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFilterScope('all');
+                    }}
+                    className="px-3 py-1.5 text-xs font-semibold text-[#0F62FE] hover:underline"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E0E4EC]">
+                {filteredLinks.map((item) => {
+                  const isEditing = editingId === item.id;
 
-              {isLinksMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Links Importantes"
-                  className="mt-2 w-full rounded border border-[#CBD5E1] bg-white shadow-lg overflow-hidden divide-y divide-[#E0E4EC] max-h-80 overflow-y-auto"
-                >
-                  {combinedLinks.map((item) => (
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={item.id}
+                        autoComplete="off"
+                        onSubmit={(e) => handleSaveEdit(e, item.id)}
+                        className="p-4 bg-[#F8FAFC] dark:bg-[#111927] space-y-2.5"
+                      >
+                        {editError && (
+                          <p role="alert" className="text-xs font-medium text-[#DA1E28]">
+                            {editError}
+                          </p>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label
+                              htmlFor={`edit-link-label-${item.id}`}
+                              className="block text-[11px] font-semibold text-slate-600 mb-1"
+                            >
+                              Título
+                            </label>
+                            <input
+                              id={`edit-link-label-${item.id}`}
+                              type="text"
+                              autoComplete="off"
+                              value={editLabel}
+                              onChange={(e) => {
+                                setEditLabel(e.target.value);
+                                setEditError(null);
+                              }}
+                              className="w-full h-8 rounded border border-[#CBD5E1] bg-white px-2.5 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-link-url-${item.id}`}
+                              className="block text-[11px] font-semibold text-slate-600 mb-1"
+                            >
+                              URL
+                            </label>
+                            <input
+                              id={`edit-link-url-${item.id}`}
+                              type="url"
+                              autoComplete="off"
+                              value={editUrl}
+                              onChange={(e) => {
+                                setEditUrl(e.target.value);
+                                setEditError(null);
+                              }}
+                              className="w-full h-8 rounded border border-[#CBD5E1] bg-white px-2.5 text-xs font-mono text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={cancelEditing}
+                            className="px-3 py-1 text-xs font-medium text-slate-600 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Salvar alterações</span>
+                          </button>
+                        </div>
+                      </form>
+                    );
+                  }
+
+                  return (
                     <div
                       key={item.id}
-                      className="group flex items-center hover:bg-[#E8F0FE] transition-colors"
+                      className="group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#1E2E4A]/50 transition-colors"
                     >
                       <a
-                        role="menuitem"
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => setIsLinksMenuOpen(false)}
-                        className="flex-1 flex items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium text-[#1E293B] group-hover:text-[#003865] min-w-0"
+                        className="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] group-hover:text-[#003865] min-w-0"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-7 h-7 rounded bg-[#EFF5FF] text-[#0F62FE] flex items-center justify-center shrink-0">
-                            <Globe className="w-3.5 h-3.5" />
+                          <div className="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                            <Globe className="w-4 h-4" aria-hidden="true" />
                           </div>
                           <div className="min-w-0">
-                            <span className="block truncate">{item.label}</span>
-                            {item.isCustom && (
-                              <span className="text-[11px] text-slate-500 block">Personalizado</span>
-                            )}
+                            <span className="block truncate font-semibold text-sm">
+                              {item.label}
+                            </span>
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
+                              <span className="font-mono truncate">{getDisplayHost(item.url)}</span>
+                              {item.isCustom && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>Personalizado</span>
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F62FE] shrink-0" />
+                        <ExternalLink
+                          className="w-4 h-4 text-slate-400 group-hover:text-[#0F62FE] shrink-0"
+                          aria-hidden="true"
+                        />
                       </a>
 
                       {item.isCustom &&
                         (confirmDeleteId === item.id ? (
-                          <div className="flex items-center gap-1 pr-2.5 pl-1 shrink-0">
+                          <div className="flex items-center gap-1 pr-3 pl-1 shrink-0">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -247,24 +437,39 @@ export const LinksView: React.FC<LinksViewProps> = ({
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfirmDeleteId(item.id);
-                            }}
-                            aria-label={`Remover link ${item.label}`}
-                            title="Remover link personalizado"
-                            className="pr-3 pl-1.5 py-2.5 text-slate-400 hover:text-red-600 transition-colors shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-0.5 pr-2.5 pl-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startEditing(item);
+                              }}
+                              aria-label={`Editar link ${item.label}`}
+                              title="Editar link"
+                              className="p-2 text-slate-400 hover:text-[#0F62FE] rounded transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingId(null);
+                                setConfirmDeleteId(item.id);
+                              }}
+                              aria-label={`Remover link ${item.label}`}
+                              title="Remover link personalizado"
+                              className="p-2 text-slate-400 hover:text-red-600 rounded transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         ))}
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

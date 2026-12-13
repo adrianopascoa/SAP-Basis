@@ -41,9 +41,9 @@ export const PWAInstallButton: React.FC = () => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="pwa-ios-install-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
           >
-            <div className="w-full max-w-sm rounded-lg bg-white border border-[#CBD5E1] dark:border-[#233046] p-6 shadow-xl">
+            <div className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 p-6 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)]">
               <div className="flex items-start justify-between gap-3">
                 <h3 id="pwa-ios-install-title" className="text-base font-semibold text-[#003865]">
                   Instalar no iPhone / iPad

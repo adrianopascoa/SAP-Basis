@@ -4,11 +4,16 @@ import {
   NOTEBOOK_TRASH_RETENTION_DAYS,
   TAB_COLOR_MAP,
   TAB_COLOR_ORDER,
+  clearVersionsInNotebook,
+  clearVersionsInTab,
   computeNextReminderDueAt,
+  countNotebookPageVersions,
+  countTabPageVersions,
   createDefaultNotebookState,
   createDefaultWorkspaceState,
   createEmptyNotebookItem,
   createPageVersionSnapshot,
+  createSectionPasswordHash,
   exportNotebookBackupJson,
   exportSectionBackupJson,
   exportWorkspaceBackupJson,
@@ -16,13 +21,17 @@ import {
   getDueReminders,
   getNotebookUserKey,
   getTrashDaysRemaining,
+  hasPageSnapshotContent,
   hashSectionPassword,
   importBackupToWorkspace,
   importNotebookBackupJson,
+  isLegacySectionPasswordHash,
   moveNotebookToTrash,
   parseNotebookState,
   parseNotebookWorkspaceState,
   restoreNotebookFromTrash,
+  upsertAutoPageVersion,
+  verifySectionPassword,
 } from './notebookStorage';
 import {
   buildHtmlTableMarkup,
@@ -420,5 +429,94 @@ test('noteContainers normalize geometry and trigger distinct version snapshots',
   );
   assert.equal(v2.length, 2);
 });
+
+test('upsertAutoPageVersion automatically snapshots non-empty pages, throttles bursts, and clears by section or notebook', () => {
+  assert.equal(hasPageSnapshotContent({ title: '  ', htmlContent: '<p><br></p>' }), false);
+  assert.equal(hasPageSnapshotContent({ title: '', htmlContent: '<p>Nota SAP</p>' }), true);
+
+  // Empty pages do not create auto-versions
+  const emptyResult = upsertAutoPageVersion(
+    { title: '', htmlContent: '<p></p>', versions: undefined },
+    '2026-12-12T12:00:00.000Z',
+    'Adriano'
+  );
+  assert.equal(emptyResult, undefined);
+
+  // First non-empty edit auto-saves version 1 immediately
+  const v1 = upsertAutoPageVersion(
+    { title: 'Runbook', htmlContent: '<p>Passo 1</p>', versions: undefined },
+    '2026-12-12T12:00:00.000Z',
+    'Adriano'
+  );
+  assert.ok(v1);
+  assert.equal(v1.length, 1);
+  assert.equal(v1[0].editedBy, 'Adriano');
+
+  // Edit within throttle window (< 10s) preserves existing reference
+  const throttled = upsertAutoPageVersion(
+    { title: 'Runbook', htmlContent: '<p>Passo 1 + 2</p>', versions: v1 },
+    '2026-12-12T12:00:05.000Z',
+    'Adriano',
+    10_000
+  );
+  assert.equal(throttled, v1);
+
+  // Edit after interval (>= 10s) creates new auto-saved version
+  const v2 = upsertAutoPageVersion(
+    { title: 'Runbook', htmlContent: '<p>Passo 1 + 2</p>', versions: v1 },
+    '2026-12-12T12:00:12.000Z',
+    'Adriano',
+    10_000
+  );
+  assert.ok(v2);
+  assert.equal(v2.length, 2);
+
+  // Count and clear by section & notebook (respecting locked tabs)
+  const nb = createEmptyNotebookItem('Meu Bloco', '2026-12-12T12:00:00.000Z');
+  nb.tabs = [
+    {
+      ...nb.tabs[0],
+      id: 'sec-1',
+      pages: [
+        { ...nb.tabs[0].pages[0], id: 'p-1', versions: v2 },
+        { ...nb.tabs[0].pages[0], id: 'p-2', versions: v1 },
+      ],
+    },
+    {
+      ...nb.tabs[0],
+      id: 'sec-2',
+      passwordHash: 'hash-123',
+      pages: [{ ...nb.tabs[0].pages[0], id: 'p-3', versions: v1 }],
+    },
+  ];
+
+  assert.equal(countTabPageVersions(nb.tabs[0]), 3);
+  assert.equal(countNotebookPageVersions(nb, { 'sec-2': false }), 3);
+  assert.equal(countNotebookPageVersions(nb, { 'sec-2': true }), 4);
+
+  const clearedTab = clearVersionsInTab(nb.tabs[0]);
+  assert.equal(countTabPageVersions(clearedTab), 0);
+
+  // Clearing notebook with sec-2 locked keeps sec-2 versions intact and clears sec-1
+  const clearedNb = clearVersionsInNotebook(nb, { 'sec-2': false });
+  assert.equal(countTabPageVersions(clearedNb.tabs[0]), 0);
+  assert.equal(countTabPageVersions(clearedNb.tabs[1]), 1);
+});
+
+test('createSectionPasswordHash uses salted PBKDF2-SHA256 and verifySectionPassword supports both new and legacy hashes', async () => {
+  const salted1 = await createSectionPasswordHash('SenhaForte#2026');
+  const salted2 = await createSectionPasswordHash('SenhaForte#2026');
+  assert.ok(salted1.startsWith('pbkdf2-v1:'));
+  assert.notEqual(salted1, salted2);
+  assert.equal(isLegacySectionPasswordHash(salted1), false);
+  assert.equal(await verifySectionPassword('SenhaForte#2026', salted1), true);
+  assert.equal(await verifySectionPassword('SenhaErrada', salted1), false);
+
+  const legacyHash = await hashSectionPassword('segredo-antigo');
+  assert.equal(isLegacySectionPasswordHash(legacyHash), true);
+  assert.equal(await verifySectionPassword('segredo-antigo', legacyHash), true);
+  assert.equal(await verifySectionPassword('incorreta', legacyHash), false);
+});
+
 
 

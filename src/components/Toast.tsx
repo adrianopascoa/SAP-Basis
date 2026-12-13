@@ -76,7 +76,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-20 right-6 z-50 w-[360px] max-w-[calc(100vw-2rem)] bg-white border border-[#CBD5E1] rounded shadow-lg p-3.5 flex items-start gap-3"
+      className="fixed top-20 right-6 z-[95] w-[360px] max-w-[calc(100vw-2rem)] bg-white border border-[#CBD5E1] rounded shadow-lg p-3.5 flex items-start gap-3"
     >
       {icon}
       <div className="flex-1 min-w-0">

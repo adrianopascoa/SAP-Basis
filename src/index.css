@@ -39,7 +39,7 @@
   }
 }
 
-/* Softened resting state & visible hover effect for buttons and menus */
+/* Crisp resting state & smooth hover transitions for buttons and menus */
 :where(
     button:not(:disabled),
     select:not(:disabled),
@@ -53,30 +53,6 @@
     border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
     color 180ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-:where(
-    button:not(:disabled):not([aria-current="page"]):not([aria-pressed="true"]):not([aria-selected="true"]):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#003865]"]):not([class*="bg-[#DA1E28]"]):not([class*="bg-red-600"]):not([class*="bg-sap-"]):not([class*="bg-emerald-600"]):not([class*="bg-[#2563EB]"]):not([class*="bg-[#2263F0]"]),
-    select:not(:disabled),
-    header nav a,
-    [role="listbox"] [role="option"]
-  ) {
-  opacity: 0.74;
-}
-
-:where(
-    button:not(:disabled),
-    select:not(:disabled),
-    header nav a,
-    [role="listbox"] [role="option"]
-  ):hover,
-:where(
-    button:not(:disabled),
-    select:not(:disabled),
-    header nav a,
-    [role="listbox"] [role="option"]
-  ):focus-visible {
-  opacity: 1;
 }
 
 :where(
@@ -169,17 +145,59 @@
 
 .page-transition-enter {
   animation: pageEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .page-transition-forward {
   animation: pageSlideForward 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .page-transition-backward {
   animation: pageSlideBackward 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+}
+
+@keyframes nbRibbonSlideForward {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nbRibbonSlideBackward {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nbBackstageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.nb-ribbon-switch-forward {
+  animation: nbRibbonSlideForward 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-ribbon-switch-backward {
+  animation: nbRibbonSlideBackward 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nb-backstage-enter {
+  animation: nbBackstageEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .route-progress-bar {
@@ -210,8 +228,11 @@
 
   .page-transition-enter,
   .page-transition-forward,
-  .page-transition-backward {
-    animation: pageFadeReduced 180ms ease-out both;
+  .page-transition-backward,
+  .nb-ribbon-switch-forward,
+  .nb-ribbon-switch-backward,
+  .nb-backstage-enter {
+    animation: pageFadeReduced 160ms ease-out both;
     will-change: opacity;
   }
 
@@ -261,24 +282,24 @@ html.dark *::selection {
   background-color: #090e17;
 }
 
-.dark .bg-slate-50,
-.dark .bg-\[\#F8FAFC\] {
+.dark .bg-slate-50:not([class*="dark:bg-"]),
+.dark .bg-\[\#F8FAFC\]:not([class*="dark:bg-"]) {
   background-color: #141d2e;
 }
 
-.dark .bg-white {
+.dark .bg-white:not([class*="dark:bg-"]) {
   background-color: #111927;
 }
 
-.dark .bg-white\/70 {
+.dark .bg-white\/70:not([class*="dark:bg-"]) {
   background-color: rgba(17, 25, 39, 0.7);
 }
 
-.dark .bg-slate-100 {
+.dark .bg-slate-100:not([class*="dark:bg-"]) {
   background-color: #1c273a;
 }
 
-.dark .bg-slate-200 {
+.dark .bg-slate-200:not([class*="dark:bg-"]) {
   background-color: #293548;
 }
 
@@ -320,32 +341,33 @@ html.dark *::selection {
   background-color: rgba(16, 185, 129, 0.14);
 }
 
-.dark .border-\[\#E0E4EC\],
-.dark .border-slate-100,
-.dark .border-slate-200 {
+.dark .border-\[\#E0E4EC\]:not([class*="dark:border-"]),
+.dark .border-slate-100:not([class*="dark:border-"]),
+.dark .border-slate-200:not([class*="dark:border-"]) {
   border-color: #233046;
 }
 
-.dark .border-\[\#CBD5E1\],
-.dark .border-slate-300 {
+.dark .border-\[\#CBD5E1\]:not([class*="dark:border-"]),
+.dark .border-slate-300:not([class*="dark:border-"]) {
   border-color: #334155;
 }
 
-.dark .border-blue-100,
-.dark .border-\[\#BFDBFE\] {
+.dark .border-blue-100:not([class*="dark:border-"]),
+.dark .border-\[\#BFDBFE\]:not([class*="dark:border-"]) {
   border-color: #27416b;
 }
 
-.dark .border-rose-200,
-.dark .border-red-200 {
+.dark .border-rose-200:not([class*="dark:border-"]),
+.dark .border-red-200:not([class*="dark:border-"]),
+.dark .border-red-300:not([class*="dark:border-"]) {
   border-color: rgba(244, 63, 94, 0.35);
 }
 
-.dark .border-amber-200 {
+.dark .border-amber-200:not([class*="dark:border-"]) {
   border-color: rgba(245, 158, 11, 0.35);
 }
 
-.dark .border-emerald-200 {
+.dark .border-emerald-200:not([class*="dark:border-"]) {
   border-color: rgba(16, 185, 129, 0.35);
 }
 
@@ -386,20 +408,21 @@ html.dark *::selection {
   color: #94a3b8;
 }
 
-.dark .text-rose-700,
-.dark .text-rose-600,
-.dark .text-red-600 {
+.dark .text-rose-700:not([class*="dark:text-"]),
+.dark .text-rose-600:not([class*="dark:text-"]),
+.dark .text-red-600:not([class*="dark:text-"]),
+.dark .text-red-800:not([class*="dark:text-"]) {
   color: #fda4af;
 }
 
-.dark .text-amber-700,
-.dark .text-amber-800,
-.dark .text-amber-600 {
+.dark .text-amber-700:not([class*="dark:text-"]),
+.dark .text-amber-800:not([class*="dark:text-"]),
+.dark .text-amber-600:not([class*="dark:text-"]) {
   color: #fcd34d;
 }
 
-.dark .text-emerald-700,
-.dark .text-emerald-600 {
+.dark .text-emerald-700:not([class*="dark:text-"]),
+.dark .text-emerald-600:not([class*="dark:text-"]) {
   color: #6ee7b7;
 }
 
@@ -417,6 +440,14 @@ html.dark *::selection {
 .dark .hover\:bg-rose-50:hover,
 .dark .hover\:bg-rose-100:hover {
   background-color: rgba(218, 30, 40, 0.25);
+}
+
+.dark .hover\:bg-amber-100:not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+
+.dark .hover\:bg-emerald-100:not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(16, 185, 129, 0.22);
 }
 
 .dark .hover\:text-\[\#003865\]:hover,
@@ -459,6 +490,11 @@ html.dark *::selection {
 .nb-editor {
   outline: none;
   word-break: break-word;
+}
+
+.nb-format-painter-active,
+.nb-format-painter-active * {
+  cursor: crosshair !important;
 }
 
 .nb-editor:empty::before {
@@ -568,6 +604,103 @@ html.dark *::selection {
   padding-left: 1.5rem;
   margin: 0.35rem 0;
 }
+
+/* Biblioteca de Marcadores (OneNote / Word custom bullet styles) */
+.nb-editor ul[data-nb-bullet] {
+  list-style-type: none;
+  padding-left: 1.65rem;
+}
+
+.nb-editor ul[data-nb-bullet] > li {
+  position: relative;
+}
+
+.nb-editor ul[data-nb-bullet] > li::before {
+  position: absolute;
+  left: -1.45rem;
+  width: 1.2rem;
+  text-align: center;
+  line-height: inherit;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.nb-editor ul[data-nb-bullet='disc-lg'] > li::before { content: '\25CF'; font-size: 1.15em; }
+.nb-editor ul[data-nb-bullet='disc-md'] > li::before { content: '\2022'; font-size: 1.1em; }
+.nb-editor ul[data-nb-bullet='disc-sm'] > li::before { content: '\2022'; font-size: 0.8em; }
+.nb-editor ul[data-nb-bullet='circle'] > li::before { content: '\25CB'; font-size: 0.95em; }
+.nb-editor ul[data-nb-bullet='bullseye'] > li::before { content: '\2299'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='fisheye'] > li::before { content: '\25C9'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='star-4'] > li::before { content: '\2727'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='diamond-hollow'] > li::before { content: '\25C7'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='diamond-sm'] > li::before { content: '\25C6'; font-size: 0.78em; }
+.nb-editor ul[data-nb-bullet='diamond-lg'] > li::before { content: '\25C6'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='diamond-4'] > li::before { content: '\2756'; font-size: 1.02em; }
+.nb-editor ul[data-nb-bullet='square-xs'] > li::before { content: '\25AA'; font-size: 0.82em; }
+.nb-editor ul[data-nb-bullet='square-hollow-xs'] > li::before { content: '\25AB'; font-size: 0.85em; }
+.nb-editor ul[data-nb-bullet='square-sm'] > li::before { content: '\25A0'; font-size: 0.9em; }
+.nb-editor ul[data-nb-bullet='square-hollow-lg'] > li::before { content: '\25A1'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='triangle-sm'] > li::before { content: '\2023'; font-size: 1.15em; }
+.nb-editor ul[data-nb-bullet='triangle-lg'] > li::before { content: '\25B6'; font-size: 0.85em; }
+.nb-editor ul[data-nb-bullet='arrow-right'] > li::before { content: '\2192'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='arrow-double'] > li::before { content: '\21D2'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='chevron'] > li::before { content: '>'; font-size: 0.95em; font-weight: 600; }
+.nb-editor ul[data-nb-bullet='arrowhead'] > li::before { content: '\27A2'; font-size: 0.98em; }
+.nb-editor ul[data-nb-bullet='asterisk'] > li::before { content: '*'; font-size: 1.15em; }
+.nb-editor ul[data-nb-bullet='star-8'] > li::before { content: '\2737'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='star-12'] > li::before { content: '\2739'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='star-outline'] > li::before { content: '\2735'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='dash-sm'] > li::before { content: '-'; font-size: 1em; font-weight: 600; }
+.nb-editor ul[data-nb-bullet='dash-md'] > li::before { content: '\2013'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='dash-lg'] > li::before { content: '\2014'; font-size: 1em; }
+.nb-editor ul[data-nb-bullet='face-smile'] > li::before { content: '\263A\FE0E'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='face-neutral'] > li::before {
+  content: '';
+  top: 0.28em;
+  left: -1.32rem;
+  width: 0.95em;
+  height: 0.95em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='9' cy='10' r='1.2' fill='black' stroke='none'/%3E%3Ccircle cx='15' cy='10' r='1.2' fill='black' stroke='none'/%3E%3Cline x1='8.5' y1='15' x2='15.5' y2='15' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='9' cy='10' r='1.2' fill='black' stroke='none'/%3E%3Ccircle cx='15' cy='10' r='1.2' fill='black' stroke='none'/%3E%3Cline x1='8.5' y1='15' x2='15.5' y2='15' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.nb-editor ul[data-nb-bullet='face-sad'] > li::before { content: '\2639\FE0E'; font-size: 1.05em; }
+.nb-editor ul[data-nb-bullet='check'] > li::before { content: '\2713'; font-size: 1em; font-weight: 600; }
+.nb-editor ul[data-nb-bullet='phone'] > li::before { content: '\260E\FE0E'; font-size: 0.98em; }
+.nb-editor ul[data-nb-bullet='envelope'] > li::before { content: '\2709\FE0E'; font-size: 1em; }
+
+/* Biblioteca de Numeração (OneNote / Word custom numbering styles via native list-item counter) */
+.nb-editor ol[data-nb-numbering] {
+  list-style-position: outside;
+  padding-left: 2rem;
+}
+
+.nb-editor ol[data-nb-numbering='decimal-plain'] > li::marker { content: counter(list-item, decimal) '  '; }
+.nb-editor ol[data-nb-numbering='decimal-dot'] > li::marker { content: counter(list-item, decimal) '.  '; }
+.nb-editor ol[data-nb-numbering='decimal-paren'] > li::marker { content: counter(list-item, decimal) ')  '; }
+.nb-editor ol[data-nb-numbering='decimal-dash'] > li::marker { content: counter(list-item, decimal) '-  '; }
+
+.nb-editor ol[data-nb-numbering='lower-alpha-plain'] > li::marker { content: counter(list-item, lower-alpha) '  '; }
+.nb-editor ol[data-nb-numbering='lower-alpha-dot'] > li::marker { content: counter(list-item, lower-alpha) '.  '; }
+.nb-editor ol[data-nb-numbering='lower-alpha-paren'] > li::marker { content: counter(list-item, lower-alpha) ')  '; }
+.nb-editor ol[data-nb-numbering='lower-alpha-dash'] > li::marker { content: counter(list-item, lower-alpha) '-  '; }
+
+.nb-editor ol[data-nb-numbering='upper-alpha-plain'] > li::marker { content: counter(list-item, upper-alpha) '  '; }
+.nb-editor ol[data-nb-numbering='upper-alpha-dot'] > li::marker { content: counter(list-item, upper-alpha) '.  '; }
+.nb-editor ol[data-nb-numbering='upper-alpha-paren'] > li::marker { content: counter(list-item, upper-alpha) ')  '; }
+.nb-editor ol[data-nb-numbering='upper-alpha-dash'] > li::marker { content: counter(list-item, upper-alpha) '-  '; }
+
+.nb-editor ol[data-nb-numbering='upper-roman-plain'] > li::marker { content: counter(list-item, upper-roman) '  '; }
+.nb-editor ol[data-nb-numbering='upper-roman-dot'] > li::marker { content: counter(list-item, upper-roman) '.  '; }
+.nb-editor ol[data-nb-numbering='upper-roman-paren'] > li::marker { content: counter(list-item, upper-roman) ')  '; }
+.nb-editor ol[data-nb-numbering='upper-roman-dash'] > li::marker { content: counter(list-item, upper-roman) '-  '; }
+
+.nb-editor ol[data-nb-numbering='lower-roman-plain'] > li::marker { content: counter(list-item, lower-roman) '  '; }
+.nb-editor ol[data-nb-numbering='lower-roman-dot'] > li::marker { content: counter(list-item, lower-roman) '.  '; }
+.nb-editor ol[data-nb-numbering='lower-roman-paren'] > li::marker { content: counter(list-item, lower-roman) ')  '; }
+.nb-editor ol[data-nb-numbering='lower-roman-dash'] > li::marker { content: counter(list-item, lower-roman) '-  '; }
 
 .nb-editor blockquote {
   border-left: 3px solid #94a3b8;
@@ -723,13 +856,12 @@ html.dark *::selection {
     color 120ms ease-in-out !important;
 }
 
-/* Modo claro: destaque/esmaecimento de fundo visível sem apagar o ícone */
-html:not(.dark) .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
-html:not(.dark) .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
-html:not(.dark) .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+/* Modo claro: destaque suave e plano igual à barra da Página Inicial */
+html:not(.dark) .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#DCE9FF]"]),
+html:not(.dark) .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#DCE9FF]"]),
+html:not(.dark) .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#DCE9FF]"]) {
   opacity: 1 !important;
   background-color: #e2e8f0 !important;
-  border-color: #94a3b8 !important;
 }
 
 html:not(.dark) .nb-ribbon-row2 > div > select:hover:not(:disabled) {
@@ -740,17 +872,17 @@ html:not(.dark) .nb-ribbon-row2 > div > select:hover:not(:disabled) {
   box-shadow: none !important;
 }
 
-html:not(.dark) .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
-html:not(.dark) .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
-html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+html:not(.dark) .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#DCE9FF]"]),
+html:not(.dark) .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#DCE9FF]"]),
+html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#DCE9FF]"]) {
   opacity: 1 !important;
   background-color: #cbd5e1 !important;
 }
 
 /* Modo escuro: destaque de fundo translúcido estilo OneNote mantendo ícone nítido */
-.dark .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
-.dark .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]),
-.dark .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+.dark .nb-ribbon-row2 > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]),
+.dark .nb-ribbon-row2 > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]),
+.dark .nb-ribbon-row2 > div > div > button:hover:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]) {
   opacity: 1 !important;
   background-color: rgba(255, 255, 255, 0.14) !important;
 }
@@ -762,9 +894,9 @@ html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([
   box-shadow: none !important;
 }
 
-.dark .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
-.dark .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]),
-.dark .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]) {
+.dark .nb-ribbon-row2 > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]),
+.dark .nb-ribbon-row2 > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]),
+.dark .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([class*="bg-[#0F62FE]"]):not([class*="bg-[#DCE9FF]"]) {
   opacity: 1 !important;
   background-color: rgba(255, 255, 255, 0.22) !important;
 }
@@ -778,4 +910,23 @@ html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([
 .nb-ribbon-row2 [role="menuitem"]:hover {
   opacity: 1 !important;
 }
+
+/* Realce ortográfico ondulado vermelho (estilo Microsoft OneNote) sem modificar o DOM */
+::highlight(nb-spell-error) {
+  text-decoration: underline wavy #ef4444;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+::highlight(nb-spell-active) {
+  background-color: rgba(239, 68, 68, 0.16);
+  text-decoration: underline wavy #ef4444;
+  text-decoration-thickness: 1.75px;
+  text-underline-offset: 2px;
+}
+
+.dark ::highlight(nb-spell-active) {
+  background-color: rgba(239, 68, 68, 0.28);
+}
+
 

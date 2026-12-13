@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Palette } from 'lucide-react';
+import { useMenuViewportClamp } from './useMenuViewportClamp';
 
 export const THEME_BASE_COLORS = [
   '#FFFFFF',
@@ -69,15 +70,22 @@ export const FontColorDropdown: React.FC<FontColorDropdownProps> = ({
     /^#[0-9a-f]{6}$/i.test(activeColor) ? activeColor : '#0F62FE'
   );
 
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp([align, showCustomPicker]);
+
   const normalizedActive = activeColor.toUpperCase();
 
   return (
     <div
+      ref={menuRef}
       role="menu"
       aria-label="Cor da fonte"
-      className={`absolute ${
-        align === 'right' ? 'right-0' : 'left-0'
-      } top-full mt-1.5 z-[9999] w-[254px] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-hidden select-none text-xs`}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] w-[254px] max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-y-auto overflow-x-hidden select-none text-xs`}
     >
       {/* Automática */}
       <div className="p-1.5 border-b border-[#E0E4EC] dark:border-[#233046]">
@@ -255,15 +263,21 @@ export const HighlightColorDropdown: React.FC<HighlightColorDropdownProps> = ({
   onKeepFocus,
   align = 'left',
 }) => {
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp([align]);
   const normalizedActive = activeColor.toUpperCase();
 
   return (
     <div
+      ref={menuRef}
       role="menu"
       aria-label="Cor do realce"
-      className={`absolute ${
-        align === 'right' ? 'right-0' : 'left-0'
-      } top-full mt-1.5 z-[9999] w-[192px] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-hidden select-none text-xs`}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] w-[192px] max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-y-auto overflow-x-hidden select-none text-xs`}
     >
       <div className="p-2 space-y-1.5">
         {HIGHLIGHT_PALETTE_ROWS.map((row, rIdx) => (

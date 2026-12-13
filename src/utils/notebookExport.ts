@@ -1,18 +1,9 @@
-import {
-  BorderStyle,
-  Document,
-  HeadingLevel,
-  ImageRun,
-  Packer,
-  Paragraph,
-  ShadingType,
-  Table,
-  TableCell,
-  TableRow,
-  TextRun,
-  WidthType,
+import type {
+  Paragraph as DocxParagraph,
+  Table as DocxTable,
+  TableRow as DocxTableRow,
+  TextRun as DocxTextRun,
 } from 'docx';
-import { jsPDF } from 'jspdf';
 import type {
   NotebookItem,
   NotebookPage,
@@ -32,13 +23,26 @@ import {
 } from './notebookStorage';
 
 export type ExportScope = 'page' | 'section' | 'notebook';
-export type ExportFormat = 'basisnote' | 'docx' | 'pdf' | 'mht' | 'html';
+export type ExportFormat =
+  | 'one'
+  | 'onepkg'
+  | 'mht'
+  | 'pdf'
+  | 'xps'
+  | 'docx'
+  | 'basisnote'
+  | 'html';
 
 export interface ExportScopeContext {
   workspace: NotebookWorkspaceState;
   notebook: NotebookItem;
   tab: NotebookTab;
   page: NotebookPage;
+  unlockedTabIds?: Record<string, boolean>;
+}
+
+export function isTabLockedInExportContext(tab: NotebookTab, ctx: ExportScopeContext): boolean {
+  return Boolean(tab.passwordHash && ctx.unlockedTabIds && !ctx.unlockedTabIds[tab.id]);
 }
 
 export interface InlineRun {
@@ -84,13 +88,16 @@ export function collectPagesForScope(
   ctx: ExportScopeContext
 ): Array<{ sectionName: string; page: NotebookPage }> {
   if (scope === 'page') {
+    if (isTabLockedInExportContext(ctx.tab, ctx)) return [];
     return [{ sectionName: ctx.tab.name, page: ctx.page }];
   }
   if (scope === 'section') {
+    if (isTabLockedInExportContext(ctx.tab, ctx)) return [];
     return ctx.tab.pages.map((page) => ({ sectionName: ctx.tab.name, page }));
   }
   const items: Array<{ sectionName: string; page: NotebookPage }> = [];
   for (const t of ctx.notebook.tabs) {
+    if (isTabLockedInExportContext(t, ctx)) continue;
     for (const p of t.pages) {
       items.push({ sectionName: t.name, page: p });
     }
@@ -579,35 +586,50 @@ async function resolveRasterImageForExport(
   });
 }
 
-function toDocxRuns(runs: InlineRun[], defaultSizeHalfPt = 22): TextRun[] {
-  const out: TextRun[] = [];
-  for (const run of runs) {
-    const parts = run.text.split('\n');
-    parts.forEach((part, idx) => {
-      out.push(
-        new TextRun({
-          text: part,
-          bold: run.bold,
-          italics: run.italic,
-          underline: run.underline ? {} : undefined,
-          strike: run.strike,
-          font: run.code ? 'Consolas' : 'Calibri',
-          color: run.color,
-          size: defaultSizeHalfPt,
-          break: idx > 0 ? 1 : undefined,
-        })
-      );
-    });
-  }
-  return out.length > 0 ? out : [new TextRun({ text: '' })];
-}
-
 export async function exportScopeToDocxBlob(
   scope: ExportScope,
   ctx: ExportScopeContext
 ): Promise<Blob> {
+  const {
+    BorderStyle,
+    Document,
+    HeadingLevel,
+    ImageRun,
+    Packer,
+    Paragraph,
+    ShadingType,
+    Table,
+    TableCell,
+    TableRow,
+    TextRun,
+    WidthType,
+  } = await import('docx');
+
+  const toDocxRuns = (runs: InlineRun[], defaultSizeHalfPt = 22): DocxTextRun[] => {
+    const out: DocxTextRun[] = [];
+    for (const run of runs) {
+      const parts = run.text.split('\n');
+      parts.forEach((part, idx) => {
+        out.push(
+          new TextRun({
+            text: part,
+            bold: run.bold,
+            italics: run.italic,
+            underline: run.underline ? {} : undefined,
+            strike: run.strike,
+            font: run.code ? 'Consolas' : 'Calibri',
+            color: run.color,
+            size: defaultSizeHalfPt,
+            break: idx > 0 ? 1 : undefined,
+          })
+        );
+      });
+    }
+    return out.length > 0 ? out : [new TextRun({ text: '' })];
+  };
+
   const entries = collectPagesForScope(scope, ctx);
-  const children: Array<Paragraph | Table> = [];
+  const children: Array<DocxParagraph | DocxTable> = [];
 
   for (let i = 0; i < entries.length; i += 1) {
     const { sectionName, page } = entries[i];
@@ -730,7 +752,7 @@ export async function exportScopeToDocxBlob(
           })
         );
       } else if (block.type === 'table') {
-        const tableRows: TableRow[] = [];
+        const tableRows: DocxTableRow[] = [];
         if (block.headers.length > 0) {
           tableRows.push(
             new TableRow({
@@ -837,6 +859,7 @@ export async function exportScopeToPdfBlob(
   ctx: ExportScopeContext,
   orientation: 'portrait' | 'landscape' = 'portrait'
 ): Promise<Blob> {
+  const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -1076,6 +1099,76 @@ export async function exportScopeToPdfBlob(
   return pdf.output('blob');
 }
 
+export interface SectionExportFormatOption {
+  id: ExportFormat;
+  extension: string;
+  label: string;
+  description: string;
+  mimeType: string;
+}
+
+export const SECTION_EXPORT_FORMAT_OPTIONS: readonly SectionExportFormatOption[] = [
+  {
+    id: 'one',
+    extension: 'one',
+    label: 'Seção do OneNote (*.one)',
+    description: 'Arquivo nativo da seção com páginas, checklists e anexos.',
+    mimeType: 'application/onenote',
+  },
+  {
+    id: 'onepkg',
+    extension: 'onepkg',
+    label: 'Pacote de Arquivo Único do OneNote (*.onepkg)',
+    description: 'Pacote único contendo a seção, páginas HTML e manifesto.',
+    mimeType: 'application/vnd.ms-onenote',
+  },
+  {
+    id: 'mht',
+    extension: 'mht',
+    label: 'Página da Web de Arquivo Único (*.mht)',
+    description: 'Documento MHTML único para leitura no navegador ou Word.',
+    mimeType: 'message/rfc822',
+  },
+  {
+    id: 'pdf',
+    extension: 'pdf',
+    label: 'PDF (*.pdf)',
+    description: 'Documento PDF diagramado para impressão e compartilhamento.',
+    mimeType: 'application/pdf',
+  },
+  {
+    id: 'xps',
+    extension: 'xps',
+    label: 'Documento XPS (*.xps)',
+    description: 'Documento OpenXPS com layout fixo em páginas A4.',
+    mimeType: 'application/vnd.ms-xpsdocument',
+  },
+  {
+    id: 'docx',
+    extension: 'docx',
+    label: 'Documento XML do Microsoft Word (*.docx)',
+    description: 'Documento editável do Microsoft Word (.docx).',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  },
+] as const;
+
+export function getFormatExtension(format: ExportFormat): string {
+  if (format === 'basisnote') return 'json';
+  return format;
+}
+
+export function buildCustomExportFilename(rawBaseOrFull: string, format: ExportFormat): string {
+  const ext = getFormatExtension(format);
+  const stripped = rawBaseOrFull
+    .trim()
+    .replace(/\.(one|onepkg|mht|pdf|xps|docx|html|json)$/i, '')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = stripped || 'Secao-BasisNote';
+  return `${base}.${ext}`;
+}
+
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1085,81 +1178,638 @@ export function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let c = i;
+    for (let k = 0; k < 8; k += 1) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function computeCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+export interface ZipEntryInput {
+  name: string;
+  data: Uint8Array | string;
+}
+
+export function buildZipArchiveBytes(entries: ZipEntryInput[]): Uint8Array {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let localOffset = 0;
+
+  const now = new Date();
+  const dosTime =
+    ((now.getHours() & 0x1f) << 11) |
+    ((now.getMinutes() & 0x3f) << 5) |
+    ((now.getSeconds() >> 1) & 0x1f);
+  const dosDate =
+    (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+    (((now.getMonth() + 1) & 0x0f) << 5) |
+    (now.getDate() & 0x1f);
+
+  for (const entry of entries) {
+    const cleanName = entry.name.replace(/^\/+/, '');
+    const nameBytes = encoder.encode(cleanName);
+    const dataBytes = typeof entry.data === 'string' ? encoder.encode(entry.data) : entry.data;
+    const crc = computeCrc32(dataBytes);
+
+    // Local File Header (30 bytes + filename)
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lhv = new DataView(lh.buffer);
+    lhv.setUint32(0, 0x04034b50, true);
+    lhv.setUint16(4, 20, true); // version needed
+    lhv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+    lhv.setUint16(8, 0, true); // STORE compression
+    lhv.setUint16(10, dosTime, true);
+    lhv.setUint16(12, dosDate, true);
+    lhv.setUint32(14, crc, true);
+    lhv.setUint32(18, dataBytes.length, true);
+    lhv.setUint32(22, dataBytes.length, true);
+    lhv.setUint16(26, nameBytes.length, true);
+    lhv.setUint16(28, 0, true);
+    lh.set(nameBytes, 30);
+
+    localParts.push(lh, dataBytes);
+
+    // Central Directory Header (46 bytes + filename)
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cdv = new DataView(cd.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint16(8, 0x0800, true);
+    cdv.setUint16(10, 0, true);
+    cdv.setUint16(12, dosTime, true);
+    cdv.setUint16(14, dosDate, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, dataBytes.length, true);
+    cdv.setUint32(24, dataBytes.length, true);
+    cdv.setUint16(28, nameBytes.length, true);
+    cdv.setUint16(30, 0, true);
+    cdv.setUint16(32, 0, true);
+    cdv.setUint16(34, 0, true);
+    cdv.setUint16(36, 0, true);
+    cdv.setUint32(38, 0, true);
+    cdv.setUint32(42, localOffset, true);
+    cd.set(nameBytes, 46);
+
+    centralParts.push(cd);
+    localOffset += lh.length + dataBytes.length;
+  }
+
+  const centralDirSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const eocd = new Uint8Array(22);
+  const eocdv = new DataView(eocd.buffer);
+  eocdv.setUint32(0, 0x06054b50, true);
+  eocdv.setUint16(4, 0, true);
+  eocdv.setUint16(6, 0, true);
+  eocdv.setUint16(8, entries.length, true);
+  eocdv.setUint16(10, entries.length, true);
+  eocdv.setUint32(12, centralDirSize, true);
+  eocdv.setUint32(16, localOffset, true);
+  eocdv.setUint16(20, 0, true);
+
+  const totalSize = localOffset + centralDirSize + eocd.length;
+  const out = new Uint8Array(totalSize);
+  let pos = 0;
+  for (const part of localParts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  for (const part of centralParts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  out.set(eocd, pos);
+  return out;
+}
+
+export function extractZipEntryText(zipBytes: Uint8Array, entryName: string): string | null {
+  if (zipBytes.length < 22) return null;
+  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, zipBytes.length - 65557);
+  for (let i = zipBytes.length - 22; i >= minOffset; i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return null;
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  const decoder = new TextDecoder('utf-8');
+  const target = entryName.replace(/^\/+/, '').toLowerCase();
+
+  let cursor = cdOffset;
+  for (let i = 0; i < totalEntries && cursor + 46 <= zipBytes.length; i += 1) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) break;
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const nameLen = view.getUint16(cursor + 28, true);
+    const extraLen = view.getUint16(cursor + 30, true);
+    const commentLen = view.getUint16(cursor + 32, true);
+    const localHeaderOffset = view.getUint32(cursor + 42, true);
+    const name = decoder
+      .decode(zipBytes.subarray(cursor + 46, cursor + 46 + nameLen))
+      .replace(/^\/+/, '')
+      .toLowerCase();
+
+    if (name === target && method === 0 && localHeaderOffset + 30 <= zipBytes.length) {
+      const lfNameLen = view.getUint16(localHeaderOffset + 26, true);
+      const lfExtraLen = view.getUint16(localHeaderOffset + 28, true);
+      const dataStart = localHeaderOffset + 30 + lfNameLen + lfExtraLen;
+      if (dataStart + compressedSize <= zipBytes.length) {
+        return decoder.decode(zipBytes.subarray(dataStart, dataStart + compressedSize));
+      }
+    }
+    cursor += 46 + nameLen + extraLen + commentLen;
+  }
+  return null;
+}
+
+function buildScopeJsonBackup(scope: ExportScope, ctx: ExportScopeContext): string {
+  if (scope === 'section') {
+    if (isTabLockedInExportContext(ctx.tab, ctx)) {
+      throw new Error('Desbloqueie a seção protegida por senha antes de exportar.');
+    }
+    return exportSectionBackupJson(ctx.tab);
+  }
+  if (scope === 'page') {
+    if (isTabLockedInExportContext(ctx.tab, ctx)) {
+      throw new Error('Desbloqueie a seção protegida por senha antes de exportar.');
+    }
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        app: 'SAP-BASIS-Notebook-Page',
+        notebook: {
+          version: 1,
+          notebookTitle: ctx.notebook.title,
+          tabs: [{ ...ctx.tab, pages: [ctx.page], activePageId: ctx.page.id }],
+          activeTabId: ctx.tab.id,
+          reminders: [],
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      null,
+      2
+    );
+  }
+  const allowedTabs = ctx.notebook.tabs.filter((t) => !isTabLockedInExportContext(t, ctx));
+  if (allowedTabs.length === 0) {
+    throw new Error('Desbloqueie ao menos uma seção protegida por senha antes de exportar.');
+  }
+  return exportNotebookBackupJson({
+    version: 1,
+    notebookTitle: ctx.notebook.title,
+    tabs: allowedTabs,
+    activeTabId: allowedTabs.some((t) => t.id === ctx.notebook.activeTabId)
+      ? ctx.notebook.activeTabId
+      : allowedTabs[0].id,
+    reminders: ctx.notebook.reminders,
+    updatedAt: ctx.notebook.updatedAt,
+  });
+}
+
+function wrapCanvasTextLines(
+  cctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [''];
+  const lines: string[] = [];
+  let current = words[0];
+  for (let i = 1; i < words.length; i += 1) {
+    const candidate = `${current} ${words[i]}`;
+    if (cctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = words[i];
+    }
+  }
+  lines.push(current);
+  return lines;
+}
+
+function renderScopePagesToPngImages(
+  scope: ExportScope,
+  ctx: ExportScopeContext
+): Uint8Array[] {
+  if (typeof document === 'undefined') return [];
+  const PAGE_W = 1240;
+  const PAGE_H = 1754;
+  const MARGIN_X = 90;
+  const MARGIN_TOP = 96;
+  const MARGIN_BOTTOM = 96;
+  const MAX_W = PAGE_W - MARGIN_X * 2;
+  const pagesOut: Uint8Array[] = [];
+
+  const createCanvasPage = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = PAGE_W;
+    canvas.height = PAGE_H;
+    const cctx = canvas.getContext('2d');
+    if (cctx) {
+      cctx.fillStyle = '#ffffff';
+      cctx.fillRect(0, 0, PAGE_W, PAGE_H);
+    }
+    return { canvas, cctx };
+  };
+
+  const commitCanvas = (canvas: HTMLCanvasElement) => {
+    const dataUrl = canvas.toDataURL('image/png');
+    const base64 = dataUrl.split(',')[1] || '';
+    const bin = atob(base64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    pagesOut.push(bytes);
+  };
+
+  const entries = collectPagesForScope(scope, ctx);
+  for (const { sectionName, page } of entries) {
+    let { canvas, cctx } = createCanvasPage();
+    if (!cctx) continue;
+    let y = MARGIN_TOP;
+
+    const ensureSpace = (neededPx: number) => {
+      if (y + neededPx > PAGE_H - MARGIN_BOTTOM) {
+        commitCanvas(canvas);
+        const next = createCanvasPage();
+        canvas = next.canvas;
+        cctx = next.cctx;
+        y = MARGIN_TOP;
+      }
+    };
+
+    // Header badge
+    cctx.fillStyle = '#003865';
+    cctx.font = 'bold 20px "Segoe UI", Calibri, sans-serif';
+    cctx.fillText(`${ctx.notebook.title}  •  ${sectionName}`.toUpperCase(), MARGIN_X, y);
+    y += 42;
+
+    // Title
+    cctx.fillStyle = '#003865';
+    cctx.font = 'bold 42px "Segoe UI", Calibri, sans-serif';
+    const titleLines = wrapCanvasTextLines(cctx, page.title || 'Página sem título', MAX_W);
+    for (const ln of titleLines) {
+      ensureSpace(52);
+      cctx!.fillText(ln, MARGIN_X, y);
+      y += 48;
+    }
+
+    cctx.strokeStyle = '#cbd5e1';
+    cctx.lineWidth = 2;
+    cctx.beginPath();
+    cctx.moveTo(MARGIN_X, y - 10);
+    cctx.lineTo(PAGE_W - MARGIN_X, y - 10);
+    cctx.stroke();
+    y += 22;
+
+    const ts = formatPtBrPageTimestamp(page.createdAt);
+    if (ts.dateLabel) {
+      cctx.fillStyle = '#64748b';
+      cctx.font = '20px "Segoe UI", Calibri, sans-serif';
+      cctx.fillText(`${ts.dateLabel}  ${ts.timeLabel}`, MARGIN_X, y);
+      y += 40;
+    }
+
+    const blocks = parseHtmlToStructuredBlocks(getCombinedPageHtml(page));
+    for (const block of blocks) {
+      if (!cctx) break;
+      if (block.type === 'heading') {
+        const sizeMap = { 1: 34, 2: 30, 3: 27, 4: 25, 5: 24, 6: 22 };
+        cctx.fillStyle = '#2e75b5';
+        cctx.font = `bold ${sizeMap[block.level]}px "Segoe UI", Calibri, sans-serif`;
+        const txt = block.runs.map((r) => r.text).join('').trim();
+        const lines = wrapCanvasTextLines(cctx, txt, MAX_W);
+        y += 10;
+        for (const ln of lines) {
+          ensureSpace(40);
+          cctx!.fillText(ln, MARGIN_X, y);
+          y += 38;
+        }
+        y += 8;
+      } else if (block.type === 'paragraph' || block.type === 'list-item') {
+        const prefix = block.type === 'list-item' ? (block.ordered ? `${block.index}. ` : '• ') : '';
+        const txt = prefix + block.runs.map((r) => r.text).join('').trim();
+        if (!txt.trim()) continue;
+        const offset = block.type === 'list-item' ? 28 : 0;
+        cctx.fillStyle = '#1e293b';
+        cctx.font = '24px "Segoe UI", Calibri, sans-serif';
+        const lines = wrapCanvasTextLines(cctx, txt, MAX_W - offset);
+        for (const ln of lines) {
+          ensureSpace(34);
+          cctx!.fillText(ln, MARGIN_X + offset, y);
+          y += 32;
+        }
+        y += 10;
+      } else if (block.type === 'blockquote') {
+        const txt = block.runs.map((r) => r.text).join('').trim();
+        if (!txt) continue;
+        cctx.fillStyle = '#475569';
+        cctx.font = 'italic 23px "Segoe UI", Calibri, sans-serif';
+        const lines = wrapCanvasTextLines(cctx, txt, MAX_W - 36);
+        for (const ln of lines) {
+          ensureSpace(34);
+          cctx!.fillStyle = '#94a3b8';
+          cctx!.fillRect(MARGIN_X + 8, y - 22, 4, 28);
+          cctx!.fillStyle = '#475569';
+          cctx!.fillText(ln, MARGIN_X + 26, y);
+          y += 32;
+        }
+        y += 12;
+      } else if (block.type === 'code') {
+        cctx.font = '20px Consolas, monospace';
+        const lines = wrapCanvasTextLines(cctx, block.text, MAX_W - 24);
+        for (const ln of lines) {
+          ensureSpace(30);
+          cctx!.fillStyle = '#f1f5f9';
+          cctx!.fillRect(MARGIN_X, y - 22, MAX_W, 28);
+          cctx!.fillStyle = '#1e293b';
+          cctx!.fillText(ln, MARGIN_X + 12, y);
+          y += 28;
+        }
+        y += 10;
+      } else if (block.type === 'hr') {
+        ensureSpace(24);
+        cctx.strokeStyle = '#cbd5e1';
+        cctx.beginPath();
+        cctx.moveTo(MARGIN_X, y);
+        cctx.lineTo(PAGE_W - MARGIN_X, y);
+        cctx.stroke();
+        y += 24;
+      } else if (block.type === 'table') {
+        const allRows = block.headers.length > 0 ? [block.headers, ...block.rows] : block.rows;
+        cctx.font = '20px "Segoe UI", Calibri, sans-serif';
+        for (let rIdx = 0; rIdx < allRows.length; rIdx += 1) {
+          const rowText = allRows[rIdx].join('  |  ');
+          const lines = wrapCanvasTextLines(cctx, rowText, MAX_W - 20);
+          for (const ln of lines) {
+            ensureSpace(32);
+            if (rIdx === 0 && block.headers.length > 0) {
+              cctx!.fillStyle = '#f1f5f9';
+              cctx!.fillRect(MARGIN_X, y - 22, MAX_W, 30);
+              cctx!.fillStyle = '#003865';
+            } else {
+              cctx!.fillStyle = '#1e293b';
+            }
+            cctx!.fillText(ln, MARGIN_X + 10, y);
+            y += 30;
+          }
+        }
+        y += 12;
+      }
+    }
+
+    if (page.checklist.length > 0 && cctx) {
+      ensureSpace(48);
+      y += 12;
+      cctx.fillStyle = '#003865';
+      cctx.font = 'bold 22px "Segoe UI", Calibri, sans-serif';
+      cctx.fillText('CHECKLIST DA PÁGINA', MARGIN_X, y);
+      y += 32;
+      cctx.fillStyle = '#1e293b';
+      cctx.font = '22px "Segoe UI", Calibri, sans-serif';
+      for (const c of page.checklist) {
+        const lines = wrapCanvasTextLines(
+          cctx,
+          `${c.done ? '[x]' : '[ ]'} ${c.text} (${c.priority})`,
+          MAX_W - 20
+        );
+        for (const ln of lines) {
+          ensureSpace(30);
+          cctx!.fillText(ln, MARGIN_X + 12, y);
+          y += 28;
+        }
+      }
+    }
+
+    commitCanvas(canvas);
+  }
+
+  return pagesOut;
+}
+
+export async function exportScopeToOnepkgBlob(
+  scope: ExportScope,
+  ctx: ExportScopeContext
+): Promise<Blob> {
+  const baseTitle = getScopeDefaultTitle(scope, ctx);
+  const sectionSlug = sanitizeExportFilename(baseTitle, 'one').replace(/\.one$/, '');
+  const jsonBackup = buildScopeJsonBackup(scope, ctx);
+  const htmlDoc = buildStandaloneHtmlDocument(scope, ctx);
+  const entries = collectPagesForScope(scope, ctx);
+
+  const packageInfoXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<BasisNotePackage version="1.0">',
+    `  <Title>${escapeHtmlText(baseTitle)}</Title>`,
+    `  <Scope>${escapeHtmlText(scope)}</Scope>`,
+    `  <Notebook>${escapeHtmlText(ctx.notebook.title)}</Notebook>`,
+    `  <Section>${escapeHtmlText(ctx.tab.name)}</Section>`,
+    `  <PageCount>${entries.length}</PageCount>`,
+    `  <ExportedAt>${new Date().toISOString()}</ExportedAt>`,
+    '</BasisNotePackage>',
+  ].join('\n');
+
+  const zipBytes = buildZipArchiveBytes([
+    { name: 'manifest.json', data: jsonBackup },
+    { name: `${sectionSlug}.one`, data: jsonBackup },
+    { name: `${sectionSlug}.html`, data: htmlDoc },
+    { name: 'package-info.xml', data: packageInfoXml },
+  ]);
+
+  const buffer = new Uint8Array(zipBytes).buffer;
+  return new Blob([buffer], { type: 'application/vnd.ms-onenote' });
+}
+
+export async function exportScopeToXpsBlob(
+  scope: ExportScope,
+  ctx: ExportScopeContext
+): Promise<Blob> {
+  const renderedImages = renderScopePagesToPngImages(scope, ctx);
+  const scopeEntries = collectPagesForScope(scope, ctx);
+  const pageCount = Math.max(1, renderedImages.length > 0 ? renderedImages.length : scopeEntries.length);
+
+  const contentTypesXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />',
+    '  <Default Extension="fdseq" ContentType="application/vnd.ms-package.xps-fixeddocumentsequence+xml" />',
+    '  <Default Extension="fdoc" ContentType="application/vnd.ms-package.xps-fixeddocument+xml" />',
+    '  <Default Extension="fpage" ContentType="application/vnd.ms-package.xps-fixedpage+xml" />',
+    '  <Default Extension="png" ContentType="image/png" />',
+    '</Types>',
+  ].join('\n');
+
+  const rootRelsXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    '  <Relationship Type="http://schemas.microsoft.com/xps/2005/06/fixedrepresentation" Target="/FixedDocumentSequence.fdseq" Id="R1" />',
+    '</Relationships>',
+  ].join('\n');
+
+  const fdseqXml = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<FixedDocumentSequence xmlns="http://schemas.microsoft.com/xps/2005/06">',
+    '  <DocumentReference Source="/Documents/1/FixedDoc.fdoc" />',
+    '</FixedDocumentSequence>',
+  ].join('\n');
+
+  const fdocLines = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<FixedDocument xmlns="http://schemas.microsoft.com/xps/2005/06">',
+  ];
+  for (let i = 0; i < pageCount; i += 1) {
+    fdocLines.push(`  <PageContent Source="/Documents/1/Pages/${i + 1}.fpage" />`);
+  }
+  fdocLines.push('</FixedDocument>');
+
+  const zipFiles: ZipEntryInput[] = [
+    { name: '[Content_Types].xml', data: contentTypesXml },
+    { name: '_rels/.rels', data: rootRelsXml },
+    { name: 'FixedDocumentSequence.fdseq', data: fdseqXml },
+    { name: 'Documents/1/FixedDoc.fdoc', data: fdocLines.join('\n') },
+  ];
+
+  for (let i = 0; i < pageCount; i += 1) {
+    const pageNum = i + 1;
+    const imgBytes = renderedImages[i];
+    if (imgBytes) {
+      const imgPath = `/Documents/1/Resources/Images/page_${pageNum}.png`;
+      zipFiles.push({
+        name: `Documents/1/Resources/Images/page_${pageNum}.png`,
+        data: imgBytes,
+      });
+      zipFiles.push({
+        name: `Documents/1/Pages/_rels/${pageNum}.fpage.rels`,
+        data: [
+          '<?xml version="1.0" encoding="utf-8"?>',
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+          `  <Relationship Type="http://schemas.microsoft.com/xps/2005/06/required-resource" Target="${imgPath}" Id="Rimg${pageNum}" />`,
+          '</Relationships>',
+        ].join('\n'),
+      });
+      zipFiles.push({
+        name: `Documents/1/Pages/${pageNum}.fpage`,
+        data: [
+          '<?xml version="1.0" encoding="utf-8"?>',
+          '<FixedPage Width="793.7" Height="1122.5" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/xps/2005/06">',
+          '  <Path Data="M 0,0 L 793.7,0 793.7,1122.5 0,1122.5 Z">',
+          '    <Path.Fill>',
+          `      <ImageBrush ImageSource="${imgPath}" Viewbox="0,0,1240,1754" Viewport="0,0,793.7,1122.5" ViewboxUnits="Absolute" ViewportUnits="Absolute" TileMode="None" />`,
+          '    </Path.Fill>',
+          '  </Path>',
+          '</FixedPage>',
+        ].join('\n'),
+      });
+    } else {
+      const entryTitle = scopeEntries[i]?.page.title || ctx.tab.name || 'Página';
+      zipFiles.push({
+        name: `Documents/1/Pages/${pageNum}.fpage`,
+        data: [
+          '<?xml version="1.0" encoding="utf-8"?>',
+          `<FixedPage Name="Page${pageNum}" Width="793.7" Height="1122.5" xml:lang="pt-BR" xmlns="http://schemas.microsoft.com/xps/2005/06">`,
+          `  <Canvas Name="${escapeHtmlText(entryTitle)}" />`,
+          '</FixedPage>',
+        ].join('\n'),
+      });
+    }
+  }
+
+  const zipBytes = buildZipArchiveBytes(zipFiles);
+  const buffer = new Uint8Array(zipBytes).buffer;
+  return new Blob([buffer], { type: 'application/vnd.ms-xpsdocument' });
+}
+
 export async function buildExportBlobForFormat(
   scope: ExportScope,
   format: ExportFormat,
-  ctx: ExportScopeContext
+  ctx: ExportScopeContext,
+  customBaseName?: string
 ): Promise<{ blob: Blob; filename: string }> {
-  const baseTitle = getScopeDefaultTitle(scope, ctx);
+  const baseTitle = customBaseName?.trim() || getScopeDefaultTitle(scope, ctx);
+  const resolveName = (ext: string) =>
+    customBaseName?.trim()
+      ? buildCustomExportFilename(customBaseName, format)
+      : sanitizeExportFilename(baseTitle, ext);
 
   if (format === 'basisnote') {
-    let json = '';
-    if (scope === 'section') {
-      json = exportSectionBackupJson(ctx.tab);
-    } else if (scope === 'page') {
-      json = JSON.stringify(
-        {
-          exportedAt: new Date().toISOString(),
-          app: 'SAP-BASIS-Notebook-Page',
-          notebook: {
-            version: 1,
-            notebookTitle: ctx.notebook.title,
-            tabs: [{ ...ctx.tab, pages: [ctx.page], activePageId: ctx.page.id }],
-            activeTabId: ctx.tab.id,
-            reminders: [],
-            updatedAt: new Date().toISOString(),
-          },
-        },
-        null,
-        2
-      );
-    } else {
-      json = exportNotebookBackupJson({
-        version: 1,
-        notebookTitle: ctx.notebook.title,
-        tabs: ctx.notebook.tabs,
-        activeTabId: ctx.notebook.activeTabId,
-        reminders: ctx.notebook.reminders,
-        updatedAt: ctx.notebook.updatedAt,
-      });
-    }
+    const json = buildScopeJsonBackup(scope, ctx);
     return {
       blob: new Blob([json], { type: 'application/json;charset=utf-8' }),
-      filename: sanitizeExportFilename(baseTitle, 'json'),
+      filename: resolveName('json'),
     };
+  }
+
+  if (format === 'one') {
+    const json = buildScopeJsonBackup(scope, ctx);
+    return {
+      blob: new Blob([json], { type: 'application/onenote;charset=utf-8' }),
+      filename: resolveName('one'),
+    };
+  }
+
+  if (format === 'onepkg') {
+    const blob = await exportScopeToOnepkgBlob(scope, ctx);
+    return { blob, filename: resolveName('onepkg') };
+  }
+
+  if (format === 'xps') {
+    const blob = await exportScopeToXpsBlob(scope, ctx);
+    return { blob, filename: resolveName('xps') };
   }
 
   if (format === 'docx') {
     const blob = await exportScopeToDocxBlob(scope, ctx);
-    return { blob, filename: sanitizeExportFilename(baseTitle, 'docx') };
+    return { blob, filename: resolveName('docx') };
   }
 
   if (format === 'pdf') {
     const blob = await exportScopeToPdfBlob(scope, ctx);
-    return { blob, filename: sanitizeExportFilename(baseTitle, 'pdf') };
+    return { blob, filename: resolveName('pdf') };
   }
 
   if (format === 'mht') {
     const mht = buildMhtmlDocument(scope, ctx);
     return {
       blob: new Blob([mht], { type: 'message/rfc822;charset=utf-8' }),
-      filename: sanitizeExportFilename(baseTitle, 'mht'),
+      filename: resolveName('mht'),
     };
   }
 
   const html = buildStandaloneHtmlDocument(scope, ctx);
   return {
     blob: new Blob([html], { type: 'text/html;charset=utf-8' }),
-    filename: sanitizeExportFilename(baseTitle, 'html'),
+    filename: resolveName('html'),
   };
 }
 
 export async function triggerExportByFormat(
   scope: ExportScope,
   format: ExportFormat,
-  ctx: ExportScopeContext
+  ctx: ExportScopeContext,
+  customBaseName?: string
 ): Promise<string> {
-  const { blob, filename } = await buildExportBlobForFormat(scope, format, ctx);
+  const { blob, filename } = await buildExportBlobForFormat(scope, format, ctx, customBaseName);
   downloadBlob(blob, filename);
   return filename;
 }

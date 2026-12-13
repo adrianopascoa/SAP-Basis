@@ -233,6 +233,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
+            autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filtrar por chamado, solicitante ou conteúdo..."

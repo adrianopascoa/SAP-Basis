@@ -25,6 +25,14 @@ import {
   type CustomNotebookTag,
   type NotebookTagDefinition,
 } from './NoteTagsMenu';
+import {
+  BulletLibraryDropdown,
+  NumberingLibraryDropdown,
+  type BulletStyleId,
+  type NumberingStyleId,
+} from './NoteListMenus';
+import type { FormatPainterMode } from '../../utils/formatPainter';
+import { FormatPainterIcon } from './FormatPainterIcon';
 
 export interface SelectionToolbarRect {
   top: number;
@@ -36,7 +44,11 @@ export interface SelectionToolbarRect {
 interface SelectionMiniToolbarProps {
   rect: SelectionToolbarRect;
   onExecCommand: (command: string, value?: string) => void;
+  formatPainterMode?: FormatPainterMode;
+  onActivateFormatPainter?: (locked: boolean) => void;
   onApplyStyleTag: (styleType: NoteStyleId) => void;
+  onApplyBulletStyle?: (styleId: BulletStyleId) => void;
+  onApplyNumberingStyle?: (styleId: NumberingStyleId, startAt?: number) => void;
   onWrapOrInsertTask?: () => void;
   onApplyNoteTag: (tag: NotebookTagDefinition | CustomNotebookTag) => void;
   onRemoveNoteTag: () => void;
@@ -67,7 +79,11 @@ const MINI_FONT_SIZES = [
 export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
   rect,
   onExecCommand,
+  formatPainterMode = 'off',
+  onActivateFormatPainter,
   onApplyStyleTag,
+  onApplyBulletStyle,
+  onApplyNumberingStyle,
   onApplyNoteTag,
   onRemoveNoteTag,
   onOpenCustomizeTags,
@@ -78,11 +94,14 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
   onClose,
 }) => {
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const [openMenu, setOpenMenu] = useState<null | 'styles' | 'tags' | 'highlight' | 'textColor'>(
-    null
-  );
+  const [openMenu, setOpenMenu] = useState<
+    null | 'styles' | 'tags' | 'highlight' | 'textColor' | 'bullets' | 'numbering'
+  >(null);
   const [lastHighlightColor, setLastHighlightColor] = useState('#FFFF00');
   const [lastTextColor, setLastTextColor] = useState('#FFFF00');
+  const [activeBulletStyle, setActiveBulletStyle] = useState<BulletStyleId>('disc-md');
+  const [activeNumberingStyle, setActiveNumberingStyle] =
+    useState<NumberingStyleId>('decimal-dot');
   const [activeState, setActiveState] = useState({
     bold: false,
     italic: false,
@@ -93,13 +112,41 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
 
   const refreshCommandStates = () => {
     try {
+      const unorderedList = document.queryCommandState('insertUnorderedList');
+      const orderedList = document.queryCommandState('insertOrderedList');
       setActiveState({
         bold: document.queryCommandState('bold'),
         italic: document.queryCommandState('italic'),
         underline: document.queryCommandState('underline'),
-        unorderedList: document.queryCommandState('insertUnorderedList'),
-        orderedList: document.queryCommandState('insertOrderedList'),
+        unorderedList,
+        orderedList,
       });
+
+      const sel = window.getSelection();
+      let node: Node | null =
+        sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer : null;
+      let foundUl: HTMLElement | null = null;
+      let foundOl: HTMLElement | null = null;
+      while (node && node !== document.body) {
+        if (node instanceof HTMLElement) {
+          if (!foundUl && node.tagName === 'UL') foundUl = node;
+          if (!foundOl && node.tagName === 'OL') foundOl = node;
+          if (foundUl || foundOl) break;
+        }
+        node = node.parentElement;
+      }
+      if (foundUl) {
+        const attr = foundUl.getAttribute('data-nb-bullet') as BulletStyleId | null;
+        setActiveBulletStyle(attr || 'disc-md');
+      } else if (!unorderedList) {
+        setActiveBulletStyle('none');
+      }
+      if (foundOl) {
+        const attr = foundOl.getAttribute('data-nb-numbering') as NumberingStyleId | null;
+        setActiveNumberingStyle(attr || 'decimal-dot');
+      } else if (!orderedList) {
+        setActiveNumberingStyle('none');
+      }
     } catch {
       // Ignore unsupported queryCommandState
     }
@@ -141,10 +188,10 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
     refreshCommandStates();
   };
 
-  const toolbarWidth = 340;
-  const toolbarHeight = 76;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  const toolbarWidth = Math.min(368, Math.max(280, vw - 24));
+  const toolbarHeight = 76;
 
   const centeredLeft = rect.left + rect.width / 2 - toolbarWidth / 2;
   const left = Math.min(Math.max(12, centeredLeft), Math.max(12, vw - toolbarWidth - 12));
@@ -156,7 +203,7 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
       : Math.min(rect.bottom + 10, Math.max(12, vh - toolbarHeight - 12));
 
   const iconBtnBase =
-    'h-7 w-7 rounded inline-flex items-center justify-center text-[#003865] dark:text-slate-200 hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100';
+    'h-7 w-6 sm:w-7 rounded inline-flex items-center justify-center text-[#003865] dark:text-slate-200 hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100';
 
   const activeToggleCls =
     'bg-[#EFF5FF] dark:bg-white/18 border border-[#0F62FE]/50 dark:border-[#38BDF8]/60 text-[#0F62FE] dark:text-white';
@@ -167,7 +214,7 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
       role="toolbar"
       aria-label="Formatação rápida de texto selecionado"
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[9998] rounded-lg bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] shadow-[0_12px_32px_rgba(15,23,42,0.18)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-1.5 select-none flex flex-col gap-1"
+      className="fixed z-[9998] max-w-[calc(100vw-24px)] rounded-lg bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] shadow-[0_12px_32px_rgba(15,23,42,0.18)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-1.5 select-none flex flex-col gap-1"
     >
       {/* Row 1: Font, Size, Styles, Outdent, Indent, Tags */}
       <div className="flex items-center gap-1">
@@ -415,37 +462,81 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
           )}
         </div>
 
-        {/* Bulleted list */}
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onMouseDown={keepFocus}
-          onClick={() => runExec('insertUnorderedList')}
-          title="Marcadores"
-          aria-pressed={activeState.unorderedList}
-          className={`h-7 px-1.5 rounded inline-flex items-center gap-0.5 text-[#0F62FE] dark:text-[#60A5FA] hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100 ${
-            activeState.unorderedList ? activeToggleCls : ''
-          }`}
-        >
-          <List className="w-3.5 h-3.5" />
-          <ChevronDown className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
-        </button>
+        {/* Bulleted list dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            data-list-row-btn="true"
+            onMouseDown={keepFocus}
+            onClick={() => setOpenMenu((m) => (m === 'bullets' ? null : 'bullets'))}
+            title="Marcadores"
+            aria-label="Marcadores"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'bullets'}
+            aria-pressed={activeState.unorderedList}
+            className={`h-7 px-1.5 rounded inline-flex items-center gap-0.5 text-[#0F62FE] dark:text-[#60A5FA] hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100 ${
+              activeState.unorderedList || openMenu === 'bullets' ? activeToggleCls : ''
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            <ChevronDown className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
+          </button>
+          {openMenu === 'bullets' && (
+            <BulletLibraryDropdown
+              align="right"
+              activeBullet={activeBulletStyle}
+              onKeepFocus={keepFocus}
+              onSelectBullet={(styleId) => {
+                setActiveBulletStyle(styleId);
+                if (onApplyBulletStyle) {
+                  onApplyBulletStyle(styleId);
+                } else {
+                  onExecCommand('insertUnorderedList');
+                }
+                refreshCommandStates();
+                setOpenMenu(null);
+              }}
+            />
+          )}
+        </div>
 
-        {/* Numbered list */}
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onMouseDown={keepFocus}
-          onClick={() => runExec('insertOrderedList')}
-          title="Numeração"
-          aria-pressed={activeState.orderedList}
-          className={`h-7 px-1.5 rounded inline-flex items-center gap-0.5 text-[#0F62FE] dark:text-[#60A5FA] hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100 ${
-            activeState.orderedList ? activeToggleCls : ''
-          }`}
-        >
-          <ListOrdered className="w-3.5 h-3.5" />
-          <ChevronDown className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
-        </button>
+        {/* Numbered list dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            data-list-row-btn="true"
+            onMouseDown={keepFocus}
+            onClick={() => setOpenMenu((m) => (m === 'numbering' ? null : 'numbering'))}
+            title="Numeração"
+            aria-label="Numeração"
+            aria-haspopup="menu"
+            aria-expanded={openMenu === 'numbering'}
+            aria-pressed={activeState.orderedList}
+            className={`h-7 px-1.5 rounded inline-flex items-center gap-0.5 text-[#0F62FE] dark:text-[#60A5FA] hover:bg-[#E2E8F0] dark:hover:bg-white/14 active:bg-[#CBD5E1] dark:active:bg-white/22 transition-colors !opacity-100 ${
+              activeState.orderedList || openMenu === 'numbering' ? activeToggleCls : ''
+            }`}
+          >
+            <ListOrdered className="w-3.5 h-3.5" />
+            <ChevronDown className="w-2.5 h-2.5 text-slate-500 dark:text-slate-400" />
+          </button>
+          {openMenu === 'numbering' && (
+            <NumberingLibraryDropdown
+              align="right"
+              activeNumbering={activeNumberingStyle}
+              onKeepFocus={keepFocus}
+              onSelectNumbering={(styleId, startAt) => {
+                setActiveNumberingStyle(styleId);
+                if (onApplyNumberingStyle) {
+                  onApplyNumberingStyle(styleId, startAt);
+                } else {
+                  onExecCommand('insertOrderedList');
+                }
+                refreshCommandStates();
+                setOpenMenu(null);
+              }}
+            />
+          )}
+        </div>
 
         {/* Clear formatting */}
         <button
@@ -459,6 +550,29 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
           <Eraser className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
         </button>
 
+        {/* Format Painter (Pincel de Formatação) */}
+        <button
+          type="button"
+          data-list-row-btn="true"
+          onMouseDown={keepFocus}
+          onClick={(e) => onActivateFormatPainter?.(e.detail >= 2)}
+          onDoubleClick={() => onActivateFormatPainter?.(true)}
+          title="Pincel de Formatação (Ctrl+Alt+C) — clique duas vezes para aplicar em vários locais"
+          aria-label="Pincel de Formatação (Ctrl+Alt+C)"
+          aria-pressed={formatPainterMode !== 'off'}
+          className={`relative ${iconBtnBase} ${
+            formatPainterMode !== 'off' ? activeToggleCls : ''
+          }`}
+        >
+          <FormatPainterIcon className="w-3.5 h-3.5" />
+          {formatPainterMode === 'locked' && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-[#161F30]"
+            />
+          )}
+        </button>
+
         {/* Delete selection */}
         <button
           type="button"
@@ -466,7 +580,7 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
           onMouseDown={keepFocus}
           onClick={onDeleteSelection}
           title="Excluir texto selecionado"
-          className="h-7 w-7 rounded inline-flex items-center justify-center text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors !opacity-100"
+          className="h-7 w-6 sm:w-7 rounded inline-flex items-center justify-center text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors !opacity-100"
         >
           <X className="w-4 h-4" />
         </button>

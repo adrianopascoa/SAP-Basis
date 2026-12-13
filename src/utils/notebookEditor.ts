@@ -1,5 +1,4 @@
 import DOMPurify from 'dompurify';
-import * as XLSX from 'xlsx';
 import type { NoteContainer } from '../types/notebook';
 
 let hooksInitialized = false;
@@ -45,7 +44,18 @@ export function sanitizeRichNoteHtml(rawHtml: string): string {
   return DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
     ADD_TAGS: ['input'],
-    ADD_ATTR: ['type', 'checked', 'data-note-tag', 'data-checked', 'contenteditable', 'target', 'rel'],
+    ADD_ATTR: [
+      'type',
+      'checked',
+      'data-note-tag',
+      'data-checked',
+      'contenteditable',
+      'target',
+      'rel',
+      'data-nb-bullet',
+      'data-nb-numbering',
+      'start',
+    ],
     FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'textarea', 'select'],
     FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'oninput', 'onchange'],
     ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i,
@@ -277,15 +287,96 @@ export function toggleTableHeaderRow(table: HTMLTableElement): void {
   }
 }
 
-export async function parseSpreadsheetFileToHtmlTable(file: File): Promise<string> {
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
-    throw new Error('Planilha vazia.');
+const MAX_SPREADSHEET_FILE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_SPREADSHEET_EXTENSIONS = new Set(['.xlsx', '.xls', '.csv', '.ods']);
+
+function parseCsvRowsSafely(csvText: string, maxRows = 65, maxCols = 16): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+  const firstLine = csvText.split(/\r?\n/, 1)[0] || '';
+  const delimiter =
+    (firstLine.match(/;/g)?.length || 0) > (firstLine.match(/,/g)?.length || 0) ? ';' : ',';
+
+  for (let i = 0; i < csvText.length && rows.length < maxRows; i += 1) {
+    const ch = csvText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (csvText[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else if (cell.length < 2000) {
+        cell += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      if (row.length < maxCols) row.push(cell);
+      cell = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && csvText[i + 1] === '\n') i += 1;
+      if (row.length < maxCols) row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else if (cell.length < 2000) {
+      cell += ch;
+    }
   }
-  const sheet = workbook.Sheets[firstSheetName];
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' });
+
+  if ((cell.length > 0 || row.length > 0) && rows.length < maxRows) {
+    if (row.length < maxCols) row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+export async function parseSpreadsheetFileToHtmlTable(file: File): Promise<string> {
+  if (file.size > MAX_SPREADSHEET_FILE_BYTES) {
+    throw new Error('A planilha excede o limite de segurança de 5 MB.');
+  }
+
+  const extMatch = file.name.toLowerCase().match(/(\.[a-z0-9]+)$/);
+  const ext = extMatch ? extMatch[1] : '';
+  if (!ALLOWED_SPREADSHEET_EXTENSIONS.has(ext)) {
+    throw new Error('Formato não suportado. Utilize arquivos .xlsx, .xls, .csv ou .ods.');
+  }
+
+  let rows: unknown[][];
+  if (ext === '.csv') {
+    const text = await file.text();
+    rows = parseCsvRowsSafely(text, 65, 16);
+  } else {
+    const XLSX = await import('xlsx');
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, {
+      type: 'array',
+      sheetRows: 65,
+      cellFormula: false,
+      cellHTML: false,
+      cellStyles: false,
+      cellDates: false,
+      dense: true,
+    });
+    const firstSheetName = Array.isArray(workbook.SheetNames) ? workbook.SheetNames[0] : '';
+    if (
+      !firstSheetName ||
+      !workbook.Sheets ||
+      !Object.prototype.hasOwnProperty.call(workbook.Sheets, firstSheetName)
+    ) {
+      throw new Error('Planilha vazia.');
+    }
+    const sheet = workbook.Sheets[firstSheetName];
+    rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '', raw: false });
+  }
+
   const nonEmptyRows = rows
     .slice(0, 60)
     .filter((row) => Array.isArray(row) && row.some((cell) => String(cell ?? '').trim() !== ''));
@@ -301,14 +392,14 @@ export async function parseSpreadsheetFileToHtmlTable(file: File): Promise<strin
   const [headerRow, ...dataRows] = nonEmptyRows;
 
   const headerHtml = Array.from({ length: maxCols }, (_, idx) => {
-    const val = escapeHtmlText(String(headerRow[idx] ?? `Coluna ${idx + 1}`));
+    const val = escapeHtmlText(String(headerRow[idx] ?? `Coluna ${idx + 1}`).slice(0, 500));
     return `<th>${val || '&nbsp;'}</th>`;
   }).join('');
 
   const bodyHtml = dataRows
     .map((row) => {
       const cells = Array.from({ length: maxCols }, (_, idx) => {
-        const val = escapeHtmlText(String(row[idx] ?? ''));
+        const val = escapeHtmlText(String(row[idx] ?? '').slice(0, 500));
         return `<td>${val || '&nbsp;'}</td>`;
       }).join('');
       return `<tr>${cells}</tr>`;

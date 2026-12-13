@@ -426,6 +426,12 @@ function normalizeAttachment(raw: unknown): NotebookAttachment | null {
     mimeType: typeof item.mimeType === 'string' ? item.mimeType : 'application/octet-stream',
     dataUrl: item.dataUrl,
     addedAt: typeof item.addedAt === 'string' ? item.addedAt : new Date().toISOString(),
+    x: typeof item.x === 'number' && Number.isFinite(item.x) ? Math.max(0, Math.round(item.x)) : undefined,
+    y: typeof item.y === 'number' && Number.isFinite(item.y) ? Math.max(0, Math.round(item.y)) : undefined,
+    width:
+      typeof item.width === 'number' && Number.isFinite(item.width)
+        ? Math.max(100, Math.min(400, Math.round(item.width)))
+        : undefined,
   };
 }
 
@@ -528,6 +534,27 @@ function areContainersEqual(a?: NoteContainer[], b?: NoteContainer[]): boolean {
   return true;
 }
 
+function htmlFragmentHasContent(html: string): boolean {
+  if (!html) return false;
+  if (/<(img|table|hr|input)\b/i.test(html)) return true;
+  const text = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  return text.length > 0;
+}
+
+export function hasPageSnapshotContent(
+  page: Pick<NotebookPage, 'title' | 'htmlContent' | 'noteContainers'>
+): boolean {
+  if (page.title.trim().length > 0) return true;
+  if (htmlFragmentHasContent(page.htmlContent)) return true;
+  if (Array.isArray(page.noteContainers)) {
+    return page.noteContainers.some((c) => htmlFragmentHasContent(c.htmlContent));
+  }
+  return false;
+}
+
 export function createPageVersionSnapshot(
   page: Pick<NotebookPage, 'title' | 'htmlContent' | 'noteContainers' | 'versions' | 'lastEditedBy'>,
   nowIso = new Date().toISOString(),
@@ -556,6 +583,80 @@ export function createPageVersionSnapshot(
     savedAt: nowIso,
   };
   return [snapshot, ...existing].slice(0, 15);
+}
+
+export const AUTO_PAGE_VERSION_MIN_INTERVAL_MS = 10_000;
+
+export function upsertAutoPageVersion(
+  page: Pick<NotebookPage, 'title' | 'htmlContent' | 'noteContainers' | 'versions' | 'lastEditedBy'>,
+  nowIso = new Date().toISOString(),
+  editedBy?: string,
+  minIntervalMs = AUTO_PAGE_VERSION_MIN_INTERVAL_MS
+): NotebookPageVersion[] | undefined {
+  const existing = Array.isArray(page.versions) ? page.versions : undefined;
+  if (!hasPageSnapshotContent(page)) {
+    return existing;
+  }
+  const latest = existing?.[0];
+  if (
+    latest &&
+    latest.title === page.title &&
+    latest.htmlContent === page.htmlContent &&
+    areContainersEqual(latest.noteContainers, page.noteContainers)
+  ) {
+    return existing;
+  }
+  if (latest && minIntervalMs > 0) {
+    const nowMs = Date.parse(nowIso);
+    const prevMs = Date.parse(latest.savedAt);
+    if (Number.isFinite(nowMs) && Number.isFinite(prevMs) && nowMs - prevMs < minIntervalMs) {
+      return existing;
+    }
+  }
+  return createPageVersionSnapshot(page, nowIso, editedBy);
+}
+
+export function countTabPageVersions(tab?: Pick<NotebookTab, 'pages'> | null): number {
+  if (!tab || !Array.isArray(tab.pages)) return 0;
+  return tab.pages.reduce((sum, pg) => sum + (pg.versions?.length || 0), 0);
+}
+
+export function countNotebookPageVersions(
+  notebook?: Pick<NotebookItem, 'tabs'> | null,
+  unlockedTabIds?: Record<string, boolean>
+): number {
+  if (!notebook || !Array.isArray(notebook.tabs)) return 0;
+  return notebook.tabs.reduce((sum, tab) => {
+    if (tab.passwordHash && unlockedTabIds && !unlockedTabIds[tab.id]) {
+      return sum;
+    }
+    return sum + countTabPageVersions(tab);
+  }, 0);
+}
+
+export function clearVersionsInTab(tab: NotebookTab): NotebookTab {
+  const hasAny = tab.pages.some((p) => (p.versions?.length || 0) > 0);
+  if (!hasAny) return tab;
+  return {
+    ...tab,
+    pages: tab.pages.map((p) => (p.versions?.length ? { ...p, versions: undefined } : p)),
+  };
+}
+
+export function clearVersionsInNotebook(
+  notebook: NotebookItem,
+  unlockedTabIds?: Record<string, boolean>
+): NotebookItem {
+  let changed = false;
+  const nextTabs = notebook.tabs.map((tab) => {
+    if (tab.passwordHash && unlockedTabIds && !unlockedTabIds[tab.id]) {
+      return tab;
+    }
+    const cleared = clearVersionsInTab(tab);
+    if (cleared !== tab) changed = true;
+    return cleared;
+  });
+  return changed ? { ...notebook, tabs: nextTabs } : notebook;
 }
 
 function normalizePage(raw: unknown): NotebookPage | null {
@@ -1199,12 +1300,37 @@ export function exportWorkspaceBackupJson(workspace: NotebookWorkspaceState): st
 
 export function importBackupToWorkspace(rawJson: string): NotebookWorkspaceState | null {
   try {
-    const parsed = JSON.parse(rawJson) as { workspace?: unknown; notebook?: unknown } | unknown;
-    if (parsed && typeof parsed === 'object' && 'workspace' in parsed) {
-      return parseNotebookWorkspaceState((parsed as { workspace: unknown }).workspace);
-    }
-    if (parsed && typeof parsed === 'object' && 'notebook' in parsed) {
-      return parseNotebookWorkspaceState((parsed as { notebook: unknown }).notebook);
+    const parsed: unknown = JSON.parse(rawJson);
+    if (parsed && typeof parsed === 'object') {
+      const obj = parsed as {
+        workspace?: unknown;
+        notebook?: unknown;
+        section?: unknown;
+        notebookTitle?: unknown;
+      };
+      if ('workspace' in obj && obj.workspace !== undefined) {
+        return parseNotebookWorkspaceState(obj.workspace);
+      }
+      if ('notebook' in obj && obj.notebook !== undefined) {
+        return parseNotebookWorkspaceState(obj.notebook);
+      }
+      if ('section' in obj && obj.section !== undefined) {
+        const sec = obj.section as { name?: unknown; id?: unknown };
+        const nbTitle =
+          typeof obj.notebookTitle === 'string' && obj.notebookTitle.trim()
+            ? obj.notebookTitle.trim()
+            : typeof sec?.name === 'string' && sec.name.trim()
+            ? sec.name.trim()
+            : 'Seção Importada';
+        return parseNotebookWorkspaceState({
+          version: 1,
+          notebookTitle: nbTitle,
+          tabs: [sec],
+          activeTabId: typeof sec?.id === 'string' ? sec.id : undefined,
+          reminders: [],
+          updatedAt: new Date().toISOString(),
+        });
+      }
     }
     return parseNotebookWorkspaceState(parsed);
   } catch {
@@ -1264,6 +1390,68 @@ export function formatPtBrCompactTimestamp(iso: string): string {
   return `${day}/${month}/${year} ${hours}:${minutes}`;
 }
 
+const SECTION_PBKDF2_PREFIX = 'pbkdf2-v1:';
+const SECTION_PBKDF2_ITERATIONS = 100_000;
+
+function bytesToHexString(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function hexStringToBytes(hex: string): Uint8Array | null {
+  if (!hex || hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) return null;
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function constantTimeBytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+function constantTimeStringEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function deriveSectionPbkdf2Hex(password: string, saltHex: string): Promise<string | null> {
+  if (typeof crypto === 'undefined' || !crypto.subtle || typeof TextEncoder === 'undefined') {
+    return null;
+  }
+  const saltBytes = hexStringToBytes(saltHex);
+  if (!saltBytes) return null;
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`sap-basis-sec-v2:${password}`),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes as BufferSource,
+      iterations: SECTION_PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return bytesToHexString(new Uint8Array(derivedBits));
+}
+
 export async function hashSectionPassword(password: string): Promise<string> {
   const input = `sap-basis-sec-v1:${password}`;
   if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
@@ -1280,6 +1468,43 @@ export async function hashSectionPassword(password: string): Promise<string> {
     hash = Math.imul(hash, 16777619);
   }
   return `fnv-${(hash >>> 0).toString(16)}`;
+}
+
+export function isLegacySectionPasswordHash(storedHash: string | undefined): boolean {
+  return Boolean(storedHash && !storedHash.startsWith(SECTION_PBKDF2_PREFIX));
+}
+
+export async function createSectionPasswordHash(password: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.getRandomValues === 'function') {
+    const saltBytes = new Uint8Array(16);
+    crypto.getRandomValues(saltBytes);
+    const saltHex = bytesToHexString(saltBytes);
+    const derivedHex = await deriveSectionPbkdf2Hex(password, saltHex);
+    if (derivedHex) {
+      return `${SECTION_PBKDF2_PREFIX}${saltHex}:${derivedHex}`;
+    }
+  }
+  return hashSectionPassword(password);
+}
+
+export async function verifySectionPassword(
+  password: string,
+  storedHash: string | undefined
+): Promise<boolean> {
+  if (!storedHash) return false;
+  if (storedHash.startsWith(SECTION_PBKDF2_PREFIX)) {
+    const rest = storedHash.slice(SECTION_PBKDF2_PREFIX.length);
+    const [saltHex, expectedHex] = rest.split(':');
+    if (!saltHex || !expectedHex) return false;
+    const derivedHex = await deriveSectionPbkdf2Hex(password, saltHex);
+    if (!derivedHex) return false;
+    const derivedBytes = hexStringToBytes(derivedHex);
+    const expectedBytes = hexStringToBytes(expectedHex);
+    if (!derivedBytes || !expectedBytes) return false;
+    return constantTimeBytesEqual(derivedBytes, expectedBytes);
+  }
+  const legacyCandidate = await hashSectionPassword(password);
+  return constantTimeStringEqual(legacyCandidate, storedHash);
 }
 
 export function exportSectionBackupJson(tab: NotebookTab): string {

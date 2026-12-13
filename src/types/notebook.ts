@@ -44,6 +44,9 @@ export interface NotebookAttachment {
   mimeType: string;
   dataUrl: string;
   addedAt: string;
+  x?: number;
+  y?: number;
+  width?: number;
 }
 
 export type RuleLinesStyle =

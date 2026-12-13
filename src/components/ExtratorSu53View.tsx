@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Clock, SlidersHorizontal, X } from 'lucide-react';
-import { ResultWorkspace } from './extratorSu53/ResultWorkspace';
+import { ResultWorkspace, type Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
 import type { SavedExtractionSession } from './extratorSu53/SessionHistoryModal';
 import { UploadQueueSection } from './extratorSu53/UploadQueueSection';
 import {
@@ -71,6 +71,7 @@ interface ExtratorSu53ViewProps {
   isActive?: boolean;
   onNotify: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
   onCloseToHub: () => void;
+  onSendToBrm?: (payload: Su53ToBrmPayload) => void;
 }
 
 interface ResultHistoryState {
@@ -156,6 +157,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   isActive = true,
   onNotify,
   onCloseToHub,
+  onSendToBrm,
 }) => {
   const [loadedFiles, setLoadedFiles] = useState<LoadedFile[]>([]);
   const [restoredFileNames, setRestoredFileNames] = useState<string[]>([]);
@@ -1212,6 +1214,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           onCopy={handleCopy}
           onDownload={handleDownload}
           onExportExcel={handleExportExcel}
+          onSendToBrm={onSendToBrm}
           onOpenCriticalRules={() => setIsCriticalRulesOpen(true)}
           onUpdateObjectName={handleUpdateObjectName}
           onUpdateObjectUsers={handleUpdateObjectUsers}

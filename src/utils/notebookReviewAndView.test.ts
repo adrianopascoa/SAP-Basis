@@ -8,6 +8,9 @@ import {
   findPagesByAuthor,
   getPageSurfaceColor,
   getRuleLinesBackgroundStyle,
+  getRuleLinesBodyBackgroundStyle,
+  getRuleLinesMarginBackgroundStyle,
+  isRuledMarginLineActive,
   lookupOfflineSynonyms,
   RULE_LINE_COLORS,
   scanTextForSpellIssues,
@@ -131,6 +134,32 @@ test('scanTextForSpellIssues detects PT-BR typos, repeated words, and spacing wh
   assert.ok(issues.some((i) => i.kind === 'spacing'));
 });
 
+test('scanTextForSpellIssues detects Apilido with OneNote-style multiple suggestions and synonyms', () => {
+  const issues = scanTextForSpellIssues('Apilido', 'pt-BR');
+  assert.equal(issues.length, 1);
+  const issue = issues[0];
+  assert.equal(issue.word, 'Apilido');
+  assert.equal(issue.reason, 'Não consta no Dicionário');
+  assert.deepEqual(
+    issue.suggestions.map((s) => s.word),
+    ['Apelido', 'Apelidos', 'Apelidou']
+  );
+  assert.deepEqual(issue.suggestions[0].synonyms, ['Alcunha', 'Nome', 'Alcunho']);
+  assert.deepEqual(issue.suggestions[1].synonyms, ['Alcunhas', 'Nomes', 'Antonomásias']);
+  assert.deepEqual(issue.suggestions[2].synonyms, ['Alcunhou', 'Apodou', 'Cognominou']);
+});
+
+test('scanTextForSpellIssues detects unknown 1-edit PT-BR typos offline while preserving valid words and acronyms', () => {
+  const issues = scanTextForSpellIssues('A bibliotca tem documnto SAP SU53.', 'pt-BR');
+  const words = issues.map((i) => i.word);
+  assert.ok(words.includes('bibliotca'));
+  assert.ok(words.includes('documnto'));
+  assert.ok(!words.includes('SAP'));
+  assert.ok(!words.includes('SU53'));
+  const bibIssue = issues.find((i) => i.word === 'bibliotca');
+  assert.equal(bibIssue?.suggestions[0]?.word, 'biblioteca');
+});
+
 test('lookupOfflineSynonyms returns synonyms both directly and via reverse lookup', () => {
   assert.ok(lookupOfflineSynonyms('Analisar').includes('examinar'));
   assert.ok(lookupOfflineSynonyms('examinar').includes('analisar'));
@@ -157,6 +186,20 @@ test('getRuleLinesBackgroundStyle and getPageSurfaceColor build styles for light
   assert.deepEqual(getRuleLinesBackgroundStyle('none', 'azul_claro', false), {});
   assert.equal(getPageSurfaceColor('areia', false), '#FFFBEB');
   assert.equal(getPageSurfaceColor('areia', true), '#1E1B12');
+
+  assert.equal(isRuledMarginLineActive('ruled_standard', 'azul_claro'), true);
+  assert.equal(isRuledMarginLineActive('grid_md', 'verde'), false);
+  assert.equal(isRuledMarginLineActive('ruled_standard', 'none'), false);
+
+  const marginOnly = getRuleLinesMarginBackgroundStyle('ruled_standard', 'azul_claro', false);
+  assert.ok(String(marginOnly.backgroundImage || '').includes('linear-gradient(90deg'));
+  assert.ok(!String(marginOnly.backgroundImage || '').includes('repeating-linear-gradient'));
+  assert.deepEqual(getRuleLinesMarginBackgroundStyle('grid_md', 'azul_claro', false), {});
+
+  const bodyRuled = getRuleLinesBodyBackgroundStyle('ruled_standard', 'azul_claro', false);
+  assert.ok(String(bodyRuled.backgroundImage || '').includes('repeating-linear-gradient'));
+  assert.ok(!String(bodyRuled.backgroundImage || '').includes('linear-gradient(90deg'));
+  assert.equal(bodyRuled.backgroundPosition, '0 0');
 });
 
 test('getCombinedPageHtml merges main flow HTML and spatially ordered noteContainers', () => {

@@ -367,7 +367,13 @@ function createMockSupabaseClient(): SupabaseClient {
       return { data: {}, error: null as AuthError | null };
     },
 
-    async updateUser({ password }: { password?: string }) {
+    async updateUser({
+      password,
+      data,
+    }: {
+      password?: string;
+      data?: Record<string, unknown>;
+    }) {
       const current = loadSession();
       if (!current) {
         return {
@@ -389,6 +395,24 @@ function createMockSupabaseClient(): SupabaseClient {
             : u
         );
         writeMockUsers(updated);
+      }
+
+      if (data && typeof data === 'object') {
+        const nextSession: Session = {
+          ...current,
+          user: {
+            ...current.user,
+            user_metadata: {
+              ...(current.user.user_metadata || {}),
+              ...data,
+            },
+          },
+        };
+        persistSession(nextSession);
+        return {
+          data: { user: nextSession.user },
+          error: null as AuthError | null,
+        };
       }
 
       return {

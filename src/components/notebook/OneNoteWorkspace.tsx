@@ -42,29 +42,38 @@ import type {
   RuleLinesStyle,
 } from '../../types/notebook';
 import {
+  AUTO_PAGE_VERSION_MIN_INTERVAL_MS,
   TAB_COLOR_MAP,
   TAB_COLOR_ORDER,
   addTrashedPageEntry,
+  clearVersionsInNotebook,
+  clearVersionsInTab,
   computeNextReminderDueAt,
+  countNotebookPageVersions,
+  countTabPageVersions,
   createDefaultNotebookState,
   createDefaultWorkspaceState,
   createEmptyNotebookItem,
   createEmptyPage,
   createPageVersionSnapshot,
+  createSectionPasswordHash,
   exportSectionBackupJson,
   exportWorkspaceBackupJson,
   formatPtBrPageTimestamp,
   formatPtBrCompactTimestamp,
   generateNotebookId,
-  getDueReminders,
   getTrashDaysRemaining,
-  hashSectionPassword,
+  hasPageSnapshotContent,
   importBackupToWorkspace,
+  isLegacySectionPasswordHash,
   moveNotebookToTrash,
   restoreNotebookFromTrash,
   restoreTrashedPageInNotebook,
   saveNotebookWorkspaceForUser,
+  upsertAutoPageVersion,
+  verifySectionPassword,
 } from '../../utils/notebookStorage';
+import { sanitizeHttpUrl } from '../../utils/storageValidation';
 import {
   hasPendingCloudSync,
   loadNotebookWorkspaceWithCloud,
@@ -95,17 +104,40 @@ import {
 import { NoteContainerContextMenu, type NoteContextMenuCoords } from './NoteContainerContextMenu';
 import {
   PAPER_SIZE_OPTIONS,
+  checkSpellingWithFallback,
   countUnreadPages,
   findNextUnreadPage,
   getPageSurfaceColor,
-  getRuleLinesBackgroundStyle,
+  getRuleLinesBodyBackgroundStyle,
+  getRuleLinesMarginBackgroundStyle,
+  isRuledMarginLineActive,
+  scanTextForSpellIssues,
   type RecentEditRange,
   type SpellIssue,
   type SpellLanguage,
 } from '../../utils/notebookReviewAndView';
+import {
+  clonePageUndoSnapshot,
+  recordPageHistoryTransition,
+  stepPageRedo,
+  stepPageUndo,
+  type PageUndoHistoryBucket,
+  type PageUndoSnapshot,
+} from '../../utils/notebookUndo';
 import { copyTextToClipboard } from '../../utils/clipboard';
+import { generateFilePrintout } from '../../utils/filePrintout';
+import {
+  SECTION_EXPORT_FORMAT_OPTIONS,
+  buildCustomExportFilename,
+  buildExportBlobForFormat,
+  downloadBlob,
+  extractZipEntryText,
+  type ExportFormat,
+} from '../../utils/notebookExport';
 import { NotebookRibbon, type RibbonSection } from './NotebookRibbon';
 import { type NoteStyleId } from './NoteStylesMenu';
+import { type BulletStyleId, type NumberingStyleId } from './NoteListMenus';
+import { CanvasAttachmentTile } from './CanvasAttachmentTile';
 import {
   NOTEBOOK_TAGS,
   type CustomNotebookTag,
@@ -114,10 +146,23 @@ import {
 import { PageOptionsMenu, type PageMenuAnchor } from './PageOptionsMenu';
 import { RemindersDrawer } from './RemindersDrawer';
 import {
+  emitReminderDismissed,
+  emitRemindersSnapshot,
+  subscribeReminderMutations,
+  type ReminderNavigationRequest,
+} from './GlobalReminderWatcher';
+import {
   SelectionMiniToolbar,
   type SelectionToolbarRect,
 } from './SelectionMiniToolbar';
-import { FileBackstageView } from './FileBackstageView';
+import {
+  applyFormatToEditorSelection,
+  captureFormatFromEditor,
+  type CopiedTextFormat,
+} from '../../utils/formatPainter';
+const FileBackstageView = React.lazy(() =>
+  import('./FileBackstageView').then((m) => ({ default: m.FileBackstageView }))
+);
 import { TabOptionsMenu, type TabMenuAnchor } from './TabOptionsMenu';
 import {
   HistorySidePanel,
@@ -141,11 +186,13 @@ interface OneNoteWorkspaceProps {
     title: string,
     description?: string
   ) => void;
+  pendingReminderNav?: ReminderNavigationRequest | null;
+  onConsumePendingReminderNav?: () => void;
 }
 
 const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024; // 3 MB per attachment
-const PANEL_WIDTH_MIN = 200;
-const PANEL_WIDTH_MAX = 460;
+const PANEL_WIDTH_MIN = 180;
+const PANEL_WIDTH_MAX = 560;
 const PANEL_WIDTH_STEP = 40;
 const PANEL_WIDTH_DEFAULT = 280;
 const PANEL_WIDTH_STORAGE_KEY = 'basisnote_pages_panel_width';
@@ -207,6 +254,57 @@ function loadSavedViewPreferences(): NotebookViewPreferences {
   }
 }
 
+const SPELL_WORD_CHAR_RE = /[\p{L}\p{N}_]/u;
+
+function findSpellMatchIndex(text: string, target: string, fromIndex = 0): number {
+  if (!target) return -1;
+  const lowerText = text.toLowerCase();
+  const lowerTarget = target.toLowerCase();
+  const requireStartBoundary = SPELL_WORD_CHAR_RE.test(target[0]);
+  const requireEndBoundary = SPELL_WORD_CHAR_RE.test(target[target.length - 1]);
+
+  let cursor = fromIndex;
+  while (cursor <= lowerText.length - lowerTarget.length) {
+    const idx = lowerText.indexOf(lowerTarget, cursor);
+    if (idx < 0) return -1;
+    const beforeOk = !requireStartBoundary || idx === 0 || !SPELL_WORD_CHAR_RE.test(text[idx - 1]);
+    const afterPos = idx + target.length;
+    const afterOk =
+      !requireEndBoundary || afterPos >= text.length || !SPELL_WORD_CHAR_RE.test(text[afterPos]);
+    if (beforeOk && afterOk) {
+      return idx;
+    }
+    cursor = idx + 1;
+  }
+  return -1;
+}
+
+function replaceTextInString(
+  source: string,
+  target: string,
+  replacement: string,
+  replaceAll: boolean
+): { next: string; changed: boolean } {
+  if (!source || !target) return { next: source, changed: false };
+  const firstIdx = findSpellMatchIndex(source, target, 0);
+  if (firstIdx < 0) return { next: source, changed: false };
+
+  if (!replaceAll) {
+    return {
+      next: source.slice(0, firstIdx) + replacement + source.slice(firstIdx + target.length),
+      changed: true,
+    };
+  }
+
+  let nextVal = source;
+  let cursor = firstIdx;
+  while (cursor >= 0) {
+    nextVal = nextVal.slice(0, cursor) + replacement + nextVal.slice(cursor + target.length);
+    cursor = findSpellMatchIndex(nextVal, target, cursor + replacement.length);
+  }
+  return { next: nextVal, changed: true };
+}
+
 function replaceTextInDom(
   root: HTMLElement,
   target: string,
@@ -222,31 +320,49 @@ function replaceTextInDom(
     current = walker.nextNode();
   }
 
-  const lowerTarget = target.toLowerCase();
   let changed = false;
 
   for (const node of textNodes) {
     const val = node.nodeValue || '';
-    const idx = val.toLowerCase().indexOf(lowerTarget);
-    if (idx < 0) continue;
-
-    if (replaceAll) {
-      let nextVal = val;
-      let cursor = nextVal.toLowerCase().indexOf(lowerTarget);
-      while (cursor >= 0) {
-        nextVal =
-          nextVal.slice(0, cursor) + replacement + nextVal.slice(cursor + target.length);
-        cursor = nextVal.toLowerCase().indexOf(lowerTarget, cursor + replacement.length);
-      }
-      node.nodeValue = nextVal;
-      changed = true;
-    } else {
-      node.nodeValue = val.slice(0, idx) + replacement + val.slice(idx + target.length);
+    const res = replaceTextInString(val, target, replacement, replaceAll);
+    if (!res.changed) continue;
+    node.nodeValue = res.next;
+    changed = true;
+    if (!replaceAll) {
       return true;
     }
   }
 
   return changed;
+}
+
+function collectSpellHighlightRanges(roots: HTMLElement[], targetWord: string): Range[] {
+  const ranges: Range[] = [];
+  if (!targetWord) return ranges;
+
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let current = walker.nextNode();
+    while (current) {
+      const textNode = current as Text;
+      const val = textNode.nodeValue || '';
+      let cursor = findSpellMatchIndex(val, targetWord, 0);
+      while (cursor >= 0) {
+        try {
+          const range = document.createRange();
+          range.setStart(textNode, cursor);
+          range.setEnd(textNode, cursor + targetWord.length);
+          ranges.push(range);
+        } catch {
+          // Ignore stale node offset errors
+        }
+        cursor = findSpellMatchIndex(val, targetWord, cursor + targetWord.length);
+      }
+      current = walker.nextNode();
+    }
+  }
+
+  return ranges;
 }
 
 interface NoteTagPreferences {
@@ -308,6 +424,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   isDark,
   onToggleTheme,
   onNotify,
+  pendingReminderNav,
+  onConsumePendingReminderNav,
 }) => {
   const [workspace, setWorkspace] = useState<NotebookWorkspaceState>(() =>
     createDefaultWorkspaceState()
@@ -336,14 +454,21 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     | { type: 'merge'; tabId: string }
     | { type: 'password'; tabId: string }
   >(null);
+  const [sectionExportFormat, setSectionExportFormat] = useState<ExportFormat>('one');
+  const [sectionExportFilename, setSectionExportFilename] = useState('');
+  const [isExportingSection, setIsExportingSection] = useState(false);
   const [mergeTargetTabId, setMergeTargetTabId] = useState('');
   const [mergeRemoveSource, setMergeRemoveSource] = useState(true);
+  const [currentPasswordDraft, setCurrentPasswordDraft] = useState('');
   const [passwordDraft, setPasswordDraft] = useState('');
   const [passwordConfirmDraft, setPasswordConfirmDraft] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [unlockedTabIds, setUnlockedTabIds] = useState<Record<string, boolean>>({});
   const [unlockInput, setUnlockInput] = useState('');
   const [unlockError, setUnlockError] = useState('');
+  const [contextLinkModalOpen, setContextLinkModalOpen] = useState(false);
+  const [contextLinkUrl, setContextLinkUrl] = useState('');
+  const [contextLinkError, setContextLinkError] = useState('');
 
   // Page management states
   const [pageMenuAnchor, setPageMenuAnchor] = useState<PageMenuAnchor | null>(null);
@@ -352,6 +477,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [pageNameDraft, setPageNameDraft] = useState('');
   const [confirmDeletePageId, setConfirmDeletePageId] = useState<string | null>(null);
   const [pagesPanelWidth, setPagesPanelWidth] = useState<number>(() => loadSavedPanelWidth());
+  const [panelResizeDrag, setPanelResizeDrag] = useState<{
+    startClientX: number;
+    startWidth: number;
+  } | null>(null);
   const [pageClipboard, setPageClipboard] = useState<{
     mode: 'cut' | 'copy';
     sourceNotebookId: string;
@@ -368,6 +497,12 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [selectionToolbarRect, setSelectionToolbarRect] =
     useState<SelectionToolbarRect | null>(null);
+  const [formatPainter, setFormatPainter] = useState<{
+    mode: 'single' | 'locked';
+    format: CopiedTextFormat;
+  } | null>(null);
+  const formatPainterRef = useRef(formatPainter);
+  formatPainterRef.current = formatPainter;
   const [tagPrefs, setTagPrefs] = useState<NoteTagPreferences>(() => loadSavedTagPreferences());
   const [isCustomizeTagsOpen, setIsCustomizeTagsOpen] = useState(false);
   const [newCustomTagLabel, setNewCustomTagLabel] = useState('');
@@ -393,6 +528,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     translateScope: 'selection' | 'page';
     seedText: string;
   }>(null);
+  const [panelSpellState, setPanelSpellState] = useState<{
+    issues: SpellIssue[];
+    activeIssue: SpellIssue | null;
+  } | null>(null);
+  const [bgSpellIssues, setBgSpellIssues] = useState<SpellIssue[]>([]);
   const [isImmersiveReaderOpen, setIsImmersiveReaderOpen] = useState(false);
   const [isLiveCaptionsOpen, setIsLiveCaptionsOpen] = useState(false);
   const [isDockedMode, setIsDockedMode] = useState(false);
@@ -407,12 +547,17 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasAreaRef = useRef<HTMLDivElement>(null);
   const containerElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const containerWrapperRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const activeEditorTargetRef = useRef<{ type: 'main' } | { type: 'container'; id: string }>({
     type: 'main',
   });
   const [focusedContainerId, setFocusedContainerId] = useState<string | null>(null);
+  const [selectedContainerId, setSelectedContainerId] = useState<string | null>(null);
+  const [selectedAttachmentId, setSelectedAttachmentId] = useState<string | null>(null);
   const [pendingFocusContainerId, setPendingFocusContainerId] = useState<string | null>(null);
+  const lastCanvasCursorPosRef = useRef<{ x: number; y: number } | null>(null);
   const [containerInteraction, setContainerInteraction] = useState<null | {
+    kind: 'container' | 'attachment';
     mode: 'drag' | 'resize';
     containerId: string;
     startClientX: number;
@@ -436,12 +581,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const externalSyncCounterRef = useRef(0);
   const [editorSyncKey, setEditorSyncKey] = useState('init');
   const previousRibbonRef = useRef<RibbonSection>('inicio');
+  const pageUndoBucketsRef = useRef<Record<string, PageUndoHistoryBucket>>({});
+  const lastRecordedPageHistoryRef = useRef<{
+    pageId: string;
+    snapshot: PageUndoSnapshot;
+    kind: 'typing' | 'discrete';
+    timestamp: number;
+  } | null>(null);
+  const isApplyingUndoRedoRef = useRef(false);
+  const forceDiscreteUndoNextRef = useRef(false);
 
   // Load user-scoped notebooks from local cache + Supabase cloud whenever logged-in user changes
   useEffect(() => {
     let cancelled = false;
     setIsLoaded(false);
     setCloudStatus('syncing');
+    pageUndoBucketsRef.current = {};
+    lastRecordedPageHistoryRef.current = null;
     loadNotebookWorkspaceWithCloud(userKey, userId, userEmail).then((result) => {
       if (cancelled) return;
       const loaded = result.workspace;
@@ -630,54 +786,151 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     };
   }, [isLoaded, userKey, userId, userEmail]);
 
-  // Live scheduled reminders checker (every 15 seconds across all active notebooks)
+  // Sync live reminder snapshot to GlobalReminderWatcher so alerts fire across all app menus
   useEffect(() => {
     if (!isLoaded) return;
+    emitRemindersSnapshot(userKey, workspace.notebooks);
+  }, [isLoaded, userKey, workspace.notebooks]);
 
-    const checkReminders = () => {
-      const current = workspaceRef.current;
-      const dueEntries: Array<{ notebookId: string; rem: NotebookReminder }> = [];
-
-      for (const nb of current.notebooks) {
-        const due = getDueReminders(nb.reminders, Date.now());
-        for (const rem of due) {
-          dueEntries.push({ notebookId: nb.id, rem });
-        }
-      }
-
-      if (dueEntries.length === 0) return;
-
-      const nowIso = new Date().toISOString();
-      const dueIds = new Set(dueEntries.map((entry) => entry.rem.id));
-
-      for (const { rem } of dueEntries) {
-        onNotify?.('warning', `Lembrete: ${rem.title}`, rem.notes || 'Agendado no BasisNote');
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          try {
-            new Notification(`SAP BASIS — ${rem.title}`, {
-              body: rem.notes || 'Lembrete agendado no seu caderno BasisNote',
-            });
-          } catch {
-            // Ignore browser notification exceptions
-          }
-        }
-      }
-
-      setWorkspace((prev) => ({
-        ...prev,
-        notebooks: prev.notebooks.map((nb) => ({
-          ...nb,
-          reminders: nb.reminders.map((r) => (dueIds.has(r.id) ? { ...r, firedAt: nowIso } : r)),
+  // Apply reminder mutations dispatched by GlobalReminderWatcher directly to live workspace state
+  useEffect(() => {
+    if (!isLoaded) return;
+    return subscribeReminderMutations((detail) => {
+      if (detail.type === 'mark-fired') {
+        const dueIds = new Set(detail.reminderIds);
+        const nowIso = detail.firedAt;
+        detail.handled = true;
+        setWorkspace((prev) => ({
+          ...prev,
+          notebooks: prev.notebooks.map((nb) => ({
+            ...nb,
+            reminders: nb.reminders.map((r) => (dueIds.has(r.id) ? { ...r, firedAt: nowIso } : r)),
+            updatedAt: nowIso,
+          })),
           updatedAt: nowIso,
-        })),
-        updatedAt: nowIso,
-      }));
-    };
+        }));
+        return;
+      }
 
-    checkReminders();
-    const timer = window.setInterval(checkReminders, 15_000);
-    return () => window.clearInterval(timer);
+      if (detail.type === 'complete') {
+        const nowIso = new Date().toISOString();
+        detail.handled = true;
+        setWorkspace((prev) => ({
+          ...prev,
+          notebooks: prev.notebooks.map((nb) => {
+            if (nb.id !== detail.notebookId) return nb;
+            const target = nb.reminders.find((r) => r.id === detail.reminderId);
+            const nextReminders = nb.reminders.map((r) =>
+              r.id === detail.reminderId ? { ...r, completed: true, completedAt: nowIso } : r
+            );
+            if (target && target.repeat !== 'none') {
+              const nextDue = computeNextReminderDueAt(target.dueAt, target.repeat);
+              if (nextDue) {
+                nextReminders.push({
+                  ...target,
+                  id: generateNotebookId('rem'),
+                  dueAt: nextDue,
+                  completed: false,
+                  completedAt: undefined,
+                  firedAt: undefined,
+                  createdAt: nowIso,
+                });
+              }
+            }
+            return { ...nb, reminders: nextReminders, updatedAt: nowIso };
+          }),
+          updatedAt: nowIso,
+        }));
+        return;
+      }
+
+      if (detail.type === 'snooze') {
+        const nowIso = new Date().toISOString();
+        detail.handled = true;
+        setWorkspace((prev) => ({
+          ...prev,
+          notebooks: prev.notebooks.map((nb) => {
+            if (nb.id !== detail.notebookId) return nb;
+            return {
+              ...nb,
+              reminders: nb.reminders.map((r) => {
+                if (r.id !== detail.reminderId) return r;
+                const baseMs = Math.max(Date.now(), new Date(r.dueAt).getTime());
+                return {
+                  ...r,
+                  dueAt: new Date(baseMs + detail.minutes * 60_000).toISOString(),
+                  firedAt: undefined,
+                };
+              }),
+              updatedAt: nowIso,
+            };
+          }),
+          updatedAt: nowIso,
+        }));
+        onNotify?.('info', `Lembrete adiado em ${detail.minutes} minutos`);
+        return;
+      }
+
+      if (detail.type === 'create') {
+        const nowIso = detail.reminder.createdAt || new Date().toISOString();
+        detail.handled = true;
+        setWorkspace((prev) => {
+          const targetNotebookId =
+            detail.notebookId && prev.notebooks.some((n) => n.id === detail.notebookId)
+              ? detail.notebookId
+              : prev.activeNotebookId || prev.notebooks[0]?.id;
+          if (!targetNotebookId) return prev;
+          return {
+            ...prev,
+            notebooks: prev.notebooks.map((nb) => {
+              if (nb.id !== targetNotebookId) return nb;
+              return {
+                ...nb,
+                reminders: [
+                  {
+                    id: detail.reminder.id,
+                    title: detail.reminder.title,
+                    notes: detail.reminder.notes,
+                    dueAt: detail.reminder.dueAt,
+                    repeat: detail.reminder.repeat,
+                    priority: detail.reminder.priority,
+                    completed: false,
+                    createdAt: nowIso,
+                  },
+                  ...nb.reminders,
+                ],
+                updatedAt: nowIso,
+              };
+            }),
+            updatedAt: nowIso,
+          };
+        });
+      }
+    });
   }, [isLoaded, onNotify]);
+
+  // Consume navigation requests triggered from the global reminder popup
+  useEffect(() => {
+    if (!isLoaded || !pendingReminderNav) return;
+    if (pendingReminderNav.type === 'drawer') {
+      setIsRemindersOpen(true);
+      setOpenCreateReminder(false);
+    } else if (pendingReminderNav.type === 'page') {
+      const { notebookId, tabId, pageId } = pendingReminderNav;
+      setWorkspace((prev) => {
+        const targetNb = prev.notebooks.find((n) => n.id === notebookId);
+        if (!targetNb) return prev;
+        return {
+          ...prev,
+          activeNotebookId: notebookId,
+          notebooks: prev.notebooks.map((nb) =>
+            nb.id === notebookId ? { ...nb, activeTabId: tabId, activePageId: pageId } : nb
+          ),
+        };
+      });
+    }
+    onConsumePendingReminderNav?.();
+  }, [isLoaded, pendingReminderNav, onConsumePendingReminderNav]);
 
   const activeNotebook = useMemo(
     () =>
@@ -704,10 +957,144 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [activeTab]);
 
   const isActiveTabLocked = Boolean(activeTab?.passwordHash && !unlockedTabIds[activeTab.id]);
+  const authorDisplayName = userEmail || userKey || 'Você';
 
-  // Sync contentEditable HTML ONLY when switching notebook/page/tab or external reload/template/unlock
+  // Automatic page version snapshots (debounced on edit + flushed on navigation/Historico)
+  const autoVersionTimerRef = useRef<number | null>(null);
+  const pendingAutoVersionPageIdRef = useRef<string | null>(null);
+  const prevPageContentRef = useRef<{
+    pageId: string;
+    title: string;
+    htmlContent: string;
+    noteContainers: NoteContainer[] | undefined;
+  } | null>(null);
+
+  const flushPendingAutoPageVersion = useCallback(
+    (minIntervalMs = 0) => {
+      if (autoVersionTimerRef.current !== null) {
+        window.clearTimeout(autoVersionTimerRef.current);
+        autoVersionTimerRef.current = null;
+      }
+      const pendingPageId = pendingAutoVersionPageIdRef.current;
+      if (!pendingPageId) return;
+      pendingAutoVersionPageIdRef.current = null;
+
+      const nowIso = new Date().toISOString();
+      setWorkspace((prev) => {
+        const nbIdx = prev.notebooks.findIndex((n) => n.id === prev.activeNotebookId);
+        if (nbIdx < 0) return prev;
+        const nb = prev.notebooks[nbIdx];
+        if (nb.historyDisabled) return prev;
+        const tabIdx = nb.tabs.findIndex((t) => t.id === nb.activeTabId);
+        if (tabIdx < 0) return prev;
+        const tab = nb.tabs[tabIdx];
+        if (tab.passwordHash && !unlockedTabIds[tab.id]) return prev;
+        const pgIdx = tab.pages.findIndex((p) => p.id === pendingPageId);
+        if (pgIdx < 0) return prev;
+        const pg = tab.pages[pgIdx];
+        const nextVersions = upsertAutoPageVersion(pg, nowIso, authorDisplayName, minIntervalMs);
+        if (nextVersions === pg.versions) return prev;
+
+        const nextPages = [...tab.pages];
+        nextPages[pgIdx] = { ...pg, versions: nextVersions };
+        const nextTabs = [...nb.tabs];
+        nextTabs[tabIdx] = { ...tab, pages: nextPages };
+        const nextNotebooks = [...prev.notebooks];
+        nextNotebooks[nbIdx] = { ...nb, tabs: nextTabs, updatedAt: nowIso };
+        return { ...prev, notebooks: nextNotebooks, updatedAt: nowIso };
+      });
+    },
+    [authorDisplayName, unlockedTabIds]
+  );
+
+  useEffect(() => {
+    if (!isLoaded || !activeNotebook || !activeTab || !activePage || isActiveTabLocked) {
+      prevPageContentRef.current = null;
+      return;
+    }
+
+    const prevContent = prevPageContentRef.current;
+    if (!prevContent || prevContent.pageId !== activePage.id) {
+      prevPageContentRef.current = {
+        pageId: activePage.id,
+        title: activePage.title,
+        htmlContent: activePage.htmlContent,
+        noteContainers: activePage.noteContainers,
+      };
+      return;
+    }
+
+    const contentChanged =
+      prevContent.title !== activePage.title ||
+      prevContent.htmlContent !== activePage.htmlContent ||
+      prevContent.noteContainers !== activePage.noteContainers;
+
+    if (!contentChanged) return;
+
+    prevPageContentRef.current = {
+      pageId: activePage.id,
+      title: activePage.title,
+      htmlContent: activePage.htmlContent,
+      noteContainers: activePage.noteContainers,
+    };
+
+    if (activeNotebook.historyDisabled || !hasPageSnapshotContent(activePage)) {
+      return;
+    }
+
+    pendingAutoVersionPageIdRef.current = activePage.id;
+
+    if (autoVersionTimerRef.current !== null) {
+      window.clearTimeout(autoVersionTimerRef.current);
+      autoVersionTimerRef.current = null;
+    }
+
+    const latestSavedAt = activePage.versions?.[0]?.savedAt;
+    const elapsedMs = latestSavedAt ? Date.now() - Date.parse(latestSavedAt) : Infinity;
+    const remainingMs =
+      Number.isFinite(elapsedMs) && elapsedMs >= 0
+        ? Math.max(0, AUTO_PAGE_VERSION_MIN_INTERVAL_MS - elapsedMs)
+        : 0;
+    const delayMs = Math.max(1500, remainingMs);
+
+    autoVersionTimerRef.current = window.setTimeout(() => {
+      autoVersionTimerRef.current = null;
+      flushPendingAutoPageVersion(AUTO_PAGE_VERSION_MIN_INTERVAL_MS);
+    }, delayMs);
+  }, [
+    isLoaded,
+    activeNotebook?.id,
+    activeNotebook?.historyDisabled,
+    activeTab?.id,
+    activePage?.id,
+    activePage?.title,
+    activePage?.htmlContent,
+    activePage?.noteContainers,
+    isActiveTabLocked,
+    flushPendingAutoPageVersion,
+  ]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingAutoPageVersion(0);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (autoVersionTimerRef.current !== null) {
+        window.clearTimeout(autoVersionTimerRef.current);
+        autoVersionTimerRef.current = null;
+      }
+    };
+  }, [flushPendingAutoPageVersion]);
+
+  // Sync contentEditable HTML ONLY when switching notebook/page/tab or external reload/template/unlock/undo/redo
   useEffect(() => {
     if (!isLoaded || !activePage || !activeTab || isActiveTabLocked) return;
+    const isUndoRedoSync =
+      editorSyncKey.startsWith('undo-') || editorSyncKey.startsWith('redo-');
     if (editorRef.current) {
       const clean = sanitizeRichNoteHtml(activePage.htmlContent || '');
       if (editorRef.current.innerHTML !== clean) {
@@ -716,7 +1103,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
     for (const box of activePage.noteContainers || []) {
       const el = containerElsRef.current[box.id];
-      if (!el || document.activeElement === el) continue;
+      if (!el || (!isUndoRedoSync && document.activeElement === el)) continue;
       const cleanBox = sanitizeRichNoteHtml(box.htmlContent || '');
       if (el.innerHTML !== cleanBox) {
         el.innerHTML = cleanBox;
@@ -735,8 +1122,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Reset active container focus when switching page/tab/notebook
   useEffect(() => {
     setFocusedContainerId(null);
+    setSelectedAttachmentId(null);
     setPendingFocusContainerId(null);
     setContainerInteraction(null);
+    lastCanvasCursorPosRef.current = null;
     activeEditorTargetRef.current = { type: 'main' };
   }, [activeNotebook?.id, activePage?.id, activeTab?.id]);
 
@@ -789,7 +1178,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     []
   );
 
-  const authorDisplayName = userEmail || userKey || 'Você';
   const isDarkResolved =
     typeof isDark === 'boolean'
       ? isDark
@@ -805,10 +1193,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [viewPrefs]);
 
   useEffect(() => {
+    if (!formatPainter) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFormatPainter(null);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [Boolean(formatPainter)]);
+
+  useEffect(() => {
     if (!isFullPageMode) return;
     const onEsc = (e: KeyboardEvent) => {
       if (
         e.key === 'Escape' &&
+        !formatPainterRef.current &&
         !isImmersiveReaderOpen &&
         !isTrashModalOpen &&
         !isPaperSizeModalOpen &&
@@ -859,19 +1260,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   );
 
   // Multi-notebook management handlers
-  const handleSelectNotebook = useCallback((notebookId: string) => {
-    setTabMenuAnchor(null);
-    setConfirmDeletePageId(null);
-    setSectionDialog(null);
-    setUnlockInput('');
-    setUnlockError('');
-    setWorkspace((prev) => {
-      if (!prev.notebooks.some((n) => n.id === notebookId)) return prev;
-      return { ...prev, activeNotebookId: notebookId };
-    });
-    externalSyncCounterRef.current += 1;
-    setEditorSyncKey(`selnb-${externalSyncCounterRef.current}`);
-  }, []);
+  const handleSelectNotebook = useCallback(
+    (notebookId: string) => {
+      flushPendingAutoPageVersion(0);
+      setTabMenuAnchor(null);
+      setConfirmDeletePageId(null);
+      setSectionDialog(null);
+      setUnlockInput('');
+      setUnlockError('');
+      setWorkspace((prev) => {
+        if (!prev.notebooks.some((n) => n.id === notebookId)) return prev;
+        return { ...prev, activeNotebookId: notebookId };
+      });
+      externalSyncCounterRef.current += 1;
+      setEditorSyncKey(`selnb-${externalSyncCounterRef.current}`);
+    },
+    [flushPendingAutoPageVersion]
+  );
 
   const handleCreateNotebook = useCallback(
     (title: string, starterMode: 'blank' | 'basis' = 'blank') => {
@@ -1097,7 +1502,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     return editorRef.current;
   }, [activePage?.htmlContent, activePage?.noteContainers, findEditorForNode, hasHtmlRenderableContent]);
 
-  // Global pointer drag & resize handler for Note Containers
+  // Global pointer drag & resize handler for Note Containers and Canvas Attachments
   useEffect(() => {
     if (!containerInteraction) return;
     const scale = zoomPageWidth ? 1 : zoomPercent / 100;
@@ -1124,17 +1529,30 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const onPointerUp = () => {
       setContainerInteraction((current) => {
         if (current) {
-          const nowIso = new Date().toISOString();
-          updateActivePage((pg) => ({
-            ...pg,
-            noteContainers: (pg.noteContainers || []).map((c) =>
-              c.id === current.containerId
-                ? { ...c, x: current.x, y: current.y, width: current.width, updatedAt: nowIso }
-                : c
-            ),
-          }));
-          setFocusedContainerId(current.containerId);
-          activeEditorTargetRef.current = { type: 'container', id: current.containerId };
+          forceDiscreteUndoNextRef.current = true;
+          if (current.kind === 'attachment') {
+            updateActivePage((pg) => ({
+              ...pg,
+              attachments: pg.attachments.map((att) =>
+                att.id === current.containerId
+                  ? { ...att, x: current.x, y: current.y, width: current.width }
+                  : att
+              ),
+            }));
+            setSelectedAttachmentId(current.containerId);
+          } else {
+            const nowIso = new Date().toISOString();
+            updateActivePage((pg) => ({
+              ...pg,
+              noteContainers: (pg.noteContainers || []).map((c) =>
+                c.id === current.containerId
+                  ? { ...c, x: current.x, y: current.y, width: current.width, updatedAt: nowIso }
+                  : c
+              ),
+            }));
+            setFocusedContainerId(current.containerId);
+            activeEditorTargetRef.current = { type: 'container', id: current.containerId };
+          }
         }
         return null;
       });
@@ -1206,7 +1624,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const onSelectionChange = () => {
       syncSelectionToolbar();
     };
-    const onScrollOrResize = () => {
+    const onScrollOrResize = (e?: Event) => {
+      if (
+        e?.target instanceof Element &&
+        e.target.closest('[aria-label="Formatação rápida de texto selecionado"]')
+      ) {
+        return;
+      }
       setSelectionToolbarRect(null);
     };
     document.addEventListener('selectionchange', onSelectionChange);
@@ -1221,6 +1645,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   useEffect(() => {
     setSelectionToolbarRect(null);
+    setFormatPainter(null);
+    setSelectedContainerId(null);
   }, [activeNotebook?.id, activePage?.id, activeTab?.id]);
 
   const saveSelection = useCallback(() => {
@@ -1232,8 +1658,30 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       savedRangeRef.current = range.cloneRange();
       activeEditorTargetRef.current =
         owner.type === 'container' ? { type: 'container', id: owner.id } : { type: 'main' };
+
+      const canvasEl = canvasAreaRef.current;
+      if (canvasEl) {
+        const canvasRect = canvasEl.getBoundingClientRect();
+        const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+        let caretRect = range.getBoundingClientRect();
+        if (caretRect.width === 0 && caretRect.height === 0 && caretRect.left === 0 && caretRect.top === 0) {
+          const fallbackNode =
+            range.startContainer instanceof HTMLElement
+              ? range.startContainer
+              : range.startContainer.parentElement;
+          if (fallbackNode) {
+            caretRect = fallbackNode.getBoundingClientRect();
+          }
+        }
+        if (caretRect.left !== 0 || caretRect.top !== 0) {
+          lastCanvasCursorPosRef.current = {
+            x: Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale)),
+            y: Math.max(0, Math.round((caretRect.top - canvasRect.top) / scale)),
+          };
+        }
+      }
     }
-  }, [findEditorForNode]);
+  }, [findEditorForNode, zoomPageWidth, zoomPercent]);
 
   const restoreSelection = useCallback((): HTMLDivElement | null => {
     const targetEl = getActiveEditorEl();
@@ -1276,8 +1724,295 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     syncDomElementToState(getActiveEditorEl());
   }, [getActiveEditorEl, syncDomElementToState]);
 
+  // Track page-level undo/redo history across text, formatting, containers, images, attachments, and checklist
+  useEffect(() => {
+    if (!isLoaded || !activePage) {
+      if (!isLoaded) {
+        lastRecordedPageHistoryRef.current = null;
+      }
+      return;
+    }
+
+    const nextSnap = clonePageUndoSnapshot(activePage);
+    const prevRecord = lastRecordedPageHistoryRef.current;
+
+    if (!prevRecord || prevRecord.pageId !== activePage.id) {
+      isApplyingUndoRedoRef.current = false;
+      forceDiscreteUndoNextRef.current = false;
+      lastRecordedPageHistoryRef.current = {
+        pageId: activePage.id,
+        snapshot: nextSnap,
+        kind: 'discrete',
+        timestamp: Date.now(),
+      };
+      return;
+    }
+
+    if (isApplyingUndoRedoRef.current) {
+      isApplyingUndoRedoRef.current = false;
+      forceDiscreteUndoNextRef.current = false;
+      lastRecordedPageHistoryRef.current = {
+        pageId: activePage.id,
+        snapshot: nextSnap,
+        kind: 'discrete',
+        timestamp: Date.now(),
+      };
+      return;
+    }
+
+    const nowTs = Date.now();
+    const forceDiscrete = forceDiscreteUndoNextRef.current;
+    forceDiscreteUndoNextRef.current = false;
+
+    const currentBucket = pageUndoBucketsRef.current[activePage.id] || {
+      past: [],
+      future: [],
+    };
+    const transition = recordPageHistoryTransition({
+      bucket: currentBucket,
+      previousSnapshot: prevRecord.snapshot,
+      nextSnapshot: nextSnap,
+      previousKind: prevRecord.kind,
+      previousTimestamp: prevRecord.timestamp,
+      nowTimestamp: nowTs,
+      forceDiscrete,
+    });
+
+    if (transition.didRecord) {
+      pageUndoBucketsRef.current[activePage.id] = transition.bucket;
+      lastRecordedPageHistoryRef.current = {
+        pageId: activePage.id,
+        snapshot: nextSnap,
+        kind: transition.recordedKind,
+        timestamp: transition.recordedTimestamp,
+      };
+    }
+  }, [
+    isLoaded,
+    activePage,
+    activePage?.id,
+    activePage?.title,
+    activePage?.htmlContent,
+    activePage?.noteContainers,
+    activePage?.attachments,
+    activePage?.checklist,
+  ]);
+
+  const applyUndoRedoSnapshot = useCallback(
+    (restored: PageUndoSnapshot, mode: 'undo' | 'redo') => {
+      isApplyingUndoRedoRef.current = true;
+      forceDiscreteUndoNextRef.current = false;
+      updateActivePage((pg) => ({
+        ...pg,
+        title: restored.title,
+        htmlContent: restored.htmlContent,
+        noteContainers:
+          restored.noteContainers.length > 0
+            ? restored.noteContainers.map((c) => ({ ...c }))
+            : undefined,
+        attachments: restored.attachments.map((a) => ({ ...a })),
+        checklist: restored.checklist.map((c) => ({ ...c })),
+      }));
+
+      setSelectionToolbarRect(null);
+      setNoteContextMenu(null);
+      setSelectedAttachmentId((prev) =>
+        prev && restored.attachments.some((a) => a.id === prev) ? prev : null
+      );
+      setSelectedContainerId((prev) =>
+        prev && restored.noteContainers.some((c) => c.id === prev) ? prev : null
+      );
+      setFocusedContainerId((prev) => {
+        if (prev && restored.noteContainers.some((c) => c.id === prev)) return prev;
+        const currentTarget = activeEditorTargetRef.current;
+        if (
+          currentTarget.type === 'container' &&
+          !restored.noteContainers.some((c) => c.id === currentTarget.id)
+        ) {
+          activeEditorTargetRef.current = { type: 'main' };
+        }
+        return null;
+      });
+
+      externalSyncCounterRef.current += 1;
+      setEditorSyncKey(`${mode}-${externalSyncCounterRef.current}`);
+    },
+    [updateActivePage]
+  );
+
+  const performPageUndo = useCallback((): boolean => {
+    if (!isLoaded || !activePage || isActiveTabLocked) return false;
+    const bucket = pageUndoBucketsRef.current[activePage.id] || { past: [], future: [] };
+    const currentSnap = clonePageUndoSnapshot(activePage);
+    const { nextBucket, restored } = stepPageUndo(bucket, currentSnap);
+    if (!restored) return false;
+    pageUndoBucketsRef.current[activePage.id] = nextBucket;
+    applyUndoRedoSnapshot(restored, 'undo');
+    return true;
+  }, [activePage, applyUndoRedoSnapshot, isActiveTabLocked, isLoaded]);
+
+  const performPageRedo = useCallback((): boolean => {
+    if (!isLoaded || !activePage || isActiveTabLocked) return false;
+    const bucket = pageUndoBucketsRef.current[activePage.id] || { past: [], future: [] };
+    const currentSnap = clonePageUndoSnapshot(activePage);
+    const { nextBucket, restored } = stepPageRedo(bucket, currentSnap);
+    if (!restored) return false;
+    pageUndoBucketsRef.current[activePage.id] = nextBucket;
+    applyUndoRedoSnapshot(restored, 'redo');
+    return true;
+  }, [activePage, applyUndoRedoSnapshot, isActiveTabLocked, isLoaded]);
+
+  // Global Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z handler for the active BasisNote page
+  useEffect(() => {
+    if (!isLoaded || !activePage || isActiveTabLocked || activeRibbon === 'arquivo') return;
+
+    const handleGlobalUndoRedoKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const lowerKey = e.key.toLowerCase();
+      const isUndo = lowerKey === 'z' && !e.shiftKey;
+      const isRedo = lowerKey === 'y' || (lowerKey === 'z' && e.shiftKey);
+      if (!isUndo && !isRedo) return;
+
+      if (
+        sectionDialog ||
+        pageDialog ||
+        isTrashModalOpen ||
+        isPaperSizeModalOpen ||
+        isQuickStickyOpen ||
+        isCustomizeTagsOpen ||
+        isImmersiveReaderOpen ||
+        showPageDetails ||
+        isGlobalSearchOpen
+      ) {
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl) {
+        if (activeEl.closest('[role="dialog"], [role="menu"]')) {
+          return;
+        }
+        const tag = activeEl.tagName.toLowerCase();
+        if (tag === 'textarea') {
+          return;
+        }
+        if (tag === 'input' && activeEl !== pageTitleInputRef.current) {
+          const inputType = ((activeEl as HTMLInputElement).type || 'text').toLowerCase();
+          if (
+            ['text', 'search', 'url', 'email', 'password', 'number', 'tel'].includes(inputType)
+          ) {
+            return;
+          }
+        }
+      }
+
+      e.preventDefault();
+      e.stopPropagation();
+      if (isUndo) {
+        performPageUndo();
+      } else {
+        performPageRedo();
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalUndoRedoKeyDown, true);
+    return () => window.removeEventListener('keydown', handleGlobalUndoRedoKeyDown, true);
+  }, [
+    activePage,
+    activeRibbon,
+    isActiveTabLocked,
+    isCustomizeTagsOpen,
+    isGlobalSearchOpen,
+    isImmersiveReaderOpen,
+    isLoaded,
+    isPaperSizeModalOpen,
+    isQuickStickyOpen,
+    isTrashModalOpen,
+    pageDialog,
+    performPageRedo,
+    performPageUndo,
+    sectionDialog,
+    showPageDetails,
+  ]);
+
+  const captureCurrentSelectionFormat = useCallback((): CopiedTextFormat => {
+    const emptyFormat: CopiedTextFormat = {
+      bold: false,
+      italic: false,
+      underline: false,
+      strikeThrough: false,
+      fontFamily: '',
+      fontSize: '',
+      color: '',
+      backgroundColor: '',
+    };
+    const targetEl = restoreSelection() || getActiveEditorEl();
+    if (!targetEl) return emptyFormat;
+    return captureFormatFromEditor(targetEl) || emptyFormat;
+  }, [getActiveEditorEl, restoreSelection]);
+
+  const handleActivateFormatPainter = useCallback(
+    (locked: boolean) => {
+      if (isActiveTabLocked) return;
+      const current = formatPainterRef.current;
+      if (locked) {
+        if (current) {
+          setFormatPainter({ mode: 'locked', format: current.format });
+          return;
+        }
+        const captured = captureCurrentSelectionFormat();
+        setFormatPainter({ mode: 'locked', format: captured });
+        return;
+      }
+      if (current) {
+        setFormatPainter(null);
+        return;
+      }
+      const captured = captureCurrentSelectionFormat();
+      setFormatPainter({ mode: 'single', format: captured });
+    },
+    [captureCurrentSelectionFormat, isActiveTabLocked]
+  );
+
+  const handleCopyFormatShortcut = useCallback(() => {
+    if (isActiveTabLocked) return;
+    const captured = captureCurrentSelectionFormat();
+    setFormatPainter({ mode: 'single', format: captured });
+  }, [captureCurrentSelectionFormat, isActiveTabLocked]);
+
+  const handleApplyFormatPainterIfActive = useCallback(
+    (explicitTargetEl?: HTMLDivElement | null): boolean => {
+      const fp = formatPainterRef.current;
+      if (!fp || isActiveTabLocked) return false;
+      const sel = window.getSelection();
+      const selOwner =
+        sel && sel.rangeCount > 0 ? findEditorForNode(sel.getRangeAt(0).commonAncestorContainer) : null;
+      const targetEl = explicitTargetEl || selOwner?.el || getActiveEditorEl();
+      if (!targetEl) return false;
+      const applied = applyFormatToEditorSelection(targetEl, fp.format);
+      if (!applied) return false;
+      forceDiscreteUndoNextRef.current = true;
+      saveSelection();
+      syncDomElementToState(targetEl);
+      if (fp.mode === 'single') {
+        setFormatPainter(null);
+      }
+      return true;
+    },
+    [findEditorForNode, getActiveEditorEl, isActiveTabLocked, saveSelection, syncDomElementToState]
+  );
+
   const handleExecCommand = useCallback(
     (command: string, value?: string) => {
+      if (command === 'undo') {
+        performPageUndo();
+        return;
+      }
+      if (command === 'redo') {
+        performPageRedo();
+        return;
+      }
+      forceDiscreteUndoNextRef.current = true;
       const targetEl = restoreSelection();
       try {
         document.execCommand('styleWithCSS', false, 'true');
@@ -1323,6 +2058,53 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               }
             }
           }
+        } else if (command === 'fontSize' && value && /^\d+(?:\.\d+)?pt$/i.test(value.trim())) {
+          const ptValue = value.trim();
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0 && targetEl) {
+            const range = sel.getRangeAt(0);
+            if (range.collapsed) {
+              const span = document.createElement('span');
+              span.style.fontSize = ptValue;
+              const zwsp = document.createTextNode('\u200B');
+              span.appendChild(zwsp);
+              range.insertNode(span);
+              const nextRange = document.createRange();
+              nextRange.setStart(zwsp, 1);
+              nextRange.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(nextRange);
+            } else {
+              try {
+                document.execCommand('styleWithCSS', false, 'false');
+              } catch {
+                // Ignore
+              }
+              document.execCommand('fontSize', false, '7');
+              const sentinelFonts = Array.from(targetEl.querySelectorAll('font[size="7"]'));
+              let lastSpan: HTMLSpanElement | null = null;
+              for (const fontEl of sentinelFonts) {
+                const span = document.createElement('span');
+                span.style.fontSize = ptValue;
+                while (fontEl.firstChild) {
+                  span.appendChild(fontEl.firstChild);
+                }
+                fontEl.replaceWith(span);
+                lastSpan = span;
+              }
+              if (lastSpan) {
+                const nextRange = document.createRange();
+                nextRange.selectNodeContents(lastSpan);
+                sel.removeAllRanges();
+                sel.addRange(nextRange);
+              }
+              try {
+                document.execCommand('styleWithCSS', false, 'true');
+              } catch {
+                // Ignore
+              }
+            }
+          }
         } else {
           document.execCommand(command, false, value);
         }
@@ -1332,11 +2114,141 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       saveSelection();
       syncDomElementToState(targetEl);
     },
+    [performPageRedo, performPageUndo, restoreSelection, saveSelection, syncDomElementToState]
+  );
+
+  const handleApplyBulletStyle = useCallback(
+    (styleId: BulletStyleId) => {
+      forceDiscreteUndoNextRef.current = true;
+      const targetEl = restoreSelection();
+      if (!targetEl) return;
+
+      const findClosestList = (tag: 'UL' | 'OL'): HTMLElement | null => {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        for (const startNode of [range.startContainer, range.endContainer, sel.focusNode]) {
+          let node: Node | null = startNode;
+          while (node && node !== targetEl) {
+            if (node instanceof HTMLElement && node.tagName === tag) {
+              return node;
+            }
+            node = node.parentElement;
+          }
+        }
+        const ancestorEl =
+          range.commonAncestorContainer instanceof HTMLElement
+            ? range.commonAncestorContainer
+            : range.commonAncestorContainer.parentElement;
+        if (ancestorEl && targetEl.contains(ancestorEl)) {
+          const lists = Array.from(ancestorEl.querySelectorAll(tag));
+          for (const candidate of lists) {
+            if (candidate instanceof HTMLElement && range.intersectsNode(candidate)) {
+              return candidate;
+            }
+          }
+        }
+        return null;
+      };
+
+      try {
+        if (styleId === 'none') {
+          if (findClosestList('UL')) {
+            document.execCommand('insertUnorderedList');
+          } else if (findClosestList('OL')) {
+            document.execCommand('insertOrderedList');
+          }
+        } else {
+          let ul = findClosestList('UL');
+          if (!ul) {
+            document.execCommand('insertUnorderedList');
+            ul = findClosestList('UL');
+          }
+          if (ul) {
+            ul.setAttribute('data-nb-bullet', styleId);
+            ul.style.listStyleType = '';
+          }
+        }
+      } catch {
+        // Ignore unsupported command
+      }
+
+      saveSelection();
+      syncDomElementToState(targetEl);
+    },
+    [restoreSelection, saveSelection, syncDomElementToState]
+  );
+
+  const handleApplyNumberingStyle = useCallback(
+    (styleId: NumberingStyleId, startAt?: number) => {
+      forceDiscreteUndoNextRef.current = true;
+      const targetEl = restoreSelection();
+      if (!targetEl) return;
+
+      const findClosestList = (tag: 'UL' | 'OL'): HTMLElement | null => {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) return null;
+        const range = sel.getRangeAt(0);
+        for (const startNode of [range.startContainer, range.endContainer, sel.focusNode]) {
+          let node: Node | null = startNode;
+          while (node && node !== targetEl) {
+            if (node instanceof HTMLElement && node.tagName === tag) {
+              return node;
+            }
+            node = node.parentElement;
+          }
+        }
+        const ancestorEl =
+          range.commonAncestorContainer instanceof HTMLElement
+            ? range.commonAncestorContainer
+            : range.commonAncestorContainer.parentElement;
+        if (ancestorEl && targetEl.contains(ancestorEl)) {
+          const lists = Array.from(ancestorEl.querySelectorAll(tag));
+          for (const candidate of lists) {
+            if (candidate instanceof HTMLElement && range.intersectsNode(candidate)) {
+              return candidate;
+            }
+          }
+        }
+        return null;
+      };
+
+      try {
+        if (styleId === 'none') {
+          if (findClosestList('OL')) {
+            document.execCommand('insertOrderedList');
+          } else if (findClosestList('UL')) {
+            document.execCommand('insertUnorderedList');
+          }
+        } else {
+          let ol = findClosestList('OL');
+          if (!ol) {
+            document.execCommand('insertOrderedList');
+            ol = findClosestList('OL');
+          }
+          if (ol) {
+            ol.setAttribute('data-nb-numbering', styleId);
+            ol.style.listStyleType = '';
+            if (typeof startAt === 'number' && Number.isFinite(startAt) && startAt > 1) {
+              ol.setAttribute('start', String(Math.floor(startAt)));
+            } else {
+              ol.removeAttribute('start');
+            }
+          }
+        }
+      } catch {
+        // Ignore unsupported command
+      }
+
+      saveSelection();
+      syncDomElementToState(targetEl);
+    },
     [restoreSelection, saveSelection, syncDomElementToState]
   );
 
   const handleInsertHtml = useCallback(
     (html: string) => {
+      forceDiscreteUndoNextRef.current = true;
       const safe = sanitizeRichNoteHtml(html);
       const hasMain = hasHtmlRenderableContent(activePage?.htmlContent || '');
       const hasContainers = Boolean(activePage?.noteContainers && activePage.noteContainers.length > 0);
@@ -1392,6 +2304,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleApplyStyleTag = useCallback(
     (styleId: NoteStyleId) => {
+      forceDiscreteUndoNextRef.current = true;
       const editor = restoreSelection();
       const getCurrentBlock = (): HTMLElement | null => {
         if (!editor) return null;
@@ -1478,6 +2391,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [handleInsertHtml, handleInsertInlineTask, restoreSelection]);
 
   const handleDeleteSelectedEditorText = useCallback(() => {
+    forceDiscreteUndoNextRef.current = true;
     const targetEl = restoreSelection();
     try {
       document.execCommand('delete', false);
@@ -1552,6 +2466,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   );
 
   const handleRemoveNoteTag = useCallback(() => {
+    forceDiscreteUndoNextRef.current = true;
     const editor = restoreSelection();
     if (!editor) return;
     const sel = window.getSelection();
@@ -1636,14 +2551,147 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
   }, [restoreSelection, saveSelection, syncDomElementToState]);
 
+  const resolveCanvasCursorPosition = useCallback(
+    (preferredWidth: number): { x: number; y: number; width: number; existingEmptyContainerId?: string } => {
+      const canvasEl = canvasAreaRef.current;
+      const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+      const canvasW = canvasEl ? canvasEl.getBoundingClientRect().width / scale : 780;
+      const clampedWidth = Math.min(preferredWidth, Math.max(140, Math.round(canvasW - 16)));
+
+      // Check if an active empty noteContainer is currently focused at the clicked cursor spot
+      const target = activeEditorTargetRef.current;
+      if (target.type === 'container' && activePage?.noteContainers) {
+        const box = activePage.noteContainers.find((c) => c.id === target.id);
+        if (box) {
+          const domEl = containerElsRef.current[box.id];
+          const isEmpty = !hasHtmlRenderableContent(domEl ? domEl.innerHTML : box.htmlContent);
+          if (isEmpty) {
+            return {
+              x: Math.max(0, Math.min(box.x, Math.max(0, Math.round(canvasW - clampedWidth)))),
+              y: Math.max(0, box.y),
+              width: clampedWidth,
+              existingEmptyContainerId: box.id,
+            };
+          }
+        }
+      }
+
+      // Next: check active selection or savedRange caret coordinates relative to canvas
+      if (canvasEl) {
+        const sel = window.getSelection();
+        const activeRange =
+          sel && sel.rangeCount > 0 && findEditorForNode(sel.getRangeAt(0).commonAncestorContainer)
+            ? sel.getRangeAt(0)
+            : savedRangeRef.current &&
+                findEditorForNode(savedRangeRef.current.commonAncestorContainer)
+              ? savedRangeRef.current
+              : null;
+        if (activeRange) {
+          const canvasRect = canvasEl.getBoundingClientRect();
+          let caretRect = activeRange.getBoundingClientRect();
+          if (
+            caretRect.width === 0 &&
+            caretRect.height === 0 &&
+            caretRect.left === 0 &&
+            caretRect.top === 0
+          ) {
+            const node =
+              activeRange.startContainer instanceof HTMLElement
+                ? activeRange.startContainer
+                : activeRange.startContainer.parentElement;
+            if (node) caretRect = node.getBoundingClientRect();
+          }
+          if (caretRect.left !== 0 || caretRect.top !== 0) {
+            const rawX = Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale));
+            const rawY = Math.max(0, Math.round((caretRect.top - canvasRect.top) / scale));
+            return {
+              x: Math.min(rawX, Math.max(0, Math.round(canvasW - clampedWidth))),
+              y: rawY,
+              width: clampedWidth,
+            };
+          }
+        }
+      }
+
+      // Next: use last recorded canvas click/cursor position (survives OS file-picker blur)
+      if (lastCanvasCursorPosRef.current) {
+        return {
+          x: Math.max(
+            0,
+            Math.min(lastCanvasCursorPosRef.current.x, Math.max(0, Math.round(canvasW - clampedWidth)))
+          ),
+          y: Math.max(0, lastCanvasCursorPosRef.current.y),
+          width: clampedWidth,
+        };
+      }
+
+      // Fallback: place neatly near top-left or below existing flow text
+      const mainHeight =
+        editorRef.current && hasHtmlRenderableContent(activePage?.htmlContent || '')
+          ? editorRef.current.offsetHeight + 16
+          : 20;
+      return {
+        x: 24,
+        y: Math.max(20, Math.round(mainHeight)),
+        width: clampedWidth,
+      };
+    },
+    [
+      activePage?.htmlContent,
+      activePage?.noteContainers,
+      findEditorForNode,
+      hasHtmlRenderableContent,
+      zoomPageWidth,
+      zoomPercent,
+    ]
+  );
+
+  const insertMovableImageAtCursor = useCallback(
+    (src: string, alt: string) => {
+      forceDiscreteUndoNextRef.current = true;
+      const safeHtml = sanitizeRichNoteHtml(
+        `<p><img src="${src}" alt="${escapeHtmlText(alt)}" /></p>`
+      );
+      const pos = resolveCanvasCursorPosition(340);
+      const nowIso = new Date().toISOString();
+      const newId = generateNotebookId('nc');
+      const imageBox: NoteContainer = {
+        id: newId,
+        x: pos.x,
+        y: pos.y,
+        width: pos.width,
+        htmlContent: safeHtml,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      updateActivePage((pg) => {
+        const existing = pg.noteContainers || [];
+        const filtered = pos.existingEmptyContainerId
+          ? existing.filter((c) => c.id !== pos.existingEmptyContainerId)
+          : existing;
+        return {
+          ...pg,
+          noteContainers: [...filtered, imageBox],
+        };
+      });
+
+      externalSyncCounterRef.current += 1;
+      setEditorSyncKey(`img-${externalSyncCounterRef.current}`);
+      setSelectedAttachmentId(null);
+      setFocusedContainerId(newId);
+      activeEditorTargetRef.current = { type: 'container', id: newId };
+      lastCanvasCursorPosRef.current = { x: pos.x, y: pos.y + 40 };
+    },
+    [resolveCanvasCursorPosition, updateActivePage]
+  );
+
   const handleInsertImageFile = useCallback(
     async (file: File) => {
       try {
         const dataUrl = await compressImageFileToDataUrl(file);
-        handleInsertHtml(
-          `<p><img src="${dataUrl}" alt="${escapeHtmlText(file.name)}" /></p>`
-        );
-        onNotify?.('success', 'Imagem inserida', file.name);
+        insertMovableImageAtCursor(dataUrl, file.name);
+        onNotify?.('success', 'Imagem inserida na página', file.name);
       } catch (err) {
         onNotify?.(
           'error',
@@ -1652,14 +2700,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         );
       }
     },
-    [handleInsertHtml, onNotify]
+    [insertMovableImageAtCursor, onNotify]
   );
 
   const handleInsertImageUrl = useCallback(
     (url: string) => {
-      handleInsertHtml(`<p><img src="${escapeHtmlText(url)}" alt="Imagem" /></p>`);
+      insertMovableImageAtCursor(escapeHtmlText(url), 'Imagem');
+      onNotify?.('success', 'Imagem inserida na página');
     },
-    [handleInsertHtml]
+    [insertMovableImageAtCursor, onNotify]
   );
 
   const handleImportSpreadsheet = useCallback(
@@ -1691,6 +2740,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       }
       try {
         const dataUrl = await readFileAsDataUrl(file);
+        forceDiscreteUndoNextRef.current = true;
+        const pos = resolveCanvasCursorPosition(148);
         const att: NotebookAttachment = {
           id: generateNotebookId('att'),
           name: file.name,
@@ -1698,21 +2749,106 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           mimeType: file.type || 'application/octet-stream',
           dataUrl,
           addedAt: new Date().toISOString(),
+          x: pos.x,
+          y: pos.y,
+          width: 148,
         };
-        updateActivePage((pg) => ({
-          ...pg,
-          attachments: [...pg.attachments, att],
-        }));
-        onNotify?.('success', 'Arquivo anexado', file.name);
+        updateActivePage((pg) => {
+          const nextContainers = pos.existingEmptyContainerId
+            ? (pg.noteContainers || []).filter((c) => c.id !== pos.existingEmptyContainerId)
+            : pg.noteContainers;
+          return {
+            ...pg,
+            attachments: [...pg.attachments, att],
+            noteContainers:
+              nextContainers && nextContainers.length > 0 ? nextContainers : undefined,
+          };
+        });
+        setFocusedContainerId(null);
+        setSelectedAttachmentId(att.id);
+        lastCanvasCursorPosRef.current = { x: pos.x + 160, y: pos.y };
+        onNotify?.('success', 'Arquivo inserido na página', file.name);
       } catch {
         onNotify?.('error', 'Falha ao anexar arquivo');
       }
     },
-    [onNotify, updateActivePage]
+    [onNotify, resolveCanvasCursorPosition, updateActivePage]
+  );
+
+  const handleInsertFilePrintout = useCallback(
+    async (file: File) => {
+      try {
+        onNotify?.('info', 'Gerando cópia impressa...', file.name);
+        const printout = await generateFilePrintout(file);
+        const safePrintoutHtml = sanitizeRichNoteHtml(printout.htmlContent);
+        forceDiscreteUndoNextRef.current = true;
+        const pos = resolveCanvasCursorPosition(560);
+        const nowIso = new Date().toISOString();
+
+        let attachedFileItem: NotebookAttachment | null = null;
+        if (file.size <= MAX_ATTACHMENT_BYTES) {
+          const dataUrl = await readFileAsDataUrl(file);
+          attachedFileItem = {
+            id: generateNotebookId('att'),
+            name: file.name,
+            size: file.size,
+            mimeType: file.type || 'application/octet-stream',
+            dataUrl,
+            addedAt: nowIso,
+            x: pos.x,
+            y: pos.y,
+            width: 148,
+          };
+        }
+
+        const printoutId = generateNotebookId('nc');
+        const printoutBox: NoteContainer = {
+          id: printoutId,
+          x: pos.x,
+          y: attachedFileItem ? pos.y + 82 : pos.y,
+          width: pos.width,
+          htmlContent: safePrintoutHtml,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        updateActivePage((pg) => {
+          const existing = pg.noteContainers || [];
+          const filtered = pos.existingEmptyContainerId
+            ? existing.filter((c) => c.id !== pos.existingEmptyContainerId)
+            : existing;
+          return {
+            ...pg,
+            attachments: attachedFileItem ? [...pg.attachments, attachedFileItem] : pg.attachments,
+            noteContainers: [...filtered, printoutBox],
+          };
+        });
+
+        externalSyncCounterRef.current += 1;
+        setEditorSyncKey(`printout-${externalSyncCounterRef.current}`);
+        setSelectedAttachmentId(null);
+        setFocusedContainerId(printoutId);
+        activeEditorTargetRef.current = { type: 'container', id: printoutId };
+        lastCanvasCursorPosRef.current = { x: pos.x, y: printoutBox.y + 60 };
+        onNotify?.(
+          'success',
+          'Cópia impressa inserida na página',
+          `${file.name} (${printout.pageCount} ${printout.pageCount === 1 ? 'página' : 'páginas'})`
+        );
+      } catch (err) {
+        onNotify?.(
+          'error',
+          'Não foi possível gerar a cópia impressa',
+          err instanceof Error ? err.message : undefined
+        );
+      }
+    },
+    [onNotify, resolveCanvasCursorPosition, updateActivePage]
   );
 
   const handleApplyPageTemplate = useCallback(
     (tpl: NotebookPageTemplate) => {
+      forceDiscreteUndoNextRef.current = true;
       const nowIso = new Date().toISOString();
       const newChecklist: ChecklistItem[] = (tpl.checklist || []).map((txt) => ({
         id: generateNotebookId('chk'),
@@ -1777,9 +2913,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const nextEl = e.relatedTarget;
     if (
       nextEl instanceof HTMLElement &&
-      nextEl.closest(
+      (nextEl.closest(
         '[data-nb-keep-container="true"], [aria-label="Formatação rápida de texto selecionado"], [role="menu"], [role="dialog"]'
-      )
+      ) ||
+        nextEl === containerWrapperRefs.current[boxId])
     ) {
       return;
     }
@@ -1805,6 +2942,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleNoteExecCommand = (cmd: string, val?: string) => {
     if (!noteContextMenu) return;
+    forceDiscreteUndoNextRef.current = true;
     const containerEl = containerElsRef.current[noteContextMenu.containerId];
     if (containerEl) {
       containerEl.focus();
@@ -1817,6 +2955,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleNoteTableAction = (action: string, param?: string) => {
     if (!noteContextMenu) return;
+    forceDiscreteUndoNextRef.current = true;
     const containerEl = containerElsRef.current[noteContextMenu.containerId];
     if (!containerEl) return;
     const tableInfo = findActiveTableInElement(containerEl);
@@ -1883,6 +3022,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   };
 
   const handleDeleteSelectionOrContainer = (containerId: string) => {
+    forceDiscreteUndoNextRef.current = true;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && sel.toString().trim()) {
       document.execCommand('delete', false);
@@ -1901,6 +3041,109 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
   };
 
+  const handleDeleteNoteContainer = useCallback(
+    (containerId: string) => {
+      if (isActiveTabLocked) return;
+      forceDiscreteUndoNextRef.current = true;
+      updateActivePage((pg) => {
+        const next = (pg.noteContainers || []).filter((c) => c.id !== containerId);
+        return {
+          ...pg,
+          noteContainers: next.length > 0 ? next : undefined,
+        };
+      });
+      setSelectedContainerId((prev) => (prev === containerId ? null : prev));
+      setFocusedContainerId((prev) => (prev === containerId ? null : prev));
+      setNoteContextMenu((prev) => (prev?.containerId === containerId ? null : prev));
+      setSelectionToolbarRect(null);
+      if (
+        activeEditorTargetRef.current.type === 'container' &&
+        activeEditorTargetRef.current.id === containerId
+      ) {
+        activeEditorTargetRef.current = { type: 'main' };
+      }
+    },
+    [isActiveTabLocked, updateActivePage]
+  );
+
+  useEffect(() => {
+    if (
+      (!selectedContainerId && !selectedAttachmentId) ||
+      !isLoaded ||
+      isActiveTabLocked ||
+      activeRibbon === 'arquivo'
+    ) {
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        sectionDialog ||
+        pageDialog ||
+        isTrashModalOpen ||
+        isPaperSizeModalOpen ||
+        isQuickStickyOpen ||
+        isCustomizeTagsOpen ||
+        isImmersiveReaderOpen ||
+        showPageDetails ||
+        isGlobalSearchOpen
+      ) {
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl) {
+        if (activeEl.closest('[role="dialog"], [role="menu"]')) return;
+        const tag = activeEl.tagName.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || activeEl.isContentEditable) {
+          return;
+        }
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelectedContainerId(null);
+        setSelectedAttachmentId(null);
+        return;
+      }
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (selectedContainerId) {
+          handleDeleteNoteContainer(selectedContainerId);
+        } else if (selectedAttachmentId) {
+          forceDiscreteUndoNextRef.current = true;
+          updateActivePage((pg) => ({
+            ...pg,
+            attachments: pg.attachments.filter((a) => a.id !== selectedAttachmentId),
+          }));
+          setSelectedAttachmentId(null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [
+    activeRibbon,
+    handleDeleteNoteContainer,
+    isActiveTabLocked,
+    isCustomizeTagsOpen,
+    isGlobalSearchOpen,
+    isImmersiveReaderOpen,
+    isLoaded,
+    isPaperSizeModalOpen,
+    isQuickStickyOpen,
+    isTrashModalOpen,
+    pageDialog,
+    sectionDialog,
+    selectedAttachmentId,
+    selectedContainerId,
+    showPageDetails,
+    updateActivePage,
+  ]);
+
   const startContainerInteraction = (
     e: React.PointerEvent<HTMLElement>,
     box: NoteContainer,
@@ -1909,9 +3152,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     e.preventDefault();
     e.stopPropagation();
     setSelectionToolbarRect(null);
+    setSelectedAttachmentId(null);
     setFocusedContainerId(box.id);
+    setSelectedContainerId(box.id);
     activeEditorTargetRef.current = { type: 'container', id: box.id };
+    containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
     setContainerInteraction({
+      kind: 'container',
       mode,
       containerId: box.id,
       startClientX: e.clientX,
@@ -1925,10 +3172,38 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     });
   };
 
+  const startAttachmentDrag = (
+    e: React.PointerEvent<HTMLElement>,
+    att: NotebookAttachment
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectionToolbarRect(null);
+    setFocusedContainerId(null);
+    setSelectedContainerId(null);
+    setSelectedAttachmentId(att.id);
+    const origX = att.x ?? 24;
+    const origY = att.y ?? 20;
+    const origWidth = att.width ?? 148;
+    setContainerInteraction({
+      kind: 'attachment',
+      mode: 'drag',
+      containerId: att.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX,
+      origY,
+      origWidth,
+      x: origX,
+      y: origY,
+      width: origWidth,
+    });
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isActiveTabLocked || containerInteraction) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-note-container-id], .nb-flow-editor')) return;
+    if (target?.closest('[data-note-container-id], [data-canvas-attachment-id], .nb-flow-editor')) return;
 
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && sel.toString().trim()) return;
@@ -1947,6 +3222,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const x = Math.min(rawX, Math.max(0, Math.round(canvasWidth - desiredMinWidth)));
     const width = Math.min(320, Math.max(desiredMinWidth, Math.round(canvasWidth - x - 12)));
     const y = Math.max(0, Math.round(relY - 26));
+
+    lastCanvasCursorPosRef.current = { x, y };
+    setSelectedContainerId(null);
+    setSelectedAttachmentId(null);
 
     const nowIso = new Date().toISOString();
     const newId = generateNotebookId('nc');
@@ -2024,6 +3303,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleSelectTab = (tabId: string) => {
     if (!activeNotebook || tabId === activeNotebook.activeTabId) return;
+    flushPendingAutoPageVersion(0);
     setTabMenuAnchor(null);
     setConfirmDeletePageId(null);
     setUnlockInput('');
@@ -2074,9 +3354,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     onNotify?.('success', edge === 'start' ? 'Seção movida para o início' : 'Seção movida para o fim');
   };
 
+  const isTabLocked = useCallback(
+    (tab: NotebookTab | null | undefined): boolean =>
+      Boolean(tab?.passwordHash && !unlockedTabIds[tab.id]),
+    [unlockedTabIds]
+  );
+
   const handleDuplicateTab = (tabId: string) => {
     const source = activeNotebook?.tabs.find((t) => t.id === tabId);
     if (!source) return;
+    if (isTabLocked(source)) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de copiá-la.'
+      );
+      return;
+    }
     const nowIso = new Date().toISOString();
     const clonedPages: NotebookPage[] = source.pages.map((pg) => ({
       ...pg,
@@ -2112,7 +3406,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const handleMergeTabInto = (sourceTabId: string, targetTabId: string, removeSource: boolean) => {
     if (!targetTabId || sourceTabId === targetTabId) return;
     const source = activeNotebook?.tabs.find((t) => t.id === sourceTabId);
-    if (!source) return;
+    const target = activeNotebook?.tabs.find((t) => t.id === targetTabId);
+    if (!source || !target) return;
+    if (isTabLocked(source) || isTabLocked(target)) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie as seções protegidas antes de mesclá-las.'
+      );
+      return;
+    }
     const nowIso = new Date().toISOString();
     const clonedPages: NotebookPage[] = source.pages.map((pg) => ({
       ...pg,
@@ -2161,49 +3464,95 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
   };
 
-  const handleExportTabHtml = (tab: NotebookTab) => {
-    const safeTabName = escapeHtmlText(tab.name);
-    const pagesHtml = tab.pages
-      .map((pg) => {
-        const t = escapeHtmlText(pg.title || 'Página sem título');
-        const body = sanitizeRichNoteHtml(getCombinedPageHtml(pg));
-        const chk =
-          pg.checklist.length > 0
-            ? `<ul>${pg.checklist
-                .map((c) => `<li>[${c.done ? 'x' : ' '}] ${escapeHtmlText(c.text)}</li>`)
-                .join('')}</ul>`
-            : '';
-        return `<section style="margin-bottom:32px;padding-bottom:24px;border-bottom:1px solid #cbd5e1;"><h2>${t}</h2>${body}${chk}</section>`;
-      })
-      .join('');
+  const handleExportTabFormat = async (
+    tab: NotebookTab,
+    format: ExportFormat,
+    customBaseName?: string
+  ) => {
+    if (!activeNotebook) return;
+    if (isTabLocked(tab)) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de exportá-la.'
+      );
+      return;
+    }
+    setIsExportingSection(true);
+    try {
+      const ctx = {
+        workspace: workspaceRef.current,
+        notebook: activeNotebook,
+        tab,
+        page: tab.pages[0] || activePage || createEmptyPage('Página'),
+        unlockedTabIds,
+      };
+      const { blob, filename } = await buildExportBlobForFormat(
+        'section',
+        format,
+        ctx,
+        customBaseName || tab.name
+      );
 
-    const doc = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8" /><title>${safeTabName}</title><style>body{font-family:system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 16px;color:#1e293b;line-height:1.6}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>Seção: ${safeTabName}</h1>${pagesHtml}</body></html>`;
-    const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `secao-${tab.name.toLowerCase().replace(/[^a-z0-9-_]+/gi, '-')}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setSectionDialog(null);
-    onNotify?.('success', 'Seção exportada (.html)', tab.name);
-  };
+      const pickerWin = window as Window & {
+        showSaveFilePicker?: (opts: {
+          suggestedName?: string;
+        }) => Promise<{
+          createWritable: () => Promise<{
+            write: (data: Blob) => Promise<void>;
+            close: () => Promise<void>;
+          }>;
+        }>;
+      };
 
-  const handleExportTabJson = (tab: NotebookTab) => {
-    const json = exportSectionBackupJson(tab);
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `secao-${tab.name.toLowerCase().replace(/[^a-z0-9-_]+/gi, '-')}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setSectionDialog(null);
-    onNotify?.('success', 'Backup da seção exportado (.json)', tab.name);
+      let savedViaPicker = false;
+      if (typeof pickerWin.showSaveFilePicker === 'function') {
+        try {
+          const handle = await pickerWin.showSaveFilePicker({ suggestedName: filename });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedViaPicker = true;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
+          // Fallback to browser download when picker is restricted inside iframe
+        }
+      }
+
+      if (!savedViaPicker) {
+        downloadBlob(blob, filename);
+      }
+
+      setSectionDialog(null);
+      onNotify?.('success', 'Seção exportada com sucesso', filename);
+    } catch (err) {
+      onNotify?.(
+        'error',
+        'Erro ao exportar seção',
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setIsExportingSection(false);
+    }
   };
 
   const handleSaveSectionPassword = async (tabId: string) => {
     setPasswordError('');
+    const targetTab = activeNotebook?.tabs.find((t) => t.id === tabId);
+    if (!targetTab) return;
+    if (targetTab.passwordHash) {
+      if (!currentPasswordDraft) {
+        setPasswordError('Informe a senha atual para alterar a proteção.');
+        return;
+      }
+      const validCurrent = await verifySectionPassword(currentPasswordDraft, targetTab.passwordHash);
+      if (!validCurrent) {
+        setPasswordError('A senha atual informada está incorreta.');
+        return;
+      }
+    }
     if (!passwordDraft.trim()) {
       setPasswordError('Informe uma senha para proteger a seção.');
       return;
@@ -2212,23 +3561,39 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       setPasswordError('A confirmação da senha não confere.');
       return;
     }
-    const hash = await hashSectionPassword(passwordDraft);
+    const hash = await createSectionPasswordHash(passwordDraft);
     updateActiveNotebook((nb) => ({
       ...nb,
       tabs: nb.tabs.map((t) => (t.id === tabId ? { ...t, passwordHash: hash } : t)),
     }));
     setUnlockedTabIds((prev) => ({ ...prev, [tabId]: true }));
+    setCurrentPasswordDraft('');
     setPasswordDraft('');
     setPasswordConfirmDraft('');
     setSectionDialog(null);
     onNotify?.('success', 'Seção protegida por senha');
   };
 
-  const handleRemoveSectionPassword = (tabId: string) => {
+  const handleRemoveSectionPassword = async (tabId: string) => {
+    setPasswordError('');
+    const targetTab = activeNotebook?.tabs.find((t) => t.id === tabId);
+    if (!targetTab?.passwordHash) return;
+    if (!currentPasswordDraft) {
+      setPasswordError('Informe a senha atual para remover a proteção.');
+      return;
+    }
+    const validCurrent = await verifySectionPassword(currentPasswordDraft, targetTab.passwordHash);
+    if (!validCurrent) {
+      setPasswordError('A senha atual informada está incorreta.');
+      return;
+    }
     updateActiveNotebook((nb) => ({
       ...nb,
       tabs: nb.tabs.map((t) => (t.id === tabId ? { ...t, passwordHash: undefined } : t)),
     }));
+    setCurrentPasswordDraft('');
+    setPasswordDraft('');
+    setPasswordConfirmDraft('');
     setSectionDialog(null);
     onNotify?.('info', 'Proteção por senha removida');
   };
@@ -2236,11 +3601,24 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const handleUnlockTabSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTab?.passwordHash) return;
-    const hash = await hashSectionPassword(unlockInput);
-    if (hash === activeTab.passwordHash) {
-      setUnlockedTabIds((prev) => ({ ...prev, [activeTab.id]: true }));
+    const valid = await verifySectionPassword(unlockInput, activeTab.passwordHash);
+    if (valid) {
+      const targetTabId = activeTab.id;
+      const shouldUpgradeHash = isLegacySectionPasswordHash(activeTab.passwordHash);
+      const plainPassword = unlockInput;
+      setUnlockedTabIds((prev) => ({ ...prev, [targetTabId]: true }));
       setUnlockInput('');
       setUnlockError('');
+      if (shouldUpgradeHash) {
+        void createSectionPasswordHash(plainPassword).then((upgradedHash) => {
+          updateActiveNotebook((nb) => ({
+            ...nb,
+            tabs: nb.tabs.map((t) =>
+              t.id === targetTabId ? { ...t, passwordHash: upgradedHash } : t
+            ),
+          }));
+        });
+      }
     } else {
       setUnlockError('Senha incorreta.');
     }
@@ -2248,6 +3626,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleDeleteTab = (tabId: string) => {
     if (!activeNotebook || activeNotebook.tabs.length <= 1) return;
+    const targetTab = activeNotebook.tabs.find((t) => t.id === tabId);
+    if (isTabLocked(targetTab)) {
+      onNotify?.(
+        'warning',
+        'Seção protegida por senha',
+        'Desbloqueie a seção antes de excluí-la.'
+      );
+      return;
+    }
     updateActiveNotebook((nb) => {
       const remaining = nb.tabs.filter((t) => t.id !== tabId);
       const nextActiveTabId =
@@ -2325,23 +3712,25 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const handleSelectPage = (tabId: string, pageId: string) => {
     setConfirmDeletePageId(null);
     setPageMenuAnchor(null);
+    if (autoVersionTimerRef.current !== null) {
+      window.clearTimeout(autoVersionTimerRef.current);
+      autoVersionTimerRef.current = null;
+    }
+    const hadPendingEditPageId = pendingAutoVersionPageIdRef.current;
+    pendingAutoVersionPageIdRef.current = null;
+
     const nowIso = new Date().toISOString();
     updateActiveNotebook((nb) => ({
       ...nb,
       activeTabId: tabId,
       tabs: nb.tabs.map((t) => {
-        // Snapshot current active page before switching away if it has content and history is active
+        // Auto-snapshot current active page before switching away if it was edited and history is active
         const withSnapshot =
           t.id === nb.activeTabId && !nb.historyDisabled
             ? t.pages.map((p) => {
                 if (p.id !== t.activePageId || p.id === pageId) return p;
-                const combined = getCombinedPageHtml(p);
-                const hasContent = Boolean(
-                  p.title.trim() ||
-                    stripHtmlToPlainText(combined) ||
-                    /<(img|table|hr|input)\b/i.test(combined)
-                );
-                if (!hasContent) return p;
+                if (hadPendingEditPageId !== p.id) return p;
+                if (!hasPageSnapshotContent(p)) return p;
                 const nextVersions = createPageVersionSnapshot(p, nowIso, authorDisplayName);
                 return nextVersions === p.versions ? p : { ...p, versions: nextVersions };
               })
@@ -2666,6 +4055,38 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     );
   };
 
+  useEffect(() => {
+    if (!panelResizeDrag) return;
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onPointerMove = (ev: PointerEvent) => {
+      const dx = panelResizeDrag.startClientX - ev.clientX;
+      const nextWidth = Math.min(
+        PANEL_WIDTH_MAX,
+        Math.max(PANEL_WIDTH_MIN, Math.round(panelResizeDrag.startWidth + dx))
+      );
+      setPagesPanelWidth(nextWidth);
+    };
+
+    const onPointerUp = () => {
+      setPanelResizeDrag(null);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [panelResizeDrag]);
+
   const handleToggleUnreadPage = useCallback(
     (pageId: string) => {
       updateActiveNotebook((nb) => ({
@@ -2685,31 +4106,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [updateActiveNotebook]
   );
 
-  const handleSaveManualPageVersion = (pageId: string) => {
-    const nowIso = new Date().toISOString();
-    updateActiveNotebook((nb) => ({
-      ...nb,
-      tabs: nb.tabs.map((t) =>
-        t.id === nb.activeTabId
-          ? {
-              ...t,
-              pages: t.pages.map((p) =>
-                p.id === pageId
-                  ? {
-                      ...p,
-                      versions: createPageVersionSnapshot(p, nowIso, authorDisplayName),
-                      updatedAt: nowIso,
-                    }
-                  : p
-              ),
-            }
-          : t
-      ),
-    }));
-    onNotify?.('success', 'Versão da página salva no histórico');
-  };
-
   const handleRestorePageVersion = (pageId: string, versionId: string) => {
+    forceDiscreteUndoNextRef.current = true;
+    if (autoVersionTimerRef.current !== null) {
+      window.clearTimeout(autoVersionTimerRef.current);
+      autoVersionTimerRef.current = null;
+    }
+    pendingAutoVersionPageIdRef.current = null;
     const nowIso = new Date().toISOString();
     updateActiveNotebook((nb) => ({
       ...nb,
@@ -2721,12 +4124,21 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             if (p.id !== pageId) return p;
             const targetVersion = p.versions?.find((v) => v.id === versionId);
             if (!targetVersion) return p;
-            const backedUpVersions = createPageVersionSnapshot(p, nowIso, authorDisplayName);
+            const backedUpVersions = nb.historyDisabled
+              ? p.versions
+              : createPageVersionSnapshot(p, nowIso, authorDisplayName);
+            const restoredContainers = targetVersion.noteContainers?.map((c) => ({ ...c }));
+            prevPageContentRef.current = {
+              pageId: p.id,
+              title: targetVersion.title,
+              htmlContent: targetVersion.htmlContent,
+              noteContainers: restoredContainers,
+            };
             return {
               ...p,
               title: targetVersion.title,
               htmlContent: targetVersion.htmlContent,
-              noteContainers: targetVersion.noteContainers?.map((c) => ({ ...c })),
+              noteContainers: restoredContainers,
               versions: backedUpVersions,
               updatedAt: nowIso,
             };
@@ -2775,10 +4187,29 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   };
 
   // ---------- Histórico Ribbon Handlers ----------
-  const handleClearActivePageVersions = () => {
-    if (!activePage) return;
-    updateActivePage((pg) => ({ ...pg, versions: undefined }));
-    onNotify?.('info', 'Versões anteriores desta página removidas');
+  const handleClearSectionVersions = () => {
+    if (!activeTab || isActiveTabLocked) return;
+    if (autoVersionTimerRef.current !== null) {
+      window.clearTimeout(autoVersionTimerRef.current);
+      autoVersionTimerRef.current = null;
+    }
+    pendingAutoVersionPageIdRef.current = null;
+    updateActiveNotebook((nb) => ({
+      ...nb,
+      tabs: nb.tabs.map((t) => (t.id === activeTab.id ? clearVersionsInTab(t) : t)),
+    }));
+    onNotify?.('info', 'Todas as versões da seção foram excluídas');
+  };
+
+  const handleClearNotebookVersions = () => {
+    if (!activeNotebook) return;
+    if (autoVersionTimerRef.current !== null) {
+      window.clearTimeout(autoVersionTimerRef.current);
+      autoVersionTimerRef.current = null;
+    }
+    pendingAutoVersionPageIdRef.current = null;
+    updateActiveNotebook((nb) => clearVersionsInNotebook(nb, unlockedTabIds));
+    onNotify?.('info', 'Todas as versões do bloco de anotações foram excluídas');
   };
 
   const handleRestoreTrashedPage = (trashedId: string) => {
@@ -2867,29 +4298,198 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     onNotify?.('success', `"${word}" adicionada ao dicionário`);
   };
 
-  const handleApplySpellReplacement = (wrong: string, right: string) => {
+  const handleReviewSpellStateChange = useCallback(
+    (issues: SpellIssue[], activeIssue: SpellIssue | null) => {
+      setPanelSpellState({ issues, activeIssue });
+    },
+    []
+  );
+
+  const livePagePlainText = useMemo(
+    () =>
+      activePage
+        ? `${activePage.title}\n${stripHtmlToPlainText(getCombinedPageHtml(activePage))}`
+        : '',
+    [activePage]
+  );
+
+  // Live background spellcheck so misspelled words (e.g. "Apilido") receive red wavy underlines immediately
+  useEffect(() => {
+    if (reviewPanel?.mode === 'spell') return;
+
+    const instant = scanTextForSpellIssues(
+      livePagePlainText,
+      viewPrefs.spellLanguage,
+      viewPrefs.customDictionary
+    );
+    setBgSpellIssues(instant);
+
+    if (!livePagePlainText.trim()) return;
+
+    const controller = new AbortController();
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void checkSpellingWithFallback(
+        livePagePlainText,
+        viewPrefs.spellLanguage,
+        viewPrefs.customDictionary,
+        controller.signal
+      )
+        .then((res) => {
+          if (!active || controller.signal.aborted) return;
+          setBgSpellIssues(res.issues);
+        })
+        .catch(() => {
+          // Offline instant scan already applied
+        });
+    }, 600);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    livePagePlainText,
+    viewPrefs.spellLanguage,
+    viewPrefs.customDictionary,
+    reviewPanel?.mode,
+  ]);
+
+  // Paint red wavy underlines using CSS Custom Highlight API without mutating editor DOM
+  useEffect(() => {
+    const cssAny = typeof CSS !== 'undefined' ? (CSS as unknown as { highlights?: Map<string, unknown> }) : null;
+    const HighlightCtor =
+      typeof window !== 'undefined'
+        ? (window as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight
+        : undefined;
+
+    if (!cssAny?.highlights || !HighlightCtor) return;
+
+    const activeIssues =
+      reviewPanel?.mode === 'spell' && panelSpellState ? panelSpellState.issues : bgSpellIssues;
+    const focusedIssue =
+      reviewPanel?.mode === 'spell' && panelSpellState ? panelSpellState.activeIssue : null;
+
     const editors = getAllMountedEditorsOrdered();
-    for (const el of editors) {
-      if (replaceTextInDom(el, wrong, right, false)) {
-        syncDomElementToState(el);
+    if (editors.length === 0 || activeIssues.length === 0) {
+      cssAny.highlights.delete('nb-spell-error');
+      cssAny.highlights.delete('nb-spell-active');
+      return;
+    }
+
+    const seenWords = new Set<string>();
+    const errorRanges: Range[] = [];
+    for (const issue of activeIssues) {
+      const key = issue.word.toLowerCase();
+      if (seenWords.has(key)) continue;
+      seenWords.add(key);
+      errorRanges.push(...collectSpellHighlightRanges(editors, issue.word));
+    }
+
+    if (errorRanges.length > 0) {
+      cssAny.highlights.set('nb-spell-error', new HighlightCtor(...errorRanges));
+    } else {
+      cssAny.highlights.delete('nb-spell-error');
+    }
+
+    if (focusedIssue) {
+      const activeRanges = collectSpellHighlightRanges(editors, focusedIssue.word);
+      if (activeRanges.length > 0) {
+        cssAny.highlights.set('nb-spell-active', new HighlightCtor(...activeRanges));
+      } else {
+        cssAny.highlights.delete('nb-spell-active');
+      }
+    } else {
+      cssAny.highlights.delete('nb-spell-active');
+    }
+
+    return () => {
+      cssAny.highlights?.delete('nb-spell-error');
+      cssAny.highlights?.delete('nb-spell-active');
+    };
+  }, [
+    activePage?.id,
+    activePage?.htmlContent,
+    activePage?.noteContainers,
+    reviewPanel?.mode,
+    panelSpellState,
+    bgSpellIssues,
+  ]);
+
+  const handleApplySpellReplacement = (
+    wrong: string,
+    right: string,
+    replaceAll = false
+  ) => {
+    if (!activePage) return;
+    let anyChanged = false;
+
+    // 1. Check page title first (mirrors top-to-bottom scanning order)
+    const titleRes = replaceTextInString(activePage.title, wrong, right, replaceAll);
+    if (titleRes.changed) {
+      updateActivePage((pg) => ({ ...pg, title: titleRes.next }));
+      anyChanged = true;
+      if (!replaceAll) {
         onNotify?.('success', 'Correção aplicada', `${wrong} → ${right}`);
         return;
       }
     }
+
+    // 2. Check main flow editor and free-form note containers
+    const editors = getAllMountedEditorsOrdered();
+    const touched = new Set<HTMLDivElement>();
+    for (const el of editors) {
+      if (replaceTextInDom(el, wrong, right, replaceAll)) {
+        touched.add(el);
+        anyChanged = true;
+        if (!replaceAll) {
+          syncDomElementToState(el);
+          onNotify?.('success', 'Correção aplicada', `${wrong} → ${right}`);
+          return;
+        }
+      }
+    }
+
+    if (anyChanged) {
+      touched.forEach((el) => syncDomElementToState(el));
+      onNotify?.(
+        'success',
+        replaceAll ? 'Todas as ocorrências corrigidas' : 'Correção aplicada',
+        `${wrong} → ${right}`
+      );
+    }
   };
 
   const handleApplyAllSpellFixes = (issues: SpellIssue[]) => {
+    if (!activePage || issues.length === 0) return;
     const editors = getAllMountedEditorsOrdered();
-    if (editors.length === 0 || issues.length === 0) return;
     let applied = 0;
+    let nextTitle = activePage.title;
+    let titleChanged = false;
     const touched = new Set<HTMLDivElement>();
+
     for (const issue of issues) {
+      const replacement = issue.suggestions[0]?.word || issue.suggestion;
+      if (!replacement) continue;
+
+      const titleRes = replaceTextInString(nextTitle, issue.word, replacement, true);
+      if (titleRes.changed) {
+        nextTitle = titleRes.next;
+        titleChanged = true;
+        applied += 1;
+      }
+
       for (const el of editors) {
-        if (replaceTextInDom(el, issue.word, issue.suggestion, true)) {
+        if (replaceTextInDom(el, issue.word, replacement, true)) {
           applied += 1;
           touched.add(el);
         }
       }
+    }
+
+    if (titleChanged) {
+      updateActivePage((pg) => ({ ...pg, title: nextTitle }));
     }
     if (applied > 0) {
       touched.forEach((el) => syncDomElementToState(el));
@@ -3126,46 +4726,66 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     onNotify?.('success', 'Lembrete agendado', rem.title);
   };
 
-  const handleCompleteReminder = (id: string) => {
+  const handleCompleteReminder = (id: string, targetNotebookId?: string) => {
     const nowIso = new Date().toISOString();
-    updateActiveNotebook((nb) => {
-      const target = nb.reminders.find((r) => r.id === id);
-      const nextReminders = nb.reminders.map((r) =>
-        r.id === id ? { ...r, completed: true, completedAt: nowIso } : r
-      );
+    const nbIdToUpdate = targetNotebookId || activeNotebook?.id;
+    if (!nbIdToUpdate) return;
+    setWorkspace((prev) => ({
+      ...prev,
+      notebooks: prev.notebooks.map((nb) => {
+        if (nb.id !== nbIdToUpdate) return nb;
+        const target = nb.reminders.find((r) => r.id === id);
+        const nextReminders = nb.reminders.map((r) =>
+          r.id === id ? { ...r, completed: true, completedAt: nowIso } : r
+        );
 
-      if (target && target.repeat !== 'none') {
-        const nextDue = computeNextReminderDueAt(target.dueAt, target.repeat);
-        if (nextDue) {
-          nextReminders.push({
-            ...target,
-            id: generateNotebookId('rem'),
-            dueAt: nextDue,
-            completed: false,
-            completedAt: undefined,
-            firedAt: undefined,
-            createdAt: nowIso,
-          });
+        if (target && target.repeat !== 'none') {
+          const nextDue = computeNextReminderDueAt(target.dueAt, target.repeat);
+          if (nextDue) {
+            nextReminders.push({
+              ...target,
+              id: generateNotebookId('rem'),
+              dueAt: nextDue,
+              completed: false,
+              completedAt: undefined,
+              firedAt: undefined,
+              createdAt: nowIso,
+            });
+          }
         }
-      }
 
-      return { ...nb, reminders: nextReminders };
-    });
+        return { ...nb, reminders: nextReminders, updatedAt: nowIso };
+      }),
+      updatedAt: nowIso,
+    }));
+    emitReminderDismissed(id);
   };
 
-  const handleSnoozeReminder = (id: string, minutes: number) => {
-    updateActiveNotebook((nb) => ({
-      ...nb,
-      reminders: nb.reminders.map((r) => {
-        if (r.id !== id) return r;
-        const baseMs = Math.max(Date.now(), new Date(r.dueAt).getTime());
+  const handleSnoozeReminder = (id: string, minutes: number, targetNotebookId?: string) => {
+    const nowIso = new Date().toISOString();
+    const nbIdToUpdate = targetNotebookId || activeNotebook?.id;
+    if (!nbIdToUpdate) return;
+    setWorkspace((prev) => ({
+      ...prev,
+      notebooks: prev.notebooks.map((nb) => {
+        if (nb.id !== nbIdToUpdate) return nb;
         return {
-          ...r,
-          dueAt: new Date(baseMs + minutes * 60_000).toISOString(),
-          firedAt: undefined,
+          ...nb,
+          reminders: nb.reminders.map((r) => {
+            if (r.id !== id) return r;
+            const baseMs = Math.max(Date.now(), new Date(r.dueAt).getTime());
+            return {
+              ...r,
+              dueAt: new Date(baseMs + minutes * 60_000).toISOString(),
+              firedAt: undefined,
+            };
+          }),
+          updatedAt: nowIso,
         };
       }),
+      updatedAt: nowIso,
     }));
+    emitReminderDismissed(id, { clearFired: true });
     onNotify?.('info', `Lembrete adiado em ${minutes} minutos`);
   };
 
@@ -3174,6 +4794,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       ...nb,
       reminders: nb.reminders.filter((r) => r.id !== id),
     }));
+    emitReminderDismissed(id, { clearFired: true });
   };
 
   // Export / Import / Copy
@@ -3191,8 +4812,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleImportBackup = async (file: File, mode: 'replace' | 'merge' = 'replace') => {
     try {
-      const text = await file.text();
-      const imported = importBackupToWorkspace(text);
+      let text = '';
+      if (file.name.toLowerCase().endsWith('.onepkg')) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        text = extractZipEntryText(bytes, 'manifest.json') || '';
+      } else {
+        text = await file.text();
+      }
+      const imported = text ? importBackupToWorkspace(text) : null;
       if (!imported) {
         onNotify?.('error', 'Arquivo de backup inválido');
         return;
@@ -3218,6 +4845,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         return;
       }
       setWorkspace(imported);
+      pageUndoBucketsRef.current = {};
+      lastRecordedPageHistoryRef.current = null;
       externalSyncCounterRef.current += 1;
       setEditorSyncKey(`imp-${externalSyncCounterRef.current}`);
       onNotify?.('success', 'Cadernos restaurados com sucesso');
@@ -3244,13 +4873,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Preserve explicit array order so "Mover Para Cima" / "Mover para Baixo" behave deterministically
   const sortedPages = useMemo(() => activeTab?.pages || [], [activeTab]);
 
-  // OneNote page keyboard shortcuts (Ctrl+Alt+M, Ctrl+O, Ctrl+Q)
+  // OneNote page & format painter keyboard shortcuts (Ctrl+Alt+M, Ctrl+Alt+C, Ctrl+Alt+V, Ctrl+O, Ctrl+Q)
   const shortcutsRef = useRef({
     activePageId: activePage?.id,
     canRun: Boolean(isLoaded && activeNotebook && activeTab && activePage && !isActiveTabLocked),
     onMoveCopy: openMoveCopyPageModal,
     onNewPage: handleAddPageBelow,
     onToggleUnread: handleToggleUnreadPage,
+    onCopyFormat: handleCopyFormatShortcut,
+    onPasteFormat: () => handleApplyFormatPainterIfActive(),
   });
   shortcutsRef.current = {
     activePageId: activePage?.id,
@@ -3258,6 +4889,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     onMoveCopy: openMoveCopyPageModal,
     onNewPage: handleAddPageBelow,
     onToggleUnread: handleToggleUnreadPage,
+    onCopyFormat: handleCopyFormatShortcut,
+    onPasteFormat: () => handleApplyFormatPainterIfActive(),
   };
 
   useEffect(() => {
@@ -3268,6 +4901,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       if (e.ctrlKey && e.altKey && !e.shiftKey && key === 'm') {
         e.preventDefault();
         s.onMoveCopy(s.activePageId);
+      } else if (e.ctrlKey && e.altKey && !e.shiftKey && key === 'c') {
+        e.preventDefault();
+        s.onCopyFormat();
+      } else if (e.ctrlKey && e.altKey && !e.shiftKey && key === 'v') {
+        if (formatPainterRef.current) {
+          e.preventDefault();
+          s.onPasteFormat();
+        }
       } else if (e.ctrlKey && !e.altKey && !e.shiftKey && key === 'o') {
         e.preventDefault();
         s.onNewPage(s.activePageId);
@@ -3338,14 +4979,39 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [activeNotebook, unlockedTabIds]
   );
 
+  const sectionVersionCount = useMemo(
+    () => (isActiveTabLocked ? 0 : countTabPageVersions(activeTab)),
+    [activeTab, isActiveTabLocked]
+  );
+
+  const notebookVersionCount = useMemo(
+    () => countNotebookPageVersions(activeNotebook, unlockedTabIds),
+    [activeNotebook, unlockedTabIds]
+  );
+
   const activePageSurfaceBg = useMemo(
     () => getPageSurfaceColor(activePage?.pageColor, isDarkResolved),
     [activePage?.pageColor, isDarkResolved]
   );
 
-  const activeRuleLinesStyle = useMemo(
+  const hasRuledMarginLine = useMemo(
+    () => isRuledMarginLineActive(activePage?.ruleLines, activePage?.ruleLineColor),
+    [activePage?.ruleLines, activePage?.ruleLineColor]
+  );
+
+  const activeRuleMarginStyle = useMemo(
     () =>
-      getRuleLinesBackgroundStyle(
+      getRuleLinesMarginBackgroundStyle(
+        activePage?.ruleLines,
+        activePage?.ruleLineColor,
+        isDarkResolved
+      ),
+    [activePage?.ruleLines, activePage?.ruleLineColor, isDarkResolved]
+  );
+
+  const activeRuleBodyStyle = useMemo(
+    () =>
+      getRuleLinesBodyBackgroundStyle(
         activePage?.ruleLines,
         activePage?.ruleLineColor,
         isDarkResolved
@@ -3362,10 +5028,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     <div
       className={
         isFullPageMode
-          ? 'fixed inset-0 z-40 bg-white dark:bg-[#111927] flex flex-col overflow-hidden'
+          ? 'fixed inset-0 z-50 bg-white dark:bg-[#111927] flex flex-col overflow-hidden'
           : isDockedMode
-          ? 'max-w-[780px] mx-auto bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden'
-          : 'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden'
+          ? 'max-w-[780px] mx-auto bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
+          : 'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
       }
     >
       {isFullPageMode && (
@@ -3401,7 +5067,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       {/* BasisNote Ribbon */}
       {(!isFullPageMode || keepAlwaysVisible) && (
-        <div data-nb-keep-container="true" className="shrink-0">
+        <div data-nb-keep-container="true" className="relative z-30 shrink-0">
           <NotebookRibbon
             notebookTitle={activeNotebook?.title || 'Sem caderno ativo'}
           notebooks={workspace.notebooks}
@@ -3429,6 +5095,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             }
             previousRibbonRef.current = sec;
             setActiveRibbon(sec);
+            if (sec === 'historico') {
+              flushPendingAutoPageVersion(0);
+            }
             if (sec === 'lembretes') {
               setIsRemindersOpen((prev) => !prev || activeRibbon !== 'lembretes');
             }
@@ -3441,6 +5110,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           saveStatus={saveStatus}
           cloudStatus={cloudStatus}
           onExecCommand={handleExecCommand}
+          formatPainterMode={formatPainter?.mode ?? 'off'}
+          onActivateFormatPainter={handleActivateFormatPainter}
+          onApplyBulletStyle={handleApplyBulletStyle}
+          onApplyNumberingStyle={handleApplyNumberingStyle}
           onInsertHtml={handleInsertHtml}
           onApplyStyleTag={handleApplyStyleTag}
           onInsertInlineTask={handleInsertInlineTask}
@@ -3451,6 +5124,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           personAName={tagPrefs.personAName}
           personBName={tagPrefs.personBName}
           onAttachFile={(f) => void handleAttachFile(f)}
+          onInsertFilePrintout={(f) => void handleInsertFilePrintout(f)}
           onImportSpreadsheet={(f) => void handleImportSpreadsheet(f)}
           onInsertImageFile={(f) => void handleInsertImageFile(f)}
           onInsertImageUrl={handleInsertImageUrl}
@@ -3467,6 +5141,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           onShowPageDetails={() => setShowPageDetails(true)}
           // Histórico
           activePageVersionCount={activePage?.versions?.length || 0}
+          sectionVersionCount={sectionVersionCount}
+          notebookVersionCount={notebookVersionCount}
           activePageIsUnread={Boolean(activePage?.isUnread)}
           unreadCount={unreadCount}
           trashedPageCount={activeNotebook?.trashedPages?.length || 0}
@@ -3475,13 +5151,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           showUnreadHighlights={viewPrefs.showUnreadHighlights}
           onOpenPageVersions={() => {
             if (!activePage) return;
+            flushPendingAutoPageVersion(0);
             setSelectedVersionId(activePage.versions?.[0]?.id || null);
             setPageDialog({ type: 'versions', pageId: activePage.id });
           }}
-          onSavePageVersionNow={() => {
-            if (activePage) handleSaveManualPageVersion(activePage.id);
-          }}
-          onClearPageVersions={handleClearActivePageVersions}
+          onPreparePageVersionsMenu={() => flushPendingAutoPageVersion(0)}
+          onClearSectionVersions={handleClearSectionVersions}
+          onClearNotebookVersions={handleClearNotebookVersions}
           onOpenNotebookTrash={() => setIsTrashModalOpen(true)}
           onEmptyNotebookTrash={handleEmptyNotebookTrash}
           onToggleHistoryDisabled={handleToggleHistoryDisabled}
@@ -3590,25 +5266,36 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       )}
 
       {activeRibbon === 'arquivo' ? (
-        <FileBackstageView
-          workspace={workspace}
-          activeNotebook={activeNotebook}
-          activeTab={activeTab}
-          activePage={activePage}
-          userEmail={userEmail}
-          userKey={userKey}
-          onClose={() => setActiveRibbon(previousRibbonRef.current || 'inicio')}
-          onSelectNotebook={handleSelectNotebook}
-          onCreateNotebook={handleCreateNotebook}
-          onDuplicateNotebookCopy={handleDuplicateNotebookCopy}
-          onRenameNotebook={handleRenameNotebook}
-          onRestoreNotebook={handleRestoreNotebook}
-          onPermanentDeleteNotebook={handlePermanentDeleteNotebook}
-          onImportBackup={handleImportBackup}
-          onExportFullBackup={handleExportBackup}
-          onOpenCustomizeTags={() => setIsCustomizeTagsOpen(true)}
-          onNotify={onNotify}
-        />
+        <div key="arquivo-backstage" className="nb-backstage-enter">
+          <React.Suspense
+            fallback={
+              <div className="min-h-[420px] flex items-center justify-center bg-[#F8FAFC] dark:bg-[#111927] text-xs text-slate-500 dark:text-slate-400">
+                Carregando painel de Arquivo...
+              </div>
+            }
+          >
+            <FileBackstageView
+              workspace={workspace}
+              activeNotebook={activeNotebook}
+              activeTab={activeTab}
+              activePage={activePage}
+              unlockedTabIds={unlockedTabIds}
+              userEmail={userEmail}
+              userKey={userKey}
+              onClose={() => setActiveRibbon(previousRibbonRef.current || 'inicio')}
+              onSelectNotebook={handleSelectNotebook}
+              onCreateNotebook={handleCreateNotebook}
+              onDuplicateNotebookCopy={handleDuplicateNotebookCopy}
+              onRenameNotebook={handleRenameNotebook}
+              onRestoreNotebook={handleRestoreNotebook}
+              onPermanentDeleteNotebook={handlePermanentDeleteNotebook}
+              onImportBackup={handleImportBackup}
+              onExportFullBackup={handleExportBackup}
+              onOpenCustomizeTags={() => setIsCustomizeTagsOpen(true)}
+              onNotify={onNotify}
+            />
+          </React.Suspense>
+        </div>
       ) : !activeNotebook || !activeTab || !activePage ? (
         <div className="p-8 min-h-[420px] bg-[#F8FAFC] dark:bg-[#111927] flex items-center justify-center">
           <div className="w-full max-w-lg bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-sm p-6 space-y-5">
@@ -3709,7 +5396,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       {viewPrefs.tabsLayout === 'horizontal' && (
       <div
         ref={tabsBarRef}
-        className="px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto"
+        className="relative z-[1] px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto"
         style={{ borderBottomColor: activeColor.bg }}
       >
         {activeNotebook.tabs.map((tab) => {
@@ -3992,18 +5679,18 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         </div>
       ) : (
       <div
-        className={`flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-[#E0E4EC] dark:divide-[#233046] ${
-          isFullPageMode ? 'flex-1 min-h-0 overflow-hidden' : 'min-h-[540px]'
+        className={`relative z-0 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-[#002849] dark:divide-[#CBD5E1] ${
+          isFullPageMode ? 'flex-1 min-h-0 overflow-hidden' : 'min-h-[540px] rounded-b-[7px] overflow-hidden'
         }`}
       >
         {/* Optional Vertical Tabs Column ("Guias Layout -> Guias Verticais") */}
         {viewPrefs.tabsLayout === 'vertical' && (
           <aside
             aria-label="Seções verticais"
-            className="w-full lg:w-52 shrink-0 bg-[#F1F5F9] dark:bg-[#0D1524] p-2.5 flex flex-col gap-1.5 overflow-y-auto"
+            className="w-full lg:w-52 shrink-0 bg-[#003865] dark:bg-[#E8EEF5] p-2.5 flex flex-col gap-1.5 overflow-y-auto"
           >
-            <div className="flex items-center justify-between px-1 pb-1 border-b border-[#E0E4EC] dark:border-[#233046]">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between px-1 pb-1 border-b border-white/15 dark:border-[#CBD5E1]">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-white/75 dark:text-slate-600">
                 Seções ({activeNotebook.tabs.length})
               </span>
               <button
@@ -4012,7 +5699,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 onClick={handleAddTab}
                 title="Criar nova aba de anotações"
                 aria-label="Criar nova aba de anotações"
-                className="p-1 rounded bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] text-[#003865] dark:text-[#7CC4FF] hover:bg-[#EFF5FF] !opacity-100"
+                className="p-1 rounded bg-white/15 dark:bg-white border border-white/30 dark:border-[#CBD5E1] text-white dark:text-[#003865] hover:bg-white/25 dark:hover:bg-[#EFF5FF] !opacity-100"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -4079,14 +5766,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           className="flex-1 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto"
           style={{
             backgroundColor: activePageSurfaceBg,
-            ...activeRuleLinesStyle,
           }}
         >
           <div
-            className={`p-6 flex-1 flex flex-col gap-4 ${
+            className={`relative p-6 flex-1 flex flex-col gap-4 ${
               activePaperConfig?.maxWidthPx ? 'mx-auto w-full' : ''
             }`}
             style={{
+              ...activeRuleMarginStyle,
               maxWidth: activePaperConfig?.maxWidthPx
                 ? `${activePaperConfig.maxWidthPx}px`
                 : undefined,
@@ -4095,11 +5782,17 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           >
             {/* Page Title + Date/Time line (hidden when Ocultar Título da Página is enabled) */}
             {!activePage.hideTitle && (
-              <div className="max-w-3xl space-y-1">
+              <div className={`max-w-3xl space-y-1 ${hasRuledMarginLine ? 'pl-6' : ''}`}>
                 <input
                   ref={pageTitleInputRef}
                   type="text"
+                  spellCheck
+                  lang={viewPrefs.spellLanguage}
                   value={activePage.title}
+                  onFocus={() => {
+                    setSelectedContainerId(null);
+                    setSelectedAttachmentId(null);
+                  }}
                   onChange={(e) =>
                     updateActivePage((pg) => ({ ...pg, title: e.target.value }))
                   }
@@ -4129,12 +5822,25 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             {(() => {
               const hasMainContent = hasHtmlRenderableContent(activePage.htmlContent || '');
               const containers = activePage.noteContainers || [];
-              const maxBoxBottom = containers.reduce((maxB, box) => {
-                const isInteracting = containerInteraction?.containerId === box.id;
+              const positionedAttachments = activePage.attachments.filter(
+                (a) => typeof a.x === 'number' && typeof a.y === 'number'
+              );
+              const maxContainerBottom = containers.reduce((maxB, box) => {
+                const isInteracting =
+                  containerInteraction?.kind === 'container' &&
+                  containerInteraction.containerId === box.id;
                 const y = isInteracting ? containerInteraction.y : box.y;
                 const elHeight = containerElsRef.current[box.id]?.offsetHeight || 64;
                 return Math.max(maxB, y + elHeight + 40);
               }, 0);
+              const maxAttachmentBottom = positionedAttachments.reduce((maxB, att) => {
+                const isInteracting =
+                  containerInteraction?.kind === 'attachment' &&
+                  containerInteraction.containerId === att.id;
+                const y = isInteracting ? containerInteraction.y : att.y ?? 0;
+                return Math.max(maxB, y + 140);
+              }, 0);
+              const maxBoxBottom = Math.max(maxContainerBottom, maxAttachmentBottom);
 
               return (
                 <div
@@ -4143,10 +5849,26 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   className="relative flex-1 cursor-text select-text"
                   style={{ minHeight: `${Math.max(420, maxBoxBottom + 120)}px` }}
                 >
+                  {/* Horizontal rule / grid lines starting below Title & Date */}
+                  {Object.keys(activeRuleBodyStyle).length > 0 && (
+                    <span
+                      aria-hidden="true"
+                      data-rule-lines-layer="true"
+                      className={`pointer-events-none absolute -left-6 -right-6 z-0 ${
+                        activePage.hideTitle ? '-top-6' : 'top-0'
+                      } ${shouldShowChecklist ? 'bottom-0' : '-bottom-6'}`}
+                      style={activeRuleBodyStyle}
+                    />
+                  )}
+
                   {/* Empty canvas placeholder hint */}
-                  {!hasMainContent && containers.length === 0 && (
-                    <p className="pointer-events-none select-none text-sm text-slate-400 dark:text-slate-500">
-                      Clique em qualquer lugar da página para iniciar uma caixa de texto, colar prints (Ctrl+V) ou usar a barra acima...
+                  {!hasMainContent && containers.length === 0 && positionedAttachments.length === 0 && (
+                    <p
+                      className={`relative z-[1] pointer-events-none select-none text-sm text-slate-400 dark:text-slate-500 ${
+                        hasRuledMarginLine ? 'pl-6' : ''
+                      }`}
+                    >
+                      Clique em qualquer lugar da página para iniciar uma caixa de texto, inserir arquivos/imagens ou colar prints (Ctrl+V)...
                     </p>
                   )}
 
@@ -4160,6 +5882,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     onFocus={() => {
                       activeEditorTargetRef.current = { type: 'main' };
                       setFocusedContainerId(null);
+                      setSelectedContainerId(null);
+                      setSelectedAttachmentId(null);
                     }}
                     onInput={handleEditorInputOrClick}
                     onClick={(e) => {
@@ -4177,12 +5901,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         }
                       }
                     }}
-                    onKeyUp={() => {
+                    onKeyUp={(e) => {
                       saveSelection();
+                      if (e.key === 'Shift' && !window.getSelection()?.isCollapsed) {
+                        handleApplyFormatPainterIfActive(e.currentTarget);
+                      }
                       syncSelectionToolbar();
                     }}
-                    onMouseUp={() => {
+                    onMouseUp={(e) => {
                       saveSelection();
+                      handleApplyFormatPainterIfActive(e.currentTarget);
                       syncSelectionToolbar();
                     }}
                     onBlur={(e) => {
@@ -4191,6 +5919,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     }}
                     onPaste={(e) => void handleEditorPaste(e)}
                     className={`nb-editor nb-flow-editor text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed ${
+                      hasRuledMarginLine ? 'pl-6 ' : ''
+                    }${
+                      formatPainter ? 'nb-format-painter-active ' : ''
+                    }${
                       hasMainContent
                         ? 'relative z-[1] mb-4'
                         : 'h-0 overflow-hidden opacity-0 pointer-events-none'
@@ -4199,18 +5931,43 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
                   {/* Positioned OneNote-style Note Containers */}
                   {containers.map((box) => {
-                    const isInteractingThis = containerInteraction?.containerId === box.id;
+                    const isInteractingThis =
+                      containerInteraction?.kind === 'container' &&
+                      containerInteraction.containerId === box.id;
                     const renderX = isInteractingThis ? containerInteraction.x : box.x;
                     const renderY = isInteractingThis ? containerInteraction.y : box.y;
                     const renderWidth = isInteractingThis ? containerInteraction.width : box.width;
                     const isFocused = focusedContainerId === box.id;
-                    const isActiveOrInteracting = isFocused || isInteractingThis;
+                    const isSelectedContainer = selectedContainerId === box.id;
+                    const isActiveOrInteracting = isFocused || isSelectedContainer || isInteractingThis;
+                    const containsImage = /<img\b/i.test(box.htmlContent || '');
 
                     return (
                       <div
                         key={box.id}
+                        ref={(el) => {
+                          containerWrapperRefs.current[box.id] = el;
+                        }}
+                        tabIndex={-1}
+                        aria-selected={isSelectedContainer}
                         data-note-container-id={box.id}
+                        data-selected={isSelectedContainer ? 'true' : undefined}
                         onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => {
+                          if (
+                            selectedContainerId === box.id &&
+                            (e.key === 'Delete' || e.key === 'Backspace') &&
+                            !(e.target as HTMLElement)?.isContentEditable
+                          ) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleDeleteNoteContainer(box.id);
+                          } else if (e.key === 'Escape' && selectedContainerId === box.id) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setSelectedContainerId(null);
+                          }
+                        }}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -4221,11 +5978,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           });
                           activeEditorTargetRef.current = { type: 'container', id: box.id };
                           setFocusedContainerId(box.id);
+                          setSelectedContainerId(box.id);
                         }}
-                        className={`group/notebox absolute z-[2] rounded-[2px] border transition-colors ${
-                          isActiveOrInteracting
-                            ? 'z-[3] border-[#B8C0CC] dark:border-[#3B4B66] shadow-xs'
-                            : 'border-transparent hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                        className={`group/notebox absolute z-[2] rounded-[2px] border transition-colors focus:outline-none ${
+                          isSelectedContainer
+                            ? 'z-[4] border-[#0F62FE] ring-2 ring-[#0F62FE]/25 dark:border-[#38BDF8] dark:ring-[#38BDF8]/25 shadow-sm'
+                            : isActiveOrInteracting
+                              ? 'z-[3] border-[#B8C0CC] dark:border-[#3B4B66] shadow-xs'
+                              : 'border-transparent hover:border-[#CBD5E1] dark:hover:border-[#334155]'
                         }`}
                         style={{
                           left: `${renderX}px`,
@@ -4237,18 +5997,29 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         {/* OneNote top grip bar: centered •••• drag handle & right-aligned ◄ ► width resizer */}
                         <div
                           onPointerDown={(e) => startContainerInteraction(e, box, 'drag')}
-                          title="Arrastar caixa de anotação"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectionToolbarRect(null);
+                            setSelectedAttachmentId(null);
+                            setFocusedContainerId(box.id);
+                            setSelectedContainerId(box.id);
+                            activeEditorTargetRef.current = { type: 'container', id: box.id };
+                            containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
+                          }}
+                          title="Clique para selecionar (Delete para remover) ou arraste para mover"
                           className={`relative h-[18px] flex items-center justify-center select-none cursor-grab active:cursor-grabbing border-b transition-opacity duration-100 ${
-                            isActiveOrInteracting
-                              ? 'opacity-100 pointer-events-auto bg-[#E4E6EA] border-[#D0D4DC] dark:bg-[#233046] dark:border-[#334155]'
-                              : 'opacity-0 pointer-events-none group-hover/notebox:opacity-100 group-hover/notebox:pointer-events-auto group-hover/notebox:bg-[#E4E6EA] group-hover/notebox:border-[#D0D4DC] dark:group-hover/notebox:bg-[#233046] dark:group-hover/notebox:border-[#334155]'
+                            isSelectedContainer
+                              ? 'opacity-100 pointer-events-auto bg-[#DBEAFE] border-[#93C5FD] dark:bg-[#1E3A5F] dark:border-[#38BDF8]'
+                              : isActiveOrInteracting
+                                ? 'opacity-100 pointer-events-auto bg-[#E4E6EA] border-[#D0D4DC] dark:bg-[#233046] dark:border-[#334155]'
+                                : 'opacity-0 pointer-events-none group-hover/notebox:opacity-100 group-hover/notebox:pointer-events-auto group-hover/notebox:bg-[#E4E6EA] group-hover/notebox:border-[#D0D4DC] dark:group-hover/notebox:bg-[#233046] dark:group-hover/notebox:border-[#334155]'
                           }`}
                         >
                           <div className="flex items-center gap-[3px]" aria-hidden="true">
-                            <span className="w-[3px] h-[3px] rounded-full bg-[#6B7280] dark:bg-[#94A3B8]" />
-                            <span className="w-[3px] h-[3px] rounded-full bg-[#6B7280] dark:bg-[#94A3B8]" />
-                            <span className="w-[3px] h-[3px] rounded-full bg-[#6B7280] dark:bg-[#94A3B8]" />
-                            <span className="w-[3px] h-[3px] rounded-full bg-[#6B7280] dark:bg-[#94A3B8]" />
+                            <span className={`w-[3px] h-[3px] rounded-full ${isSelectedContainer ? 'bg-[#0F62FE] dark:bg-[#38BDF8]' : 'bg-[#6B7280] dark:bg-[#94A3B8]'}`} />
+                            <span className={`w-[3px] h-[3px] rounded-full ${isSelectedContainer ? 'bg-[#0F62FE] dark:bg-[#38BDF8]' : 'bg-[#6B7280] dark:bg-[#94A3B8]'}`} />
+                            <span className={`w-[3px] h-[3px] rounded-full ${isSelectedContainer ? 'bg-[#0F62FE] dark:bg-[#38BDF8]' : 'bg-[#6B7280] dark:bg-[#94A3B8]'}`} />
+                            <span className={`w-[3px] h-[3px] rounded-full ${isSelectedContainer ? 'bg-[#0F62FE] dark:bg-[#38BDF8]' : 'bg-[#6B7280] dark:bg-[#94A3B8]'}`} />
                           </div>
 
                           <div
@@ -4286,12 +6057,28 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           lang={viewPrefs.spellLanguage}
                           onFocus={() => {
                             activeEditorTargetRef.current = { type: 'container', id: box.id };
+                            setSelectedAttachmentId(null);
+                            setSelectedContainerId(null);
                             setFocusedContainerId(box.id);
                           }}
                           onInput={handleEditorInputOrClick}
+                          onPointerDown={(e) => {
+                            if ((e.target as HTMLElement)?.tagName === 'IMG') {
+                              startContainerInteraction(e, box, 'drag');
+                            }
+                          }}
+                          onDragStart={(e) => {
+                            if ((e.target as HTMLElement)?.tagName === 'IMG') {
+                              e.preventDefault();
+                            }
+                          }}
                           onClick={(e) => {
                             e.stopPropagation();
                             activeEditorTargetRef.current = { type: 'container', id: box.id };
+                            setSelectedAttachmentId(null);
+                            if ((e.target as HTMLElement)?.tagName !== 'IMG') {
+                              setSelectedContainerId(null);
+                            }
                             setFocusedContainerId(box.id);
                             handleEditorInputOrClick(e);
                           }}
@@ -4329,19 +6116,80 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                               activeEditorTargetRef.current = { type: 'main' };
                             }
                           }}
-                          onKeyUp={() => {
+                          onKeyUp={(e) => {
                             saveSelection();
+                            if (e.key === 'Shift' && !window.getSelection()?.isCollapsed) {
+                              handleApplyFormatPainterIfActive(e.currentTarget);
+                            }
                             syncSelectionToolbar();
                           }}
-                          onMouseUp={() => {
+                          onMouseUp={(e) => {
                             saveSelection();
+                            handleApplyFormatPainterIfActive(e.currentTarget);
                             syncSelectionToolbar();
                           }}
                           onBlur={(e) => handleContainerBlur(box.id, e)}
                           onPaste={(e) => void handleEditorPaste(e)}
-                          className="nb-editor px-2.5 py-1.5 min-h-[30px] text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed"
+                          className={`nb-editor px-2.5 py-1.5 min-h-[30px] text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed ${
+                            formatPainter ? 'nb-format-painter-active ' : ''
+                          }${
+                            containsImage ? '[&_img]:cursor-grab [&_img:active]:cursor-grabbing [&_img]:select-none' : ''
+                          }`}
                         />
+
+                        {/* Corner resize handle for effortless image/container resizing */}
+                        {containsImage && (
+                          <div
+                            role="separator"
+                            aria-orientation="horizontal"
+                            title="Arrastar para redimensionar imagem"
+                            onPointerDown={(e) => startContainerInteraction(e, box, 'resize')}
+                            className={`absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-[2px] border border-[#0F62FE] bg-white dark:bg-[#161F30] cursor-nwse-resize shadow-xs transition-opacity ${
+                              isActiveOrInteracting
+                                ? 'opacity-100 pointer-events-auto'
+                                : 'opacity-0 pointer-events-none group-hover/notebox:opacity-100 group-hover/notebox:pointer-events-auto'
+                            }`}
+                          />
+                        )}
                       </div>
+                    );
+                  })}
+
+                  {/* Positioned OneNote-style File Attachment Tiles */}
+                  {positionedAttachments.map((att) => {
+                    const isDraggingThis =
+                      containerInteraction?.kind === 'attachment' &&
+                      containerInteraction.containerId === att.id;
+                    const renderX = isDraggingThis ? containerInteraction.x : att.x ?? 24;
+                    const renderY = isDraggingThis ? containerInteraction.y : att.y ?? 20;
+                    const renderWidth = isDraggingThis ? containerInteraction.width : att.width ?? 148;
+                    return (
+                      <CanvasAttachmentTile
+                        key={att.id}
+                        attachment={att}
+                        x={renderX}
+                        y={renderY}
+                        width={renderWidth}
+                        isSelected={selectedAttachmentId === att.id}
+                        isDragging={isDraggingThis}
+                        sizeLabel={formatBytes(att.size)}
+                        onSelect={() => {
+                          setFocusedContainerId(null);
+                          setSelectedContainerId(null);
+                          setSelectedAttachmentId(att.id);
+                        }}
+                        onStartDrag={(e) => startAttachmentDrag(e, att)}
+                        onRemove={() => {
+                          forceDiscreteUndoNextRef.current = true;
+                          updateActivePage((pg) => ({
+                            ...pg,
+                            attachments: pg.attachments.filter((a) => a.id !== att.id),
+                          }));
+                          if (selectedAttachmentId === att.id) {
+                            setSelectedAttachmentId(null);
+                          }
+                        }}
+                      />
                     );
                   })}
                 </div>
@@ -4427,10 +6275,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
                             item.priority === 'alta'
-                              ? 'bg-rose-100 text-rose-700'
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:ring-1 dark:ring-inset dark:ring-rose-400/35'
                               : item.priority === 'media'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-100 text-slate-500'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:ring-1 dark:ring-inset dark:ring-amber-400/35'
+                              : 'bg-slate-100 text-slate-600 dark:ring-1 dark:ring-inset dark:ring-slate-500/40'
                           }`}
                         >
                           {item.priority}
@@ -4478,53 +6326,59 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               </div>
             )}
 
-            {/* Attachments Section */}
-            {activePage.attachments.length > 0 && (
-              <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#003865]">
-                  <Paperclip className="w-3.5 h-3.5 text-[#0F62FE]" />
-                  <span>Anexos da Página ({activePage.attachments.length})</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {activePage.attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className="inline-flex items-center gap-2 bg-white border border-[#CBD5E1] rounded px-2.5 py-1.5 text-xs"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-medium text-[#1E293B] truncate max-w-[180px]">
-                          {att.name}
-                        </p>
-                        <p className="text-[10px] text-slate-400">{formatBytes(att.size)}</p>
+            {/* Legacy unpositioned Attachments Section (only shown for older attachments without canvas x/y) */}
+            {(() => {
+              const legacyAttachments = activePage.attachments.filter(
+                (a) => typeof a.x !== 'number' || typeof a.y !== 'number'
+              );
+              if (legacyAttachments.length === 0) return null;
+              return (
+                <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#003865]">
+                    <Paperclip className="w-3.5 h-3.5 text-[#0F62FE]" />
+                    <span>Anexos da Página ({legacyAttachments.length})</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {legacyAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="inline-flex items-center gap-2 bg-white border border-[#CBD5E1] rounded px-2.5 py-1.5 text-xs"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-medium text-[#1E293B] truncate max-w-[180px]">
+                            {att.name}
+                          </p>
+                          <p className="text-[10px] text-slate-400">{formatBytes(att.size)}</p>
+                        </div>
+                        <a
+                          href={att.dataUrl}
+                          download={att.name}
+                          title="Baixar arquivo"
+                          className="p-1 text-slate-500 hover:text-[#0F62FE]"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                        <button
+                          type="button"
+                          data-list-row-btn="true"
+                          onClick={() =>
+                            updateActivePage((pg) => ({
+                              ...pg,
+                              attachments: pg.attachments.filter((a) => a.id !== att.id),
+                            }))
+                          }
+                          aria-label={`Remover anexo ${att.name}`}
+                          className="p-1 text-slate-400 hover:text-rose-600 !opacity-100"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                      <a
-                        href={att.dataUrl}
-                        download={att.name}
-                        title="Baixar arquivo"
-                        className="p-1 text-slate-500 hover:text-[#0F62FE]"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </a>
-                      <button
-                        type="button"
-                        data-list-row-btn="true"
-                        onClick={() =>
-                          updateActivePage((pg) => ({
-                            ...pg,
-                            attachments: pg.attachments.filter((a) => a.id !== att.id),
-                          }))
-                        }
-                        aria-label={`Remover anexo ${att.name}`}
-                        className="p-1 text-slate-400 hover:text-rose-600 !opacity-100"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </div>
 
@@ -4551,6 +6405,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             onAddToDictionary={handleAddToDictionary}
             onApplySpellReplacement={handleApplySpellReplacement}
             onApplyAllSpellFixes={handleApplyAllSpellFixes}
+            onSpellStateChange={handleReviewSpellStateChange}
             selectedTextSeed={reviewPanel.seedText}
             translateScope={reviewPanel.translateScope}
             onReplaceSelectionOrInsert={handleReplaceSelectionOrInsert}
@@ -4564,7 +6419,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             onRemoveLinkedNote={handleRemoveLinkedNote}
             onJumpToPage={(tabId, pageId) => handleSelectPage(tabId, pageId)}
             onNotify={onNotify}
-            onClose={() => setReviewPanel(null)}
+            onClose={() => {
+              setPanelSpellState(null);
+              setReviewPanel(null);
+            }}
           />
         )}
 
@@ -4572,19 +6430,21 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         <aside
           aria-label="Páginas da aba"
           style={{ '--nb-panel-w': `${pagesPanelWidth}px` } as React.CSSProperties}
-          className="w-full lg:w-[var(--nb-panel-w)] shrink-0 flex flex-col bg-[#F8FAFC] dark:bg-[#111927] min-w-0 transition-[width] duration-150"
+          className={`relative w-full lg:w-[var(--nb-panel-w)] shrink-0 flex flex-col bg-[#003865] dark:bg-[#EEF2F7] min-w-0 ${
+            panelResizeDrag ? '' : 'transition-[width] duration-150'
+          }`}
         >
-          <div className="p-3 border-b border-[#E0E4EC] dark:border-[#233046] space-y-2">
+          <div className="p-3 border-b border-white/20 dark:border-[#CBD5E1] bg-[#003865] dark:bg-[#E4EBF4] space-y-2">
             <button
               type="button"
               data-list-row-btn="true"
               onClick={handleAddPage}
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#E2E8F0] bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] hover:border-[#0F62FE] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] rounded transition-colors !opacity-100"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#002B52] dark:text-white bg-[#FFFFFF] dark:bg-[#003865] border border-[#D8E2EE] dark:border-[#002442] hover:bg-[#E8F1FF] dark:hover:bg-[#0B4A7E] hover:border-[#FFFFFF] dark:hover:border-[#38BDF8] rounded shadow-xs transition-colors !opacity-100"
             >
-              <Plus className="w-3.5 h-3.5 text-[#0F62FE]" />
+              <Plus className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#7CC4FF]" />
               <span>Adicionar Página</span>
             </button>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 flex items-center justify-between px-0.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-white/85 dark:text-[#334155] flex items-center justify-between px-0.5">
               <span className="inline-flex items-center gap-1 truncate">
                 <FolderKanban className="w-3 h-3" />
                 {activeTab.name}
@@ -4593,7 +6453,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             </p>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-[#E0E4EC] dark:divide-[#233046]">
+          <div className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-white/12 dark:divide-[#CBD5E1] bg-[#003865] dark:bg-[#EEF2F7]">
             {sortedPages.map((pg) => {
               const isActive = pg.id === activePage.id;
               const isRenaming = renamingPageId === pg.id;
@@ -4621,8 +6481,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   }}
                   className={`group ${indentPaddingClass} py-2.5 transition-colors ${
                     isActive
-                      ? 'bg-[#EFF5FF] dark:bg-[#1E2E4A] border-l-[3px]'
-                      : 'hover:bg-white dark:hover:bg-[#161F30]'
+                      ? 'bg-white/18 dark:bg-[#FFFFFF] border-l-[3px] ring-1 ring-inset ring-white/45 dark:ring-[#CBD5E1]'
+                      : 'hover:bg-white/12 dark:hover:bg-[#FFFFFF]/80'
                   } ${isCutPending ? 'opacity-60 border-dashed' : ''}`}
                   style={isActive ? { borderLeftColor: activeColor.bg } : undefined}
                 >
@@ -4639,20 +6499,22 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           if (e.key === 'Escape') setRenamingPageId(null);
                         }}
                         aria-label="Renomear página"
-                        className="flex-1 h-7 px-2 text-xs bg-white dark:bg-[#0D131D] border border-[#0F62FE] rounded focus:outline-none text-[#1E293B] dark:text-[#F1F5F9]"
+                        className="flex-1 h-7 px-2 text-xs bg-[#002849] dark:bg-[#FFFFFF] border border-[#7CC4FF] dark:border-[#0F62FE] rounded focus:outline-none text-white dark:text-[#0F172A]"
                       />
                       <button
                         type="button"
                         data-list-row-btn="true"
                         onClick={() => commitRenamePage(pg.id)}
-                        className="p-1 text-emerald-600 !opacity-100"
+                        className="p-1 text-emerald-300 dark:text-emerald-600 !opacity-100"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ) : isConfirmDel ? (
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[11px] font-semibold text-rose-600">Excluir?</span>
+                      <span className="text-[11px] font-semibold text-rose-200 dark:text-rose-600">
+                        Excluir?
+                      </span>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -4666,7 +6528,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           type="button"
                           data-list-row-btn="true"
                           onClick={() => setConfirmDeletePageId(null)}
-                          className="px-2 py-0.5 text-[11px] text-slate-600 bg-white border border-[#CBD5E1] rounded !opacity-100"
+                          className="px-2 py-0.5 text-[11px] text-white dark:text-[#334155] bg-white/15 dark:bg-[#FFFFFF] border border-white/35 dark:border-[#CBD5E1] rounded !opacity-100"
                         >
                           Não
                         </button>
@@ -4688,22 +6550,22 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           {indentLevel > 0 && (
                             <span
                               aria-hidden="true"
-                              className="w-1.5 h-3 border-l border-b border-slate-300 dark:border-slate-600 shrink-0 -mt-0.5"
+                              className="w-1.5 h-3 border-l border-b border-white/35 dark:border-[#94A3B8] shrink-0 -mt-0.5"
                             />
                           )}
                           {viewPrefs.showUnreadHighlights && pg.isUnread && (
                             <span
                               title="Página não lida"
-                              className="w-1.5 h-1.5 rounded-full bg-[#0F62FE] shrink-0"
+                              className="w-1.5 h-1.5 rounded-full bg-[#7CC4FF] dark:bg-[#0F62FE] shrink-0"
                             />
                           )}
                           <p
                             className={`text-xs truncate ${
                               viewPrefs.showUnreadHighlights && pg.isUnread
-                                ? 'font-bold text-[#0F62FE] dark:text-[#7CC4FF]'
+                                ? 'font-bold text-[#93C5FD] dark:text-[#0F62FE]'
                                 : isActive
-                                ? 'font-semibold text-[#003865] dark:text-white'
-                                : 'font-medium text-[#1E293B] dark:text-[#CBD5E1]'
+                                ? 'font-semibold text-white dark:text-[#002B52]'
+                                : 'font-medium text-white/95 dark:text-[#0F172A]'
                             }`}
                           >
                             {pg.title || 'Página sem título'}
@@ -4714,15 +6576,19 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           pg.isPinned ||
                           (pg.versions?.length || 0) > 0 ||
                           viewPrefs.showAuthors) && (
-                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-slate-400">
-                            {pg.isPinned && <Pin className="w-2.5 h-2.5 text-[#0F62FE]" />}
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-white/75 dark:text-[#475569]">
+                            {pg.isPinned && (
+                              <Pin className="w-2.5 h-2.5 text-[#7CC4FF] dark:text-[#0F62FE]" />
+                            )}
                             {pg.checklist.length > 0 && (
                               <span className="inline-flex items-center gap-0.5 tabular-nums">
                                 <CheckSquare className="w-2.5 h-2.5" />
                                 {doneTasks}/{pg.checklist.length}
                               </span>
                             )}
-                            {hasLinkedReminder && <Bell className="w-2.5 h-2.5 text-amber-500" />}
+                            {hasLinkedReminder && (
+                              <Bell className="w-2.5 h-2.5 text-amber-300 dark:text-amber-600" />
+                            )}
                             {(pg.versions?.length || 0) > 0 && (
                               <span
                                 title={`${pg.versions?.length} versão(ões) salva(s)`}
@@ -4754,7 +6620,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           aria-label={`Opções de ${pg.title || 'página'}`}
                           aria-haspopup="menu"
                           aria-expanded={pageMenuAnchor?.pageId === pg.id}
-                          className="p-1 text-slate-400 hover:text-[#0F62FE] !opacity-100"
+                          className="p-1 text-white/75 dark:text-[#475569] hover:text-white dark:hover:text-[#0F62FE] !opacity-100"
                         >
                           <MoreVertical className="w-3.5 h-3.5" />
                         </button>
@@ -4767,7 +6633,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           }}
                           title="Renomear página"
                           aria-label={`Renomear ${pg.title || 'página'}`}
-                          className="p-1 text-slate-400 hover:text-[#0F62FE] !opacity-100"
+                          className="p-1 text-white/75 dark:text-[#475569] hover:text-white dark:hover:text-[#0F62FE] !opacity-100"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
@@ -4778,7 +6644,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           title={pg.isPinned ? 'Desafixar' : 'Fixar no topo'}
                           aria-label="Fixar página"
                           className={`p-1 !opacity-100 ${
-                            pg.isPinned ? 'text-[#0F62FE]' : 'text-slate-400 hover:text-[#0F62FE]'
+                            pg.isPinned
+                              ? 'text-[#7CC4FF] dark:text-[#0F62FE]'
+                              : 'text-white/75 dark:text-[#475569] hover:text-white dark:hover:text-[#0F62FE]'
                           }`}
                         >
                           <Pin className="w-3 h-3" />
@@ -4810,6 +6678,49 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               );
             })}
           </div>
+
+          {/* Left-edge drag handle to resize Pages sidebar smoothly with the mouse */}
+          <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Ajustar largura do painel de páginas"
+            aria-valuemin={PANEL_WIDTH_MIN}
+            aria-valuemax={PANEL_WIDTH_MAX}
+            aria-valuenow={pagesPanelWidth}
+            title="Arrastar para ajustar largura (duplo clique para padrão)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setPanelResizeDrag({
+                startClientX: e.clientX,
+                startWidth: pagesPanelWidth,
+              });
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation();
+              setPagesPanelWidth(PANEL_WIDTH_DEFAULT);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                handleAdjustPanelWidth(16);
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleAdjustPanelWidth(-16);
+              }
+            }}
+            className="group/resizer hidden lg:flex items-center justify-center absolute -left-[5px] top-0 bottom-0 w-[10px] z-20 cursor-col-resize select-none focus:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className={`w-[3px] h-full rounded-full transition-colors ${
+                panelResizeDrag
+                  ? 'bg-[#38BDF8] dark:bg-[#0F62FE]'
+                  : 'bg-transparent group-hover/resizer:bg-[#38BDF8]/75 dark:group-hover/resizer:bg-[#0F62FE]/70 group-focus-visible/resizer:bg-[#38BDF8]'
+              }`}
+            />
+          </div>
         </aside>
       </div>
       )}
@@ -4829,16 +6740,38 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               isUnlocked={!targetTab.passwordHash || Boolean(unlockedTabIds[targetTab.id])}
               onClose={() => setTabMenuAnchor(null)}
               onRename={() => {
+                if (isTabLocked(targetTab)) {
+                  onNotify?.('warning', 'Seção protegida por senha', 'Desbloqueie a seção antes de renomeá-la.');
+                  return;
+                }
                 setRenamingTabId(targetTab.id);
                 setTabNameDraft(targetTab.name);
               }}
-              onOpenExportModal={() => setSectionDialog({ type: 'export', tabId: targetTab.id })}
+              onOpenExportModal={() => {
+                if (isTabLocked(targetTab)) {
+                  onNotify?.('warning', 'Seção protegida por senha', 'Desbloqueie a seção antes de exportá-la.');
+                  return;
+                }
+                setSectionExportFormat('one');
+                setSectionExportFilename(targetTab.name);
+                setSectionDialog({ type: 'export', tabId: targetTab.id });
+              }}
               onDelete={() => handleDeleteTab(targetTab.id)}
-              onOpenMoveOrCopyModal={() =>
-                setSectionDialog({ type: 'moveCopy', tabId: targetTab.id })
-              }
+              onOpenMoveOrCopyModal={() => {
+                if (isTabLocked(targetTab)) {
+                  onNotify?.('warning', 'Seção protegida por senha', 'Desbloqueie a seção antes de mover ou copiar.');
+                  return;
+                }
+                setSectionDialog({ type: 'moveCopy', tabId: targetTab.id });
+              }}
               onOpenMergeModal={() => {
-                const firstOther = activeNotebook.tabs.find((t) => t.id !== targetTab.id);
+                if (isTabLocked(targetTab)) {
+                  onNotify?.('warning', 'Seção protegida por senha', 'Desbloqueie a seção antes de mesclá-la.');
+                  return;
+                }
+                const firstOther = activeNotebook.tabs.find(
+                  (t) => t.id !== targetTab.id && !isTabLocked(t)
+                );
                 setMergeTargetTabId(firstOther?.id || '');
                 setMergeRemoveSource(true);
                 setSectionDialog({ type: 'merge', tabId: targetTab.id });
@@ -4846,6 +6779,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               onCopyLink={() => void handleCopyTabLink(targetTab)}
               onNewSection={handleAddTab}
               onOpenPasswordModal={() => {
+                setCurrentPasswordDraft('');
                 setPasswordDraft('');
                 setPasswordConfirmDraft('');
                 setPasswordError('');
@@ -4874,11 +6808,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             <div
               role="dialog"
               aria-modal="true"
-              className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+              className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
             >
-              <div className="bg-white border border-[#CBD5E1] rounded-lg shadow-xl w-full max-w-md p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#E0E4EC] pb-3">
-                  <h3 className="text-sm font-bold text-[#003865]">
+              <div
+                className={`bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full p-5 space-y-4 ${
+                  sectionDialog.type === 'export' ? 'max-w-lg' : 'max-w-md'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
+                  <h3 className="text-sm font-bold text-[#003865] dark:text-[#7CC4FF]">
                     {sectionDialog.type === 'export' && `Exportar Seção: ${dlgTab.name}`}
                     {sectionDialog.type === 'moveCopy' && `Mover ou Copiar: ${dlgTab.name}`}
                     {sectionDialog.type === 'merge' && `Mesclar Seção: ${dlgTab.name}`}
@@ -4888,40 +6826,131 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     type="button"
                     data-list-row-btn="true"
                     onClick={() => setSectionDialog(null)}
-                    className="p-1 text-slate-400 hover:text-slate-700 !opacity-100"
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 !opacity-100"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
                 {sectionDialog.type === 'export' && (
-                  <div className="space-y-3 text-xs">
-                    <p className="text-slate-600">
-                      Escolha o formato de exportação para todas as{' '}
-                      <strong>{dlgTab.pages.length}</strong> página(s) desta seção:
+                  <div className="space-y-3.5 text-xs">
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Salvar todas as <strong>{dlgTab.pages.length}</strong> página(s) desta seção
+                      no formato desejado:
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="section-export-filename"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                      >
+                        Nome do arquivo:
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          id="section-export-filename"
+                          type="text"
+                          value={sectionExportFilename}
+                          onChange={(e) => setSectionExportFilename(e.target.value)}
+                          placeholder={dlgTab.name}
+                          className="flex-1 min-w-0 h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                        />
+                        <span className="shrink-0 px-2.5 h-9 inline-flex items-center rounded border border-[#E0E4EC] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0D131D] font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          .{sectionExportFormat}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        Arquivo final:{' '}
+                        <span className="font-mono text-[#003865] dark:text-[#7CC4FF]">
+                          {buildCustomExportFilename(
+                            sectionExportFilename || dlgTab.name,
+                            sectionExportFormat
+                          )}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="section-export-type"
+                        className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                      >
+                        Tipo:
+                      </label>
+                      <select
+                        id="section-export-type"
+                        value={sectionExportFormat}
+                        onChange={(e) => setSectionExportFormat(e.target.value as ExportFormat)}
+                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                      >
+                        {SECTION_EXPORT_FORMAT_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div
+                        role="radiogroup"
+                        aria-label="Opções de formato da seção"
+                        className="border border-[#CBD5E1] dark:border-[#334155] rounded overflow-hidden divide-y divide-[#E0E4EC] dark:divide-[#233046] bg-white dark:bg-[#0D131D]"
+                      >
+                        {SECTION_EXPORT_FORMAT_OPTIONS.map((opt) => {
+                          const isSelected = sectionExportFormat === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              data-list-row-btn="true"
+                              onClick={() => setSectionExportFormat(opt.id)}
+                              className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors !opacity-100 cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#0F62FE] text-white font-semibold'
+                                  : 'text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A]'
+                              }`}
+                            >
+                              <span className="truncate">{opt.label}</span>
+                              <span
+                                className={`text-[10px] font-mono uppercase shrink-0 ${
+                                  isSelected
+                                    ? 'text-white/90'
+                                    : 'text-slate-400 dark:text-slate-500'
+                                }`}
+                              >
+                                *.{opt.extension}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
                       <button
                         type="button"
                         data-list-row-btn="true"
-                        onClick={() => handleExportTabHtml(dlgTab)}
-                        className="p-3 text-left rounded border border-[#CBD5E1] hover:border-[#0F62FE] hover:bg-[#EFF5FF] space-y-1 !opacity-100"
+                        onClick={() => setSectionDialog(null)}
+                        className="px-3.5 py-2 rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E2E4A] font-medium !opacity-100 cursor-pointer"
                       >
-                        <p className="font-bold text-[#003865]">Documento HTML (.html)</p>
-                        <p className="text-[11px] text-slate-500">
-                          Ideal para leitura, compartilhamento e impressão em PDF.
-                        </p>
+                        Cancelar
                       </button>
                       <button
                         type="button"
                         data-list-row-btn="true"
-                        onClick={() => handleExportTabJson(dlgTab)}
-                        className="p-3 text-left rounded border border-[#CBD5E1] hover:border-[#0F62FE] hover:bg-[#EFF5FF] space-y-1 !opacity-100"
+                        disabled={isExportingSection}
+                        onClick={() =>
+                          void handleExportTabFormat(
+                            dlgTab,
+                            sectionExportFormat,
+                            sectionExportFilename || dlgTab.name
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-400 text-white font-semibold !opacity-100 cursor-pointer"
                       >
-                        <p className="font-bold text-[#003865]">Backup da Seção (.json)</p>
-                        <p className="text-[11px] text-slate-500">
-                          Preserva checklists, anexos e formatação completa.
-                        </p>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>{isExportingSection ? 'Salvando...' : 'Salvar'}</span>
                       </button>
                     </div>
                   </div>
@@ -5022,42 +7051,59 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
                 {sectionDialog.type === 'password' && (
                   <div className="space-y-3 text-xs">
-                    <p className="text-slate-600">
+                    <p className="text-slate-600 dark:text-slate-300">
                       {dlgTab.passwordHash
-                        ? 'Esta seção já está protegida por senha. Você pode definir uma nova senha ou remover a proteção.'
+                        ? 'Esta seção está protegida por senha. Informe a senha atual para definir uma nova senha ou remover a proteção.'
                         : 'Defina uma senha para bloquear a leitura e edição desta seção até que ela seja desbloqueada.'}
                     </p>
                     <div className="space-y-2">
+                      {dlgTab.passwordHash && (
+                        <input
+                          type="password"
+                          autoComplete="current-password"
+                          value={currentPasswordDraft}
+                          onChange={(e) => {
+                            setCurrentPasswordDraft(e.target.value);
+                            setPasswordError('');
+                          }}
+                          placeholder="Senha atual"
+                          className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
+                        />
+                      )}
                       <input
                         type="password"
+                        autoComplete="new-password"
                         value={passwordDraft}
                         onChange={(e) => {
                           setPasswordDraft(e.target.value);
                           setPasswordError('');
                         }}
                         placeholder="Nova senha"
-                        className="w-full h-9 rounded border border-[#CBD5E1] px-3 text-xs text-[#1E293B]"
+                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
                       />
                       <input
                         type="password"
+                        autoComplete="new-password"
                         value={passwordConfirmDraft}
                         onChange={(e) => {
                           setPasswordConfirmDraft(e.target.value);
                           setPasswordError('');
                         }}
                         placeholder="Confirmar nova senha"
-                        className="w-full h-9 rounded border border-[#CBD5E1] px-3 text-xs text-[#1E293B]"
+                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
                       />
                       {passwordError && (
-                        <p className="text-[11px] font-medium text-rose-600">{passwordError}</p>
+                        <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                          {passwordError}
+                        </p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E0E4EC]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
                       {dlgTab.passwordHash ? (
                         <button
                           type="button"
-                          onClick={() => handleRemoveSectionPassword(dlgTab.id)}
-                          className="px-3 py-1.5 rounded text-rose-600 hover:bg-rose-50 font-semibold"
+                          onClick={() => void handleRemoveSectionPassword(dlgTab.id)}
+                          className="px-3 py-1.5 rounded text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold"
                         >
                           Remover Senha
                         </button>
@@ -5067,8 +7113,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setSectionDialog(null)}
-                          className="px-3 py-1.5 rounded border border-[#CBD5E1] text-slate-600"
+                          onClick={() => {
+                            setCurrentPasswordDraft('');
+                            setPasswordDraft('');
+                            setPasswordConfirmDraft('');
+                            setPasswordError('');
+                            setSectionDialog(null);
+                          }}
+                          className="px-3 py-1.5 rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300"
                         >
                           Cancelar
                         </button>
@@ -5094,9 +7146,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="page-details-title"
-          className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
-          <div className="bg-white border border-[#CBD5E1] rounded-lg shadow-xl w-full max-w-md p-5 space-y-4">
+          <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E0E4EC] pb-3">
               <h3 id="page-details-title" className="text-sm font-bold text-[#003865]">
                 Detalhes da Página
@@ -5207,10 +7259,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             }
           }}
           onLink={() => {
-            const url = prompt('Digite a URL do link:');
-            if (url) {
-              document.execCommand('createLink', false, url);
-            }
+            saveSelection();
+            setContextLinkUrl('');
+            setContextLinkError('');
+            setContextLinkModalOpen(true);
           }}
           onCopyParagraphLink={() => {
             if (activeNotebook && activeTab && activePage) {
@@ -5225,6 +7277,102 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           onTableAction={handleNoteTableAction}
           onClose={() => setNoteContextMenu(null)}
         />
+      )}
+
+      {/* Safe In-App Link Insertion Modal (Context Menu) */}
+      {contextLinkModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="context-link-modal-title"
+          onClick={() => setContextLinkModalOpen(false)}
+          className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const safeUrl = sanitizeHttpUrl(contextLinkUrl);
+              if (!safeUrl) {
+                setContextLinkError('Informe uma URL válida iniciada por http:// ou https://.');
+                return;
+              }
+              const targetEl = restoreSelection();
+              const sel = window.getSelection();
+              const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+              const label = escapeHtmlText(selectedText || safeUrl);
+              const safeHref = escapeHtmlText(safeUrl);
+              handleInsertHtml(
+                `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`
+              );
+              if (targetEl) {
+                syncDomElementToState(targetEl);
+              }
+              setContextLinkModalOpen(false);
+              setContextLinkUrl('');
+              setContextLinkError('');
+            }}
+            className="w-full max-w-md rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
+              <h3
+                id="context-link-modal-title"
+                className="text-sm font-bold text-[#003865] dark:text-[#E2E8F0]"
+              >
+                Inserir Link Seguro
+              </h3>
+              <button
+                type="button"
+                data-list-row-btn="true"
+                onClick={() => setContextLinkModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white !opacity-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="context-link-url-input"
+                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+              >
+                URL de destino (https://)
+              </label>
+              <input
+                id="context-link-url-input"
+                type="url"
+                autoFocus
+                autoComplete="off"
+                placeholder="https://portal.empresa.com/..."
+                value={contextLinkUrl}
+                onChange={(e) => {
+                  setContextLinkUrl(e.target.value);
+                  setContextLinkError('');
+                }}
+                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
+              />
+              {contextLinkError && (
+                <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  {contextLinkError}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
+              <button
+                type="button"
+                onClick={() => setContextLinkModalOpen(false)}
+                className="px-3 py-1.5 text-xs rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 text-xs font-semibold rounded text-white bg-[#0F62FE] hover:bg-[#0043CE]"
+              >
+                Inserir Link
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Portal-rendered Page Options Menu */}
@@ -5261,6 +7409,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               onDecreasePanelWidth={() => handleAdjustPanelWidth(-PANEL_WIDTH_STEP)}
               onToggleUnread={() => handleToggleUnreadPage(targetPage.id)}
               onShowVersions={() => {
+                if (targetPage.id === activePage?.id) {
+                  flushPendingAutoPageVersion(0);
+                }
                 setSelectedVersionId(targetPage.versions?.[0]?.id || null);
                 setPageDialog({ type: 'versions', pageId: targetPage.id });
               }}
@@ -5289,9 +7440,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="move-copy-page-title"
-                className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+                className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
               >
-                <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl w-full max-w-md p-5 space-y-4">
+                <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
                   <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
                     <h3
                       id="move-copy-page-title"
@@ -5410,9 +7561,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               role="dialog"
               aria-modal="true"
               aria-labelledby="page-versions-title"
-              className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+              className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
             >
-              <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl w-full max-w-2xl p-5 space-y-4">
+              <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
                   <h3
                     id="page-versions-title"
@@ -5424,14 +7575,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     </span>
                   </h3>
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-list-row-btn="true"
-                      onClick={() => handleSaveManualPageVersion(dlgPage.id)}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded !opacity-100"
-                    >
-                      Salvar Versão Agora
-                    </button>
                     <button
                       type="button"
                       data-list-row-btn="true"
@@ -5450,8 +7593,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       Nenhuma versão anterior registrada ainda.
                     </p>
                     <p>
-                      As versões são gravadas automaticamente ao alternar páginas editadas ou
-                      clicando em &ldquo;Salvar Versão Agora&rdquo;.
+                      {activeNotebook?.historyDisabled
+                        ? 'O histórico está desativado para este bloco de anotações.'
+                        : 'As versões são gravadas automaticamente conforme você edita a página.'}
                     </p>
                   </div>
                 ) : (
@@ -5473,8 +7617,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                             }`}
                           >
                             <p className="truncate">{ver.title || 'Página sem título'}</p>
-                            <p className="text-[10px] text-slate-400 tabular-nums mt-0.5">
+                            <p className="text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">
                               {ts.dateLabel} · {ts.timeLabel}
+                              {ver.editedBy ? ` · ${ver.editedBy}` : ''}
                             </p>
                           </button>
                         );
@@ -5531,7 +7676,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         <SelectionMiniToolbar
           rect={selectionToolbarRect}
           onExecCommand={handleExecCommand}
+          formatPainterMode={formatPainter?.mode ?? 'off'}
+          onActivateFormatPainter={handleActivateFormatPainter}
           onApplyStyleTag={handleApplyStyleTag}
+          onApplyBulletStyle={handleApplyBulletStyle}
+          onApplyNumberingStyle={handleApplyNumberingStyle}
           onWrapOrInsertTask={handleWrapOrInsertTask}
           onApplyNoteTag={(tag) => {
             handleApplyNoteTag(tag);
@@ -5561,9 +7710,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="customize-tags-title"
-          className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
         >
-          <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl w-full max-w-md p-5 space-y-4">
+          <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
               <div className="flex items-center gap-2">
                 <Settings className="w-4 h-4 text-[#0F62FE]" />

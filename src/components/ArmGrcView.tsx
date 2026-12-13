@@ -1,5 +1,15 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Eraser, FileInput, FileText, KeyRound, Send, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  ChevronDown,
+  Eraser,
+  FileInput,
+  FileText,
+  KeyRound,
+  Send,
+  X,
+} from 'lucide-react';
 import { ArmFormState, ArmRequestType } from '../types/sapLogs';
 import {
   ARM_EXAMPLE_STATE,
@@ -44,6 +54,20 @@ const REQUEST_TYPES: ArmRequestType[] = [
   'Remoção de perfil',
 ];
 
+function parseArmBrDate(raw: string): Date | null {
+  const match = raw.trim().match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) {
+    return null;
+  }
+  return dt;
+}
+
 export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   signature,
   onLogGenerated,
@@ -60,8 +84,10 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   >(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [activeCalendar, setActiveCalendar] = useState<'de' | 'ate' | null>(null);
+  const [isClearMenuOpen, setIsClearMenuOpen] = useState(false);
   const deContainerRef = useRef<HTMLDivElement>(null);
   const ateContainerRef = useRef<HTMLDivElement>(null);
+  const clearMenuRef = useRef<HTMLDivElement>(null);
 
   const getArmIncompleteFields = (
     currentForm: ArmFormState,
@@ -127,12 +153,38 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isClearMenuOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      if (clearMenuRef.current && !clearMenuRef.current.contains(event.target as Node)) {
+        setIsClearMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsClearMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isClearMenuOpen]);
+
   const showValidityOptions =
     form.requestType !== 'Remoção de perfil' &&
     (form.terceiro ||
       form.temporario ||
       form.requestType === 'Delegação de aprovações' ||
       form.requestType === 'Prorrogação de acesso');
+
+  const isDateRangeInvalid = useMemo(() => {
+    if (!showValidityOptions || !form.porData) return false;
+    const start = parseArmBrDate(form.dataDe);
+    const end = parseArmBrDate(form.dataAte);
+    if (!start || !end) return false;
+    return end.getTime() < start.getTime();
+  }, [showValidityOptions, form.porData, form.dataDe, form.dataAte]);
 
   const hasError = (field: string) => missingFields.includes(field);
 
@@ -144,6 +196,15 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     }`;
 
   const handleGenerate = async (mode: 'log' | 'anexo' | 'servnow' | 'encerramento' | 'snc') => {
+    if (mode !== 'snc' && isDateRangeInvalid) {
+      onNotify(
+        'error',
+        'Período de vigência inválido',
+        'A data "Até" não pode ser anterior à data "De". Corrija o período antes de gerar.'
+      );
+      return;
+    }
+
     const missing = validateArmForm(form, mode);
     if (missing.length > 0) {
       setMissingFields(missing);
@@ -243,7 +304,33 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     setLastActionLabel(undefined);
     setLastActionMode(null);
     setMissingFields([]);
+    setIsClearMenuOpen(false);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho ARM reiniciados.');
+  };
+
+  const handleClearKeepingTicket = () => {
+    setForm((prev) => ({
+      ...DEFAULT_ARM_STATE,
+      requestType: prev.requestType,
+      chamado: prev.chamado,
+      abertoPor: prev.abertoPor,
+      cargoSolicitante: prev.cargoSolicitante,
+      deptSolicitante: prev.deptSolicitante,
+      aprovador1: prev.aprovador1,
+      aprovador2: prev.aprovador2,
+      ambiente: prev.ambiente,
+      adDomain: prev.adDomain,
+    }));
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
+    setIsClearMenuOpen(false);
+    onNotify(
+      'info',
+      'Campos do usuário limpos',
+      'Chamado, solicitante, aprovadores e ambiente foram mantidos.'
+    );
   };
 
   const handleLoadExample = () => {
@@ -273,14 +360,63 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             <span>Carregar Exemplo</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            <Eraser className="w-3.5 h-3.5" />
-            <span>Limpar</span>
-          </button>
+          <div ref={clearMenuRef} className="relative inline-flex">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded-l transition-colors whitespace-nowrap shrink-0"
+            >
+              <Eraser className="w-3.5 h-3.5" />
+              <span>Limpar</span>
+            </button>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isClearMenuOpen}
+              aria-label="Mais opções de limpeza"
+              onClick={() => setIsClearMenuOpen((prev) => !prev)}
+              className="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 bg-white border border-l-0 border-[#CBD5E1] hover:bg-slate-50 rounded-r transition-colors shrink-0"
+            >
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${
+                  isClearMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isClearMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Opções de limpeza"
+                className="absolute right-0 top-full mt-1.5 w-64 rounded-lg bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] shadow-lg py-1 z-30"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-list-row-btn="true"
+                  onClick={handleClear}
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer !opacity-100"
+                >
+                  <span className="block font-semibold">Limpar tudo</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                    Reinicia todos os campos do formulário
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-list-row-btn="true"
+                  onClick={handleClearKeepingTicket}
+                  className="w-full text-left px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer !opacity-100"
+                >
+                  <span className="block font-semibold">Manter chamado e solicitante</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                    Limpa usuário, perfil e vigência para novo pedido
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -402,6 +538,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         <input
                           id="arm-data-de"
                           type="text"
+                          autoComplete="off"
+                          aria-autocomplete="none"
                           placeholder="20.11.2026"
                           value={form.dataDe}
                           onClick={() => setActiveCalendar('de')}
@@ -430,12 +568,19 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         <input
                           id="arm-data-ate"
                           type="text"
+                          autoComplete="off"
+                          aria-autocomplete="none"
+                          aria-invalid={isDateRangeInvalid}
                           placeholder="31.12.2026"
                           value={form.dataAte}
                           onClick={() => setActiveCalendar('ate')}
                           onFocus={() => setActiveCalendar('ate')}
                           onChange={(e) => updateField('dataAte', e.target.value)}
-                          className="w-full h-9 rounded border border-[#CBD5E1] pl-2.5 pr-7 text-sm font-mono tabular-nums cursor-pointer focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                          className={`w-full h-9 rounded border pl-2.5 pr-7 text-sm font-mono tabular-nums cursor-pointer focus:outline-none focus:ring-2 ${
+                            isDateRangeInvalid
+                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                          }`}
                         />
                         <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-[29px]" />
                         {activeCalendar === 'ate' && (
@@ -449,6 +594,15 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                           />
                         )}
                       </div>
+                      {isDateRangeInvalid && (
+                        <div
+                          role="alert"
+                          className="col-span-2 flex items-start gap-1.5 rounded border border-red-300 dark:border-rose-500/40 bg-red-50 dark:bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-medium text-red-800 dark:text-rose-200"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                          <span>A data &quot;Até&quot; não pode ser anterior à data &quot;De&quot;.</span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -463,6 +617,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       <input
                         id="arm-dias"
                         type="number"
+                        autoComplete="off"
                         min={1}
                         placeholder="30"
                         value={form.dias}
@@ -587,6 +742,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               <input
                 id="arm-aberto-por"
                 type="text"
+                autoComplete="off"
                 placeholder="Nome completo de quem abriu o chamado"
                 value={form.abertoPor}
                 onChange={(e) => updateField('abertoPor', e.target.value)}
@@ -608,6 +764,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 <input
                   id="arm-cargo-solicitante"
                   type="text"
+                  autoComplete="off"
                   placeholder="Ex.: Coordenador"
                   value={form.cargoSolicitante}
                   onChange={(e) => updateField('cargoSolicitante', e.target.value)}
@@ -625,6 +782,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 <input
                   id="arm-dept-solicitante"
                   type="text"
+                  autoComplete="off"
                   placeholder="Ex.: Controladoria"
                   value={form.deptSolicitante}
                   onChange={(e) => updateField('deptSolicitante', e.target.value)}

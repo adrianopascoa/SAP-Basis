@@ -56,17 +56,52 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           globIgnores: [
             'assets/aistudio/WhatsApp_*',
             'assets/aistudio/image_*',
             'assets/aistudio/*.markdown',
+            'assets/document-export-vendor-*.js',
+            'assets/spreadsheet-vendor-*.js',
+            'assets/pdfjs-vendor-*.js',
+            'assets/html2canvas-*.js',
+            'assets/ExtratorSu53View-*.js',
+            'assets/su53ImageOcr-*.js',
+            'assets/FileBackstageView-*.js',
             'tesseract/**',
             'pdfjs/**',
           ],
           navigateFallback: 'index.html',
           runtimeCaching: [
+            {
+              urlPattern: /^\/assets\/.*\.js$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'app-lazy-chunks',
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/npm\/(?:tesseract\.js-core|@tesseract\.js-data)\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'su53-ocr-cdn-assets',
+                expiration: {
+                  maxEntries: 16,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^\/tesseract\/.*/i,
               handler: 'CacheFirst',
@@ -137,7 +172,7 @@ export default defineConfig(() => {
           const mounts = [
             {prefix: '/tesseract/worker/', dir: path.resolve(rootDir, 'node_modules/tesseract.js/dist')},
             {prefix: '/tesseract/core/', dir: path.resolve(rootDir, 'node_modules/tesseract.js-core')},
-            {prefix: '/tesseract/lang/', dir: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0')},
+            {prefix: '/tesseract/lang/', dir: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0_best_int')},
             {prefix: '/pdfjs/', dir: path.resolve(rootDir, 'node_modules/pdfjs-dist/build')},
           ];
           const mimeFor = (filePath: string): string => {
@@ -192,7 +227,7 @@ export default defineConfig(() => {
                 ),
             },
             {
-              src: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0'),
+              src: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0_best_int'),
               dest: path.resolve(distDir, 'tesseract/lang'),
               filter: (filePath) =>
                 fs.statSync(filePath).isDirectory() ||
@@ -261,6 +296,9 @@ export default defineConfig(() => {
             }
             if (id.includes('node_modules/xlsx/')) {
               return 'spreadsheet-vendor';
+            }
+            if (id.includes('node_modules/pdfjs-dist/')) {
+              return 'pdfjs-vendor';
             }
             return undefined;
           },

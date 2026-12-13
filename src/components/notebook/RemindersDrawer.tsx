@@ -6,6 +6,7 @@ import type {
   ReminderPriority,
   ReminderRepeat,
 } from '../../types/notebook';
+import { DateTimePickerInput } from './DateTimePickerInput';
 
 interface RemindersDrawerProps {
   reminders: NotebookReminder[];
@@ -135,7 +136,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
           <Bell className="w-4 h-4 text-[#0F62FE]" />
           <h3 className="text-sm font-semibold text-[#003865]">Agenda de Lembretes</h3>
           {overdueCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:ring-1 dark:ring-inset dark:ring-rose-400/35">
               {overdueCount} atrasado{overdueCount > 1 ? 's' : ''}
             </span>
           )}
@@ -175,6 +176,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
 
       {showCreateForm && (
         <form
+          autoComplete="off"
           onSubmit={handleCreate}
           className="bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 md:grid-cols-12 gap-3"
         >
@@ -185,6 +187,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
             <input
               id="rem-title"
               type="text"
+              autoComplete="off"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -197,13 +200,11 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
             <label htmlFor="rem-due" className="block text-[11px] font-semibold text-slate-600 mb-1">
               Data e Hora
             </label>
-            <input
+            <DateTimePickerInput
               id="rem-due"
-              type="datetime-local"
               required
               value={dueAtLocal}
-              onChange={(e) => setDueAtLocal(e.target.value)}
-              className="w-full h-9 rounded border border-[#CBD5E1] px-2.5 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+              onChange={setDueAtLocal}
             />
           </div>
 
@@ -242,6 +243,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
           <div className="md:col-span-8">
             <input
               type="text"
+              autoComplete="off"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Observação opcional (ex.: usuário SAP, número da request...)"
@@ -330,10 +332,10 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
                         rem.priority === 'alta'
-                          ? 'bg-rose-100 text-rose-700'
+                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:ring-1 dark:ring-inset dark:ring-rose-400/35'
                           : rem.priority === 'media'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:ring-1 dark:ring-inset dark:ring-amber-400/35'
+                          : 'bg-slate-100 text-slate-600 dark:ring-1 dark:ring-inset dark:ring-slate-500/40'
                       }`}
                     >
                       {rem.priority}
@@ -393,7 +395,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
                         type="button"
                         data-list-row-btn="true"
                         onClick={() => onCompleteReminder(rem.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded !opacity-100"
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 rounded !opacity-100"
                       >
                         <Check className="w-3 h-3" />
                         <span>Concluir</span>

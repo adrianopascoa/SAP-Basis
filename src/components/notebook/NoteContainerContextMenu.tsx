@@ -4,7 +4,6 @@ import {
   ArrowDownAZ,
   ArrowDownZA,
   ArrowUpDown,
-  BookPlus,
   Check,
   ChevronDown,
   ChevronRight,
@@ -19,7 +18,6 @@ import {
   List,
   ListOrdered,
   Mail,
-  MessageSquare,
   Outdent,
   PaintBucket,
   Rows3,
@@ -81,7 +79,7 @@ interface NoteContainerContextMenuProps {
   onPaste: () => void;
   onLink: () => void;
   onCopyParagraphLink: () => void;
-  onCopilotAction: (
+  onCopilotAction?: (
     action: 'new-notebook' | 'notes' | 'summarize' | 'tasks' | 'rewrite' | 'highlight' | 'topics'
   ) => void;
   onTableAction: (action: string, param?: string) => void;
@@ -228,7 +226,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
     }
   };
 
-  const scheduleOpenSubmenu = (menuKey: 'copilot' | 'table') => {
+  const scheduleOpenSubmenu = (menuKey: 'table') => {
     clearSubmenuTimer();
     setActiveSubmenu(menuKey);
   };
@@ -248,6 +246,8 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
 
   const left = Math.min(Math.max(12, coords.x), Math.max(12, vw - menuWidth - 260));
   const top = Math.min(Math.max(12, coords.y - 40), Math.max(12, vh - menuHeight - 16));
+  const submenuSideClass =
+    left + menuWidth + 240 > vw - 12 ? 'right-[98%] left-auto' : 'left-[98%]';
 
   const targetWord = selectedText.trim() || 'palavra';
 
@@ -266,7 +266,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
       role="menu"
       aria-label="Menu de opções da caixa de anotação"
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[9999] rounded-lg bg-white dark:bg-[#1E2430] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#3B4252] shadow-[0_16px_44px_rgba(15,23,42,0.24)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7)] select-none flex flex-col font-sans"
+      className="fixed z-[9999] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-[0_16px_44px_rgba(15,23,42,0.24)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.72)] select-none flex flex-col font-sans"
     >
       {/* 1. DOCKED TOP MINI FORMATTING TOOLBAR */}
       <div className="p-1.5 border-b border-[#CBD5E1] dark:border-[#333E50] bg-[#F8FAFC] dark:bg-[#161D2A] rounded-t-lg flex flex-col gap-1">
@@ -657,131 +657,6 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
 
         <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
 
-        {/* Copilot Note items */}
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onClick={() => {
-            onCopilotAction('new-notebook');
-            onClose();
-          }}
-          className={menuItemCls}
-        >
-          <div className="flex items-center gap-2.5">
-            <BookPlus className="w-4 h-4 text-slate-500 dark:text-slate-300 shrink-0" />
-            <span>
-              <span className="underline decoration-1 underline-offset-2">A</span>dicionar ao
-              Novo Bloco de Notas do Copilot
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onClick={() => {
-            onCopilotAction('notes');
-            onClose();
-          }}
-          className={menuItemCls}
-        >
-          <div className="flex items-center gap-2.5">
-            <MessageSquare className="w-4 h-4 text-slate-500 dark:text-slate-300 shrink-0" />
-            <span>
-              Fazer <span className="underline decoration-1 underline-offset-2">a</span>notações
-              com o Copilot
-            </span>
-          </div>
-        </button>
-
-        {/* Copilot Submenu Trigger */}
-        <div
-          className="relative"
-          onMouseEnter={() => scheduleOpenSubmenu('copilot')}
-          onMouseLeave={scheduleCloseSubmenu}
-        >
-          <button
-            type="button"
-            data-list-row-btn="true"
-            onClick={() => setActiveSubmenu((m) => (m === 'copilot' ? null : 'copilot'))}
-            className={menuItemCls}
-          >
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 shrink-0" />
-              <span>
-                <span className="underline decoration-1 underline-offset-2">C</span>opilot
-              </span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-
-          {/* Copilot Submenu */}
-          {activeSubmenu === 'copilot' && (
-            <div
-              onMouseEnter={clearSubmenuTimer}
-              onMouseLeave={scheduleCloseSubmenu}
-              className="absolute left-[98%] top-0 min-w-[220px] rounded-md bg-white dark:bg-[#1E2430] border border-[#CBD5E1] dark:border-[#3B4252] shadow-xl py-1 z-50"
-            >
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => {
-                  onCopilotAction('summarize');
-                  onClose();
-                }}
-                className={menuItemCls}
-              >
-                <span>Resumir anotações</span>
-              </button>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => {
-                  onCopilotAction('tasks');
-                  onClose();
-                }}
-                className={menuItemCls}
-              >
-                <span>Criar lista de tarefas</span>
-              </button>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => {
-                  onCopilotAction('rewrite');
-                  onClose();
-                }}
-                className={menuItemCls}
-              >
-                <span>Reescrever com clareza</span>
-              </button>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => {
-                  onCopilotAction('highlight');
-                  onClose();
-                }}
-                className={menuItemCls}
-              >
-                <span>Destacar pontos-chave</span>
-              </button>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => {
-                  onCopilotAction('topics');
-                  onClose();
-                }}
-                className={menuItemCls}
-              >
-                <span>Gerar tópicos de estudo</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
 
         {/* Cut / Copy */}
         <button
@@ -834,7 +709,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
               onClose();
             }}
             title="Manter Formatação Original (Ctrl+V)"
-            className="w-10 h-10 rounded border border-[#CBD5E1] dark:border-[#3B4252] bg-[#F8FAFC] dark:bg-[#161D2A] hover:bg-[#EFF5FF] dark:hover:bg-[#2C3647] hover:border-[#0F62FE] dark:hover:border-[#7CC4FF] inline-flex flex-col items-center justify-center transition-all shadow-xs !opacity-100"
+            className="w-10 h-10 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#111927] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:border-[#0F62FE] dark:hover:border-[#7CC4FF] inline-flex flex-col items-center justify-center transition-all shadow-xs !opacity-100"
           >
             <div className="relative">
               <span className="text-sm">📋</span>
@@ -924,7 +799,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
             <div
               onMouseEnter={clearSubmenuTimer}
               onMouseLeave={scheduleCloseSubmenu}
-              className="absolute left-[98%] -top-24 min-w-[240px] max-h-[480px] overflow-y-auto rounded-md bg-white dark:bg-[#1E2430] border border-[#CBD5E1] dark:border-[#3B4252] shadow-2xl py-1 z-50 text-xs"
+              className={`absolute ${submenuSideClass} -top-24 min-w-[240px] max-h-[480px] overflow-y-auto rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-2xl py-1 z-50 text-xs`}
             >
               <button
                 type="button"
@@ -1190,7 +1065,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </button>
 
                 {(activeSubmenu as string) === 'shading' && (
-                  <div className="absolute left-[98%] top-0 min-w-[180px] rounded-md bg-white dark:bg-[#1E2430] border border-[#CBD5E1] dark:border-[#3B4252] shadow-xl py-1 z-50">
+                  <div className="absolute left-[98%] top-0 min-w-[180px] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-xl py-1 z-50">
                     {TABLE_SHADING_COLORS.map((c) => (
                       <button
                         key={c.label}
@@ -1317,12 +1192,12 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
         <div
           role="dialog"
           aria-label="Cartão de Visita do Usuário"
-          className="fixed inset-0 z-[10000] bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[10000] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setIsContactCardOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl bg-white dark:bg-[#1E2430] border border-[#CBD5E1] dark:border-[#3B4252] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Header banner */}
             <div className="h-20 bg-gradient-to-r from-[#003865] to-[#0F62FE] dark:from-[#0B1326] dark:to-[#1E2E4A] p-3 flex items-start justify-end">
@@ -1338,11 +1213,10 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
             {/* Profile Avatar & Info */}
             <div className="px-5 pt-0 pb-5 -mt-10 space-y-3">
               <div className="flex items-end justify-between">
-                <div className="w-16 h-16 rounded-full border-4 border-white dark:border-[#1E2430] bg-[#003865] dark:bg-[#0F62FE] text-white flex items-center justify-center text-xl font-bold shadow-md">
+                <div className="w-16 h-16 rounded-full border-4 border-white dark:border-[#161F30] bg-[#003865] dark:bg-[#0F62FE] text-white flex items-center justify-center text-xl font-bold shadow-md">
                   {authorDisplayName.slice(0, 2).toUpperCase()}
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 dark:ring-1 dark:ring-inset dark:ring-emerald-400/35">
                   Disponível
                 </span>
               </div>
@@ -1388,7 +1262,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 <button
                   type="button"
                   onClick={() => setIsContactCardOpen(false)}
-                  className="py-1.5 px-3 rounded text-xs font-medium border border-[#CBD5E1] dark:border-[#3B4252] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="py-1.5 px-3 rounded text-xs font-medium border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E2E4A]"
                 >
                   Fechar
                 </button>

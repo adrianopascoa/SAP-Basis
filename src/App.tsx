@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   NotebookPen,
+  Search,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
@@ -35,7 +36,21 @@ import { clearAllDrafts } from './utils/draftStorage';
 import { copyTextToClipboard } from './utils/clipboard';
 import { prefetchRoute } from './utils/routePrefetch';
 import { useTheme } from './hooks/useTheme';
-import { HubView } from './components/HubView';
+import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
+import {
+  getLocalPreferencesUpdatedAt,
+  loadUserPreferencesFromCloud,
+  mergePreferencesWithCloud,
+  saveUserPreferencesToCloud,
+  setLocalPreferencesUpdatedAt,
+} from './utils/userPreferencesCloudSync';
+import {
+  GlobalReminderWatcher,
+  type ReminderNavigationRequest,
+} from './components/notebook/GlobalReminderWatcher';
+import { HeaderRemindersMenu } from './components/notebook/HeaderRemindersMenu';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import type { Su53ToBrmPayload } from './components/extratorSu53/ResultWorkspace';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { ThemeToggle } from './components/ThemeToggle';
@@ -112,6 +127,9 @@ class RouteErrorBoundary extends Component<
   }
 }
 
+const HubView = lazyWithRetry(() =>
+  import('./components/HubView').then((m) => ({ default: m.HubView }))
+);
 const ArmGrcView = lazyWithRetry(() =>
   import('./components/ArmGrcView').then((m) => ({ default: m.ArmGrcView }))
 );
@@ -257,6 +275,8 @@ export default function App() {
   });
   const [selectedGeneralLogId, setSelectedGeneralLogId] =
     useState<GeneralLogId>('envio-brm-grc');
+  const [pendingReminderNav, setPendingReminderNav] =
+    useState<ReminderNavigationRequest | null>(null);
   const [signature, setSignature] = useState<string>(() => {
     try {
       const saved = window.localStorage.getItem(SIGNATURE_STORAGE_KEY);
@@ -308,8 +328,10 @@ export default function App() {
   });
 
   const [pendingOpenCreateCustom, setPendingOpenCreateCustom] = useState(false);
+  const [pendingBrmImport, setPendingBrmImport] = useState<Su53ToBrmPayload | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [hasVisitedExtrator, setHasVisitedExtrator] = useState<boolean>(
     () => route === 'extrator-su53'
   );
@@ -319,6 +341,20 @@ export default function App() {
   historyRef.current = history;
   const customImportantLinksRef = useRef<ImportantLinkItem[]>(customImportantLinks);
   customImportantLinksRef.current = customImportantLinks;
+  const prefsSnapshotRef = useRef({
+    signature,
+    favoriteGeneralIds,
+    customGeneralTemplates,
+    customImportantLinks,
+  });
+  prefsSnapshotRef.current = {
+    signature,
+    favoriteGeneralIds,
+    customGeneralTemplates,
+    customImportantLinks,
+  };
+  const cloudPrefsReadyForUserRef = useRef<string | null>(null);
+  const skipNextCloudPrefsPushRef = useRef(false);
 
   useEffect(() => {
     if (!isProfileMenuOpen) return;
@@ -553,6 +589,96 @@ export default function App() {
     }
   }, [customImportantLinks]);
 
+  // Load and merge user preferences from Supabase Cloud on sign-in
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid) {
+      cloudPrefsReadyForUserRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    void loadUserPreferencesFromCloud(session.user.user_metadata).then((cloudPrefs) => {
+      if (cancelled) return;
+      const current = prefsSnapshotRef.current;
+      const localUpdatedAt = getLocalPreferencesUpdatedAt();
+
+      if (cloudPrefs) {
+        const { merged, shouldPushToCloud, changedLocal } = mergePreferencesWithCloud(
+          {
+            ...current,
+            updatedAt: localUpdatedAt,
+          },
+          cloudPrefs,
+          DEFAULT_SIGNATURE
+        );
+
+        if (changedLocal) {
+          skipNextCloudPrefsPushRef.current = true;
+          setSignature(merged.signature);
+          setFavoriteGeneralIds(merged.favoriteGeneralIds);
+          setCustomGeneralTemplates(merged.customGeneralTemplates);
+          setCustomImportantLinks(merged.customImportantLinks);
+          setLocalPreferencesUpdatedAt(merged.updatedAt);
+        } else if (shouldPushToCloud) {
+          void saveUserPreferencesToCloud({
+            ...current,
+            updatedAt: localUpdatedAt || new Date().toISOString(),
+          });
+        }
+      } else {
+        const hasLocalCustomData =
+          current.signature !== DEFAULT_SIGNATURE ||
+          current.favoriteGeneralIds.length > 0 ||
+          current.customGeneralTemplates.length > 0 ||
+          current.customImportantLinks.length > 0;
+        if (hasLocalCustomData) {
+          const ts = localUpdatedAt || new Date().toISOString();
+          setLocalPreferencesUpdatedAt(ts);
+          void saveUserPreferencesToCloud({ ...current, updatedAt: ts });
+        }
+      }
+
+      cloudPrefsReadyForUserRef.current = uid;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.id]);
+
+  // Debounced cloud sync whenever personal preferences change
+  useEffect(() => {
+    const uid = session?.user?.id;
+    if (!uid || cloudPrefsReadyForUserRef.current !== uid) return;
+
+    if (skipNextCloudPrefsPushRef.current) {
+      skipNextCloudPrefsPushRef.current = false;
+      return;
+    }
+
+    const updatedAt = new Date().toISOString();
+    setLocalPreferencesUpdatedAt(updatedAt);
+
+    const timer = window.setTimeout(() => {
+      void saveUserPreferencesToCloud({
+        signature,
+        favoriteGeneralIds,
+        customGeneralTemplates,
+        customImportantLinks,
+        updatedAt,
+      });
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    session?.user?.id,
+    signature,
+    favoriteGeneralIds,
+    customGeneralTemplates,
+    customImportantLinks,
+  ]);
+
   const notify = useCallback(
     (
       type: ToastMessage['type'],
@@ -635,6 +761,22 @@ export default function App() {
       };
       setCustomImportantLinks((prev) => [...prev, created]);
       notify('success', 'Link adicionado', created.label);
+    },
+    [notify]
+  );
+
+  const handleUpdateImportantLink = useCallback(
+    (id: string, draft: { label: string; url: string }) => {
+      const safeUrl = sanitizeHttpUrl(draft.url);
+      const cleanLabel = draft.label.trim();
+      if (!safeUrl || !cleanLabel) return;
+
+      setCustomImportantLinks((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, label: cleanLabel, url: safeUrl } : item
+        )
+      );
+      notify('success', 'Link atualizado', cleanLabel);
     },
     [notify]
   );
@@ -767,6 +909,11 @@ export default function App() {
     }
     clearAllDrafts();
     setHasVisitedExtrator(false);
+    setIsGlobalSearchOpen(false);
+    setIsSignatureModalOpen(false);
+    setIsProfileMenuOpen(false);
+    setPendingBrmImport(null);
+    setPendingReminderNav(null);
     void import('./utils/su53SessionStorage').then((m) => m.clearActiveWorkspaceAsync());
     setSession(null);
     setRoute('login');
@@ -775,6 +922,22 @@ export default function App() {
 
   const isArmActive = route === 'arm-grc';
   const isBrmActive = route === 'brm-manutencao';
+  const shouldRenderAuth = !session || (isAuthRoute(route) && route === 'redefinir-senha');
+
+  useDisableBrowserAutocomplete(!authLoading && !shouldRenderAuth);
+
+  // Global Ctrl+K / Cmd+K quick search shortcut
+  useEffect(() => {
+    if (authLoading || shouldRenderAuth) return;
+    const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsGlobalSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalSearchShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalSearchShortcut);
+  }, [authLoading, shouldRenderAuth]);
 
   if (authLoading) {
     return (
@@ -784,8 +947,6 @@ export default function App() {
       </div>
     );
   }
-
-  const shouldRenderAuth = !session || (isAuthRoute(route) && route === 'redefinir-senha');
 
   if (shouldRenderAuth) {
     const currentAuthRoute = isAuthRoute(route) ? (route as AuthRoute) : 'login';
@@ -824,7 +985,7 @@ export default function App() {
         />
       )}
       {/* Top Bar Contract: 1 row, 3 zones with segmented pill nav & profile menu */}
-      <header className="md:sticky md:top-0 z-30 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
+      <header className="md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-4 lg:gap-6">
           {/* Zone 1: Brand logo (kept untouched on the left) */}
           <button
@@ -910,8 +1071,34 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: Actions (Theme pill + Instalar App + Profile Dropdown) */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Zone 3: Actions (Quick Search + Reminders + Theme + Instalar App + Profile Dropdown) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              id="header-global-search-btn"
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => setIsGlobalSearchOpen(true)}
+              aria-label="Busca rápida (Ctrl+K)"
+              title="Busca rápida (Ctrl+K)"
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-full text-xs font-medium text-slate-600 dark:text-slate-300 bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] hover:text-[#003865] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-[#233046] transition-colors cursor-pointer !opacity-100 whitespace-nowrap shrink-0"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Ctrl+K
+              </span>
+            </button>
+
+            <HeaderRemindersMenu
+              userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+              userId={session?.user?.id}
+              userEmail={session?.user?.email || undefined}
+              onNotify={notify}
+              onNavigateToHubTarget={(request) => {
+                setPendingReminderNav(request);
+                setRoute('hub');
+              }}
+            />
+
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <PWAInstallButton />
 
@@ -1044,6 +1231,10 @@ export default function App() {
                 isActive={route === 'extrator-su53'}
                 onNotify={notify}
                 onCloseToHub={() => setRoute('hub')}
+                onSendToBrm={(payload) => {
+                  setPendingBrmImport(payload);
+                  setRoute('brm-manutencao');
+                }}
               />
             </div>
           )}
@@ -1058,6 +1249,8 @@ export default function App() {
                 isDark={theme === 'dark'}
                 onToggleTheme={toggleTheme}
                 onNotify={notify}
+                pendingReminderNav={pendingReminderNav}
+                onConsumePendingReminderNav={() => setPendingReminderNav(null)}
               />
             )}
 
@@ -1074,6 +1267,8 @@ export default function App() {
               <BrmView
                 mode="manutencao"
                 signature={signature}
+                pendingSu53Import={pendingBrmImport}
+                onConsumePendingSu53Import={() => setPendingBrmImport(null)}
                 onLogGenerated={handleLogGenerated}
                 onNotify={notify}
                 onCloseToHub={() => setRoute('hub')}
@@ -1113,6 +1308,7 @@ export default function App() {
               <LinksView
                 customImportantLinks={customImportantLinks}
                 onAddImportantLink={handleAddImportantLink}
+                onUpdateImportantLink={handleUpdateImportantLink}
                 onDeleteImportantLink={handleDeleteImportantLink}
                 onBackToHub={() => setRoute('hub')}
               />
@@ -1134,6 +1330,35 @@ export default function App() {
         </Suspense>
       )}
 
+      <GlobalSearchModal
+        isOpen={isGlobalSearchOpen}
+        onClose={() => setIsGlobalSearchOpen(false)}
+        userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+        customGeneralTemplates={customGeneralTemplates}
+        customImportantLinks={customImportantLinks}
+        history={history}
+        onNavigateRoute={(targetRoute) => setRoute(targetRoute)}
+        onSelectGeneralLog={(templateId) => {
+          setSelectedGeneralLogId(templateId);
+          setRoute('logs-gerais');
+        }}
+        onNavigateNotebookPage={(request) => {
+          setPendingReminderNav(request);
+          setRoute('hub');
+        }}
+        onCopyHistoryEntry={handleCopyEntry}
+      />
+
+      <GlobalReminderWatcher
+        userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+        userId={session?.user?.id}
+        userEmail={session?.user?.email || undefined}
+        onNotify={notify}
+        onNavigateToHubTarget={(request) => {
+          setPendingReminderNav(request);
+          setRoute('hub');
+        }}
+      />
       <ToastHost />
       <OfflineIndicator />
     </div>

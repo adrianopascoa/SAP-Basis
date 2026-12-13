@@ -19,9 +19,13 @@ import {
   formatPlaceholderWarningDetails,
 } from './PlaceholderWarningBanner';
 
+import type { Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
+
 interface BrmViewProps {
   mode: 'manutencao' | 'legados';
   signature: string;
+  pendingSu53Import?: Su53ToBrmPayload | null;
+  onConsumePendingSu53Import?: () => void;
   onLogGenerated: (payload: {
     area: 'BRM';
     moduleLabel: string;
@@ -38,6 +42,8 @@ interface BrmViewProps {
 export const BrmView: React.FC<BrmViewProps> = ({
   mode,
   signature,
+  pendingSu53Import,
+  onConsumePendingSu53Import,
   onLogGenerated,
   onNotify,
   onCloseToHub,
@@ -113,6 +119,43 @@ export const BrmView: React.FC<BrmViewProps> = ({
   useEffect(() => {
     saveDraftDebounced(draftKey, form);
   }, [draftKey, form]);
+
+  useEffect(() => {
+    if (!pendingSu53Import) return;
+
+    setForm((prev) => ({
+      ...prev,
+      usuarioSap: pendingSu53Import.usuarioSap ?? prev.usuarioSap,
+      transacoes: pendingSu53Import.transacoes ?? prev.transacoes,
+      objetoNivelOrg: pendingSu53Import.objetoNivelOrg ?? prev.objetoNivelOrg,
+    }));
+    setMissingFields((prev) =>
+      prev.filter((f) => f !== 'usuarioSap' && f !== 'transacoes' && f !== 'objetoNivelOrg')
+    );
+
+    const parts: string[] = [];
+    if (pendingSu53Import.usuarioSap) parts.push(`Usuário ${pendingSu53Import.usuarioSap}`);
+    if (pendingSu53Import.tcodeCount > 0) {
+      parts.push(
+        `${pendingSu53Import.tcodeCount} ${
+          pendingSu53Import.tcodeCount === 1 ? 'transação' : 'transações'
+        }`
+      );
+    }
+    if (pendingSu53Import.objectCount > 0) {
+      parts.push(
+        `${pendingSu53Import.objectCount} ${
+          pendingSu53Import.objectCount === 1 ? 'objeto' : 'objetos'
+        }`
+      );
+    }
+    onNotify(
+      'success',
+      'Dados da SU53 importados no BRM',
+      parts.length > 0 ? parts.join(' · ') : 'Campos preenchidos automaticamente.'
+    );
+    onConsumePendingSu53Import?.();
+  }, [pendingSu53Import, onConsumePendingSu53Import, onNotify]);
 
   const updateField = <K extends keyof BrmFormState>(key: K, value: BrmFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -281,6 +324,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
               <input
                 id="brm-nome-solicitante"
                 type="text"
+                autoComplete="off"
                 placeholder="Ex.: Fulano de Tal Exemplo"
                 value={form.nomeSolicitante}
                 onChange={(e) => updateField('nomeSolicitante', e.target.value)}
@@ -302,6 +346,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
                 <input
                   id="brm-numero-chamado"
                   type="text"
+                  autoComplete="off"
                   placeholder="TASK0000456"
                   value={form.numeroChamado}
                   onChange={(e) => updateField('numeroChamado', e.target.value)}
@@ -322,6 +367,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
                 <input
                   id="brm-usuario-sap"
                   type="text"
+                  autoComplete="off"
                   placeholder="FULANO01"
                   value={form.usuarioSap}
                   onChange={(e) => updateField('usuarioSap', e.target.value)}
@@ -483,6 +529,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
                 <input
                   id="brm-perfil-mestre"
                   type="text"
+                  autoComplete="off"
                   placeholder="Z:EXEMPLO_MESTRE_01"
                   value={form.perfilMestre}
                   onChange={(e) => updateField('perfilMestre', e.target.value)}

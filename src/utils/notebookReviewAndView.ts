@@ -150,196 +150,245 @@ export function findNextUnreadPage(
 
 // ---------- Ortografia ----------
 
+export interface SpellSuggestionItem {
+  word: string;
+  synonyms?: string[];
+}
+
 export interface SpellIssue {
   id: string;
   word: string;
   suggestion: string;
+  suggestions: SpellSuggestionItem[];
   reason: string;
   context: string;
+  offset: number;
+  length: number;
   kind: 'spelling' | 'repeated' | 'spacing';
+  source?: 'online' | 'offline';
 }
 
-const PT_TYPOS: Record<string, { suggestion: string; reason: string }> = {
-  nao: { suggestion: 'não', reason: 'Acentuação (til)' },
-  voce: { suggestion: 'você', reason: 'Acentuação circunflexa' },
-  voces: { suggestion: 'vocês', reason: 'Acentuação circunflexa' },
-  tambem: { suggestion: 'também', reason: 'Acentuação aguda' },
-  entao: { suggestion: 'então', reason: 'Acentuação (til)' },
-  ja: { suggestion: 'já', reason: 'Acentuação aguda' },
-  ate: { suggestion: 'até', reason: 'Acentuação aguda' },
-  eh: { suggestion: 'é', reason: 'Forma verbal acentuada' },
-  vc: { suggestion: 'você', reason: 'Abreviação informal' },
-  pq: { suggestion: 'porque', reason: 'Abreviação informal' },
-  obg: { suggestion: 'obrigado', reason: 'Abreviação informal' },
+interface TypoEntry {
+  suggestion: string;
+  alternatives?: string[];
+  reason: string;
+}
+
+const PT_TYPOS: Record<string, TypoEntry> = {
+  nao: { suggestion: 'não', alternatives: ['nãos'], reason: 'Não consta no Dicionário' },
+  voce: { suggestion: 'você', alternatives: ['vocês'], reason: 'Não consta no Dicionário' },
+  voces: { suggestion: 'vocês', alternatives: ['você'], reason: 'Não consta no Dicionário' },
+  tambem: { suggestion: 'também', reason: 'Não consta no Dicionário' },
+  entao: { suggestion: 'então', reason: 'Não consta no Dicionário' },
+  ja: { suggestion: 'já', reason: 'Não consta no Dicionário' },
+  ate: { suggestion: 'até', reason: 'Não consta no Dicionário' },
+  eh: { suggestion: 'é', reason: 'Não consta no Dicionário' },
+  vc: { suggestion: 'você', alternatives: ['vocês'], reason: 'Abreviação informal' },
+  pq: { suggestion: 'porque', alternatives: ['por quê', 'por que'], reason: 'Abreviação informal' },
+  obg: { suggestion: 'obrigado', alternatives: ['obrigada'], reason: 'Abreviação informal' },
   qdo: { suggestion: 'quando', reason: 'Abreviação informal' },
-  mto: { suggestion: 'muito', reason: 'Abreviação informal' },
-  informacao: { suggestion: 'informação', reason: 'Cedilha e til' },
-  informacoes: { suggestion: 'informações', reason: 'Cedilha e til' },
-  configuracao: { suggestion: 'configuração', reason: 'Cedilha e til' },
-  configuracoes: { suggestion: 'configurações', reason: 'Cedilha e til' },
-  implementacao: { suggestion: 'implementação', reason: 'Cedilha e til' },
-  producao: { suggestion: 'produção', reason: 'Cedilha e til' },
-  homologacao: { suggestion: 'homologação', reason: 'Cedilha e til' },
-  autorizacao: { suggestion: 'autorização', reason: 'Cedilha e til' },
-  documentacao: { suggestion: 'documentação', reason: 'Cedilha e til' },
-  observacao: { suggestion: 'observação', reason: 'Cedilha e til' },
-  solicitacao: { suggestion: 'solicitação', reason: 'Cedilha e til' },
-  manutencao: { suggestion: 'manutenção', reason: 'Cedilha e til' },
-  verificacao: { suggestion: 'verificação', reason: 'Cedilha e til' },
-  revisao: { suggestion: 'revisão', reason: 'Acentuação (til)' },
-  secao: { suggestion: 'seção', reason: 'Cedilha e til' },
-  disponivel: { suggestion: 'disponível', reason: 'Acentuação aguda' },
-  possiveis: { suggestion: 'possíveis', reason: 'Acentuação aguda' },
-  necessario: { suggestion: 'necessário', reason: 'Acentuação aguda' },
-  usuario: { suggestion: 'usuário', reason: 'Acentuação aguda' },
-  usuarios: { suggestion: 'usuários', reason: 'Acentuação aguda' },
-  relatorio: { suggestion: 'relatório', reason: 'Acentuação aguda' },
-  numero: { suggestion: 'número', reason: 'Acentuação proparoxítona' },
-  codigo: { suggestion: 'código', reason: 'Acentuação proparoxítona' },
-  modulo: { suggestion: 'módulo', reason: 'Acentuação proparoxítona' },
-  analise: { suggestion: 'análise', reason: 'Acentuação proparoxítona' },
-  historico: { suggestion: 'histórico', reason: 'Acentuação proparoxítona' },
-  pagina: { suggestion: 'página', reason: 'Acentuação proparoxítona' },
-  titulo: { suggestion: 'título', reason: 'Acentuação proparoxítona' },
-  valido: { suggestion: 'válido', reason: 'Acentuação proparoxítona' },
-  publico: { suggestion: 'público', reason: 'Acentuação proparoxítona' },
-  atencao: { suggestion: 'atenção', reason: 'Cedilha e til' },
-  excecao: { suggestion: 'exceção', reason: 'Cedilha e til' },
-  excessao: { suggestion: 'exceção', reason: 'Grafia correta com ç' },
-  analizar: { suggestion: 'analisar', reason: 'Grafia correta com s' },
-  pesquiza: { suggestion: 'pesquisa', reason: 'Grafia correta com s' },
-  beneficio: { suggestion: 'benefício', reason: 'Acentuação aguda' },
-  horario: { suggestion: 'horário', reason: 'Acentuação aguda' },
-  calendario: { suggestion: 'calendário', reason: 'Acentuação aguda' },
+  mto: { suggestion: 'muito', alternatives: ['muitos', 'muita'], reason: 'Abreviação informal' },
+  tbm: { suggestion: 'também', reason: 'Abreviação informal' },
+  apilido: { suggestion: 'apelido', alternatives: ['apelidos', 'apelidou'], reason: 'Não consta no Dicionário' },
+  apilidos: { suggestion: 'apelidos', alternatives: ['apelido', 'apelidou'], reason: 'Não consta no Dicionário' },
+  apilidou: { suggestion: 'apelidou', alternatives: ['apelido', 'apelidos'], reason: 'Não consta no Dicionário' },
+  caza: { suggestion: 'casa', alternatives: ['caça', 'casas'], reason: 'Não consta no Dicionário' },
+  pajina: { suggestion: 'página', alternatives: ['páginas'], reason: 'Não consta no Dicionário' },
+  exenplo: { suggestion: 'exemplo', alternatives: ['exemplos'], reason: 'Não consta no Dicionário' },
+  problma: { suggestion: 'problema', alternatives: ['problemas'], reason: 'Não consta no Dicionário' },
+  sistenma: { suggestion: 'sistema', alternatives: ['sistemas'], reason: 'Não consta no Dicionário' },
+  computdor: { suggestion: 'computador', alternatives: ['computadores'], reason: 'Não consta no Dicionário' },
+  reuniao: { suggestion: 'reunião', alternatives: ['reuniões'], reason: 'Não consta no Dicionário' },
+  reunioes: { suggestion: 'reuniões', alternatives: ['reunião'], reason: 'Não consta no Dicionário' },
+  duvida: { suggestion: 'dúvida', alternatives: ['dúvidas'], reason: 'Não consta no Dicionário' },
+  duvidas: { suggestion: 'dúvidas', alternatives: ['dúvida'], reason: 'Não consta no Dicionário' },
+  anotacao: { suggestion: 'anotação', alternatives: ['anotações'], reason: 'Não consta no Dicionário' },
+  anotacoes: { suggestion: 'anotações', alternatives: ['anotação'], reason: 'Não consta no Dicionário' },
+  informacao: { suggestion: 'informação', alternatives: ['informações'], reason: 'Não consta no Dicionário' },
+  informacoes: { suggestion: 'informações', alternatives: ['informação'], reason: 'Não consta no Dicionário' },
+  configuracao: { suggestion: 'configuração', alternatives: ['configurações'], reason: 'Não consta no Dicionário' },
+  configuracoes: { suggestion: 'configurações', alternatives: ['configuração'], reason: 'Não consta no Dicionário' },
+  implementacao: { suggestion: 'implementação', alternatives: ['implementações'], reason: 'Não consta no Dicionário' },
+  producao: { suggestion: 'produção', alternatives: ['produções'], reason: 'Não consta no Dicionário' },
+  homologacao: { suggestion: 'homologação', alternatives: ['homologações'], reason: 'Não consta no Dicionário' },
+  autorizacao: { suggestion: 'autorização', alternatives: ['autorizações'], reason: 'Não consta no Dicionário' },
+  documentacao: { suggestion: 'documentação', alternatives: ['documentações'], reason: 'Não consta no Dicionário' },
+  observacao: { suggestion: 'observação', alternatives: ['observações'], reason: 'Não consta no Dicionário' },
+  solicitacao: { suggestion: 'solicitação', alternatives: ['solicitações'], reason: 'Não consta no Dicionário' },
+  manutencao: { suggestion: 'manutenção', alternatives: ['manutenções'], reason: 'Não consta no Dicionário' },
+  verificacao: { suggestion: 'verificação', alternatives: ['verificações'], reason: 'Não consta no Dicionário' },
+  revisao: { suggestion: 'revisão', alternatives: ['revisões'], reason: 'Não consta no Dicionário' },
+  secao: { suggestion: 'seção', alternatives: ['seções'], reason: 'Não consta no Dicionário' },
+  disponivel: { suggestion: 'disponível', alternatives: ['disponíveis'], reason: 'Não consta no Dicionário' },
+  possiveis: { suggestion: 'possíveis', alternatives: ['possível'], reason: 'Não consta no Dicionário' },
+  necessario: { suggestion: 'necessário', alternatives: ['necessários', 'necessária'], reason: 'Não consta no Dicionário' },
+  usuario: { suggestion: 'usuário', alternatives: ['usuários', 'usuária'], reason: 'Não consta no Dicionário' },
+  usuarios: { suggestion: 'usuários', alternatives: ['usuário'], reason: 'Não consta no Dicionário' },
+  relatorio: { suggestion: 'relatório', alternatives: ['relatórios'], reason: 'Não consta no Dicionário' },
+  numero: { suggestion: 'número', alternatives: ['números'], reason: 'Não consta no Dicionário' },
+  codigo: { suggestion: 'código', alternatives: ['códigos'], reason: 'Não consta no Dicionário' },
+  modulo: { suggestion: 'módulo', alternatives: ['módulos'], reason: 'Não consta no Dicionário' },
+  analise: { suggestion: 'análise', alternatives: ['análises'], reason: 'Não consta no Dicionário' },
+  historico: { suggestion: 'histórico', alternatives: ['históricos', 'histórica'], reason: 'Não consta no Dicionário' },
+  pagina: { suggestion: 'página', alternatives: ['páginas'], reason: 'Não consta no Dicionário' },
+  titulo: { suggestion: 'título', alternatives: ['títulos'], reason: 'Não consta no Dicionário' },
+  valido: { suggestion: 'válido', alternatives: ['válidos', 'válida'], reason: 'Não consta no Dicionário' },
+  publico: { suggestion: 'público', alternatives: ['públicos', 'pública'], reason: 'Não consta no Dicionário' },
+  atencao: { suggestion: 'atenção', reason: 'Não consta no Dicionário' },
+  excecao: { suggestion: 'exceção', alternatives: ['exceções'], reason: 'Não consta no Dicionário' },
+  excessao: { suggestion: 'exceção', alternatives: ['exceções'], reason: 'Não consta no Dicionário' },
+  analizar: { suggestion: 'analisar', alternatives: ['analisado', 'analisa'], reason: 'Não consta no Dicionário' },
+  pesquiza: { suggestion: 'pesquisa', alternatives: ['pesquisas', 'pesquisar'], reason: 'Não consta no Dicionário' },
+  beneficio: { suggestion: 'benefício', alternatives: ['benefícios'], reason: 'Não consta no Dicionário' },
+  horario: { suggestion: 'horário', alternatives: ['horários'], reason: 'Não consta no Dicionário' },
+  calendario: { suggestion: 'calendário', alternatives: ['calendários'], reason: 'Não consta no Dicionário' },
+  faser: { suggestion: 'fazer', alternatives: ['fase', 'fazerem'], reason: 'Não consta no Dicionário' },
+  menas: { suggestion: 'menos', alternatives: ['meninas', 'minas'], reason: 'Não consta no Dicionário' },
+  concerteza: { suggestion: 'com certeza', reason: 'Não consta no Dicionário' },
+  derrepente: { suggestion: 'de repente', reason: 'Não consta no Dicionário' },
+  dicionario: { suggestion: 'dicionário', alternatives: ['dicionários'], reason: 'Não consta no Dicionário' },
+  sinonimo: { suggestion: 'sinônimo', alternatives: ['sinônimos'], reason: 'Não consta no Dicionário' },
+  sinonimos: { suggestion: 'sinônimos', alternatives: ['sinônimo'], reason: 'Não consta no Dicionário' },
+  solucao: { suggestion: 'solução', alternatives: ['soluções'], reason: 'Não consta no Dicionário' },
+  solucoes: { suggestion: 'soluções', alternatives: ['solução'], reason: 'Não consta no Dicionário' },
+  concluido: { suggestion: 'concluído', alternatives: ['concluídos', 'concluída'], reason: 'Não consta no Dicionário' },
+  rapido: { suggestion: 'rápido', alternatives: ['rápidos', 'rápida'], reason: 'Não consta no Dicionário' },
+  dificil: { suggestion: 'difícil', alternatives: ['difíceis'], reason: 'Não consta no Dicionário' },
+  facil: { suggestion: 'fácil', alternatives: ['fáceis'], reason: 'Não consta no Dicionário' },
+  proximo: { suggestion: 'próximo', alternatives: ['próximos', 'próxima'], reason: 'Não consta no Dicionário' },
+  ultimo: { suggestion: 'último', alternatives: ['últimos', 'última'], reason: 'Não consta no Dicionário' },
+  unico: { suggestion: 'único', alternatives: ['únicos', 'única'], reason: 'Não consta no Dicionário' },
+  otimo: { suggestion: 'ótimo', alternatives: ['ótimos', 'ótima'], reason: 'Não consta no Dicionário' },
+  alguem: { suggestion: 'alguém', reason: 'Não consta no Dicionário' },
+  ninguem: { suggestion: 'ninguém', reason: 'Não consta no Dicionário' },
+  porem: { suggestion: 'porém', reason: 'Não consta no Dicionário' },
+  alem: { suggestion: 'além', reason: 'Não consta no Dicionário' },
+  atraves: { suggestion: 'através', reason: 'Não consta no Dicionário' },
+  apos: { suggestion: 'após', reason: 'Não consta no Dicionário' },
+  sera: { suggestion: 'será', alternatives: ['serão'], reason: 'Não consta no Dicionário' },
+  esta: { suggestion: 'está', alternatives: ['esta', 'estão'], reason: 'Verifique a acentuação' },
+  estao: { suggestion: 'estão', reason: 'Não consta no Dicionário' },
 };
 
-const EN_TYPOS: Record<string, { suggestion: string; reason: string }> = {
-  teh: { suggestion: 'the', reason: 'Common transposition typo' },
-  recieve: { suggestion: 'receive', reason: 'Spelling ("i" before "e" except after "c")' },
-  seperate: { suggestion: 'separate', reason: 'Spelling correction' },
-  occured: { suggestion: 'occurred', reason: 'Double consonant required' },
-  definately: { suggestion: 'definitely', reason: 'Spelling correction' },
-  accomodate: { suggestion: 'accommodate', reason: 'Double consonant required' },
-  untill: { suggestion: 'until', reason: 'Single "l" at end' },
-  thier: { suggestion: 'their', reason: 'Spelling correction' },
-  wich: { suggestion: 'which', reason: 'Missing "h"' },
-  becuase: { suggestion: 'because', reason: 'Letter transposition' },
+const EN_TYPOS: Record<string, TypoEntry> = {
+  teh: { suggestion: 'the', reason: 'Not in Dictionary' },
+  recieve: { suggestion: 'receive', alternatives: ['received', 'receiver'], reason: 'Not in Dictionary' },
+  seperate: { suggestion: 'separate', alternatives: ['separated', 'separates'], reason: 'Not in Dictionary' },
+  occured: { suggestion: 'occurred', alternatives: ['occurs', 'occur'], reason: 'Not in Dictionary' },
+  definately: { suggestion: 'definitely', reason: 'Not in Dictionary' },
+  accomodate: { suggestion: 'accommodate', alternatives: ['accommodated'], reason: 'Not in Dictionary' },
+  untill: { suggestion: 'until', reason: 'Not in Dictionary' },
+  thier: { suggestion: 'their', alternatives: ['there'], reason: 'Not in Dictionary' },
+  wich: { suggestion: 'which', alternatives: ['witch', 'wish'], reason: 'Not in Dictionary' },
+  becuase: { suggestion: 'because', reason: 'Not in Dictionary' },
 };
 
-const ES_TYPOS: Record<string, { suggestion: string; reason: string }> = {
-  tambien: { suggestion: 'también', reason: 'Acentuación aguda' },
-  informacion: { suggestion: 'información', reason: 'Acentuación aguda' },
-  configuracion: { suggestion: 'configuración', reason: 'Acentuación aguda' },
-  pagina: { suggestion: 'página', reason: 'Esdrújula' },
-  numero: { suggestion: 'número', reason: 'Esdrújula' },
-  codigo: { suggestion: 'código', reason: 'Esdrújula' },
-  revision: { suggestion: 'revisión', reason: 'Acentuación aguda' },
-  historial: { suggestion: 'historial', reason: 'Correcto' },
+const ES_TYPOS: Record<string, TypoEntry> = {
+  tambien: { suggestion: 'también', reason: 'No está en el diccionario' },
+  informacion: { suggestion: 'información', reason: 'No está en el diccionario' },
+  configuracion: { suggestion: 'configuración', reason: 'No está en el diccionario' },
+  pagina: { suggestion: 'página', alternatives: ['páginas'], reason: 'No está en el diccionario' },
+  numero: { suggestion: 'número', alternatives: ['números'], reason: 'No está en el diccionario' },
+  codigo: { suggestion: 'código', alternatives: ['códigos'], reason: 'No está en el diccionario' },
+  revision: { suggestion: 'revisión', alternatives: ['revisiones'], reason: 'No está en el diccionario' },
   mas: { suggestion: 'más', reason: 'Adverbio de cantidad' },
 };
 
-function preserveCase(original: string, target: string): string {
-  if (!original) return target;
-  if (original === original.toUpperCase() && original.length > 1) {
-    return target.toUpperCase();
-  }
-  if (original[0] === original[0].toUpperCase()) {
-    return target.charAt(0).toUpperCase() + target.slice(1);
-  }
-  return target;
-}
+// Core PT-BR lexicon for offline fuzzy Damerau-Levenshtein detection (catches 1-edit typos like "apilido", "bibliotca", "documnto")
+const PT_CORE_WORDS: string[] = [
+  'apelido', 'apelidos', 'apelidou', 'apelidar',
+  'anotação', 'anotações', 'anotar', 'arquivo', 'arquivos',
+  'acesso', 'acessos', 'acessibilidade', 'agenda', 'agendar',
+  'alterar', 'alteração', 'amigo', 'amigos', 'análise', 'analisar',
+  'aprovar', 'aprovação', 'atenção', 'atualizar', 'atualização',
+  'autorização', 'autorizar', 'backup', 'benefício', 'biblioteca',
+  'bloco', 'blocos', 'buscar', 'cadastro', 'caderno', 'cadernos',
+  'calendário', 'caminho', 'campo', 'campos', 'capítulo', 'carta',
+  'casa', 'casas', 'categoria', 'celular', 'chamado', 'chamados',
+  'chave', 'cidade', 'cliente', 'clientes', 'código', 'códigos',
+  'colaborador', 'coluna', 'comentário', 'compartilhar', 'computador',
+  'computadores', 'concluir', 'concluído', 'configurar', 'configuração',
+  'confirmar', 'consulta', 'contato', 'conteúdo', 'controle', 'copiar',
+  'corrigir', 'correção', 'criar', 'criação', 'curso', 'dados',
+  'data', 'defeito', 'definir', 'descrição', 'detalhe', 'detalhes',
+  'dicionário', 'diferença', 'difícil', 'direito', 'disponível',
+  'documento', 'documentos', 'documentação', 'dúvida', 'dúvidas',
+  'edição', 'editar', 'email', 'empresa', 'encontrar', 'endereço',
+  'enviar', 'equipe', 'erro', 'erros', 'escrever', 'escritório',
+  'espaço', 'estudo', 'estudos', 'evento', 'examinar', 'exceção',
+  'excluir', 'exclusão', 'executar', 'exemplo', 'exemplos', 'exibir',
+  'exportar', 'fácil', 'falha', 'fazer', 'ferramenta', 'filosofia',
+  'finalizar', 'formato', 'formatação', 'formulário', 'função',
+  'geral', 'gerenciar', 'grupo', 'grupos', 'história', 'histórico',
+  'homologação', 'horário', 'idioma', 'imagem', 'imagens',
+  'implementar', 'implementação', 'importante', 'importar', 'imprimir',
+  'incidente', 'informação', 'informações', 'início', 'inserir',
+  'instalar', 'internet', 'janela', 'leitura', 'lembrete', 'lembretes',
+  'linha', 'linhas', 'lista', 'livro', 'livros', 'lixeira', 'local',
+  'manual', 'manutenção', 'marcador', 'melhorar', 'memória', 'mensagem',
+  'mensagens', 'método', 'minuto', 'modelo', 'modelos', 'módulo',
+  'módulos', 'mudança', 'necessário', 'nome', 'nomes', 'nota', 'notas',
+  'notificação', 'número', 'números', 'objetivo', 'obrigado',
+  'observação', 'opção', 'opções', 'ordem', 'organizar', 'ortografia',
+  'padrão', 'página', 'páginas', 'painel', 'palavra', 'palavras',
+  'papel', 'parágrafo', 'parâmetro', 'parte', 'pasta', 'pedido',
+  'pendente', 'perfil', 'período', 'permissão', 'pesquisa', 'pesquisar',
+  'pessoa', 'pessoas', 'planilha', 'plano', 'ponto', 'português',
+  'posição', 'possível', 'prazo', 'preciso', 'preferência', 'preparo',
+  'presente', 'principal', 'prioridade', 'privado', 'problema',
+  'problemas', 'processo', 'produção', 'produto', 'professor',
+  'programa', 'projeto', 'projetos', 'proteção', 'público', 'quadro',
+  'qualidade', 'questão', 'rápido', 'rascunho', 'receber', 'recurso',
+  'referência', 'registro', 'regra', 'relatório', 'relatórios',
+  'remover', 'renomear', 'reproduzir', 'requisito', 'resposta',
+  'restaurar', 'resultado', 'resumo', 'reunião', 'reuniões', 'revisão',
+  'revisar', 'rotina', 'salvar', 'seção', 'seções', 'segurança',
+  'seguro', 'seleção', 'selecionar', 'semana', 'senha', 'serviço',
+  'servidor', 'símbolo', 'simples', 'sincronizar', 'sinônimo',
+  'sinônimos', 'sistema', 'sistemas', 'situação', 'software',
+  'solicitação', 'solução', 'soluções', 'subpágina', 'sugestão',
+  'sugestões', 'suporte', 'tabela', 'tabelas', 'tamanho', 'tarefa',
+  'tarefas', 'teclado', 'técnico', 'telefone', 'tema', 'tempo',
+  'termo', 'teste', 'testes', 'texto', 'textos', 'tipo', 'título',
+  'títulos', 'trabalho', 'tradução', 'traduzir', 'transação',
+  'transporte', 'último', 'unidade', 'urgente', 'usuário', 'usuários',
+  'validar', 'validação', 'válido', 'valor', 'versão', 'versões',
+  'verificação', 'verificar', 'vídeo', 'visão', 'visualizar', 'voz',
+];
 
-export function scanTextForSpellIssues(
-  text: string,
-  language: SpellLanguage = 'pt-BR',
-  customDictionary: string[] = []
-): SpellIssue[] {
-  const issues: SpellIssue[] = [];
-  const dictSet = new Set(customDictionary.map((w) => w.trim().toLowerCase()).filter(Boolean));
-  const typoMap =
-    language === 'en-US' ? EN_TYPOS : language === 'es-ES' ? ES_TYPOS : PT_TYPOS;
-
-  const extractContext = (idx: number, len: number): string => {
-    const start = Math.max(0, idx - 18);
-    const end = Math.min(text.length, idx + len + 18);
-    return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
-  };
-
-  // 1. Dictionary & typo matches
-  const wordRegex = /\b([A-Za-zÀ-ÿ]{2,})\b/g;
-  let match: RegExpExecArray | null;
-  while ((match = wordRegex.exec(text)) !== null) {
-    const rawWord = match[1];
-    const lower = rawWord.toLowerCase();
-    if (dictSet.has(lower)) continue;
-    const hit = typoMap[lower];
-    if (hit && hit.suggestion !== lower) {
-      issues.push({
-        id: `sp-${match.index}-${lower}`,
-        word: rawWord,
-        suggestion: preserveCase(rawWord, hit.suggestion),
-        reason: hit.reason,
-        context: extractContext(match.index, rawWord.length),
-        kind: 'spelling',
-      });
-    }
-  }
-
-  // 2. Repeated consecutive words
-  const repeatRegex = /\b([A-Za-zÀ-ÿ]{2,})\s+\1\b/gi;
-  while ((match = repeatRegex.exec(text)) !== null) {
-    const full = match[0];
-    const single = match[1];
-    issues.push({
-      id: `rep-${match.index}`,
-      word: full,
-      suggestion: single,
-      reason: 'Palavra repetida em sequência',
-      context: extractContext(match.index, full.length),
-      kind: 'repeated',
-    });
-  }
-
-  // 3. Space before punctuation
-  const spacePunctRegex = /(\w)\s+([,.;:!?])/g;
-  while ((match = spacePunctRegex.exec(text)) !== null) {
-    const full = match[0];
-    const fixed = `${match[1]}${match[2]}`;
-    issues.push({
-      id: `spc-${match.index}`,
-      word: full,
-      suggestion: fixed,
-      reason: 'Espaço extra antes de pontuação',
-      context: extractContext(match.index, full.length),
-      kind: 'spacing',
-    });
-  }
-
-  return issues.slice(0, 60);
-}
+const PT_CORE_WORD_SET = new Set(PT_CORE_WORDS);
 
 // ---------- Dicionário de Sinônimos ----------
 
 const PT_SYNONYMS: Record<string, string[]> = {
+  apelido: ['alcunha', 'nome', 'alcunho', 'codinome', 'epíteto'],
+  apelidos: ['alcunhas', 'nomes', 'antonomásias', 'codinomes'],
+  apelidou: ['alcunhou', 'apodou', 'cognominou', 'chamou'],
   analisar: ['examinar', 'avaliar', 'investigar', 'verificar', 'inspecionar', 'estudar'],
+  analise: ['exame', 'avaliação', 'estudo', 'investigação', 'inspeção'],
   verificar: ['conferir', 'checar', 'validar', 'examinar', 'confirmar', 'auditar'],
+  verificacao: ['conferência', 'checagem', 'validação', 'auditoria', 'inspeção'],
   corrigir: ['retificar', 'ajustar', 'reparar', 'emendar', 'solucionar', 'sanar'],
   erro: ['falha', 'equívoco', 'inconsistência', 'desvio', 'defeito', 'anomalia'],
   problema: ['questão', 'incidente', 'obstáculo', 'contratempo', 'dificuldade', 'impasse'],
   solucao: ['resolução', 'resposta', 'saída', 'alternativa', 'remédio', 'desfecho'],
   implementar: ['executar', 'aplicar', 'implantar', 'instalar', 'efetivar', 'desenvolver'],
+  implementacao: ['implantação', 'execução', 'aplicação', 'instalação'],
   melhorar: ['aprimorar', 'otimizar', 'aperfeiçoar', 'elevar', 'refinar', 'progredir'],
   importante: ['relevante', 'essencial', 'fundamental', 'crucial', 'prioritário', 'significativo'],
   urgente: ['imediato', 'prioritário', 'inadiável', 'premente', 'crítico', 'emergencial'],
   pendente: ['aguardando', 'em aberto', 'inconcluso', 'suspenso', 'restante'],
   concluido: ['finalizado', 'encerrado', 'terminado', 'completo', 'realizado', 'efetuado'],
   documentar: ['registrar', 'anotar', 'protocolar', 'relatar', 'formalizar', 'catalogar'],
+  documentacao: ['registro', 'arquivo', 'acervo', 'manual', 'relatório'],
   revisar: ['reler', 'conferir', 'examinar', 'atualizar', 'auditar', 'corrigir'],
+  revisao: ['conferência', 'exame', 'inspeção', 'verificação', 'correção'],
   validar: ['confirmar', 'homologar', 'aprovar', 'ratificar', 'comprovar', 'atestar'],
   criar: ['elaborar', 'desenvolver', 'construir', 'gerar', 'produzir', 'originar'],
   remover: ['excluir', 'eliminar', 'retirar', 'suprimir', 'apagar', 'descartar'],
   atualizar: ['renovar', 'modernizar', 'revisar', 'sincronizar', 'adequar', 'alterar'],
   acesso: ['permissão', 'autorização', 'entrada', 'ingresso', 'privilégio', 'credencial'],
+  autorizacao: ['permissão', 'aprovação', 'consentimento', 'licença', 'aval'],
   sistema: ['plataforma', 'ambiente', 'aplicação', 'estrutura', 'software', 'ferramenta'],
   relatorio: ['laudo', 'parecer', 'boletim', 'informe', 'sumário', 'registro'],
   rapido: ['ágil', 'célere', 'veloz', 'pronto', 'imediato', 'expedito'],
@@ -348,6 +397,7 @@ const PT_SYNONYMS: Record<string, string[]> = {
   enviar: ['remeter', 'encaminhar', 'transmitir', 'despachar', 'submeter', 'mandar'],
   aprovar: ['autorizar', 'consentir', 'deferir', 'validar', 'homologar', 'aceitar'],
   configurar: ['parametrizar', 'ajustar', 'preparar', 'estruturar', 'definir', 'organizar'],
+  configuracao: ['parametrização', 'ajuste', 'arranjo', 'estruturação', 'definição'],
   bom: ['ótimo', 'satisfatório', 'adequado', 'positivo', 'excelente', 'eficaz'],
   grande: ['amplo', 'extenso', 'vasto', 'expressivo', 'elevado', 'considerável'],
   pequeno: ['reduzido', 'compacto', 'breve', 'limitado', 'modesto', 'mínimo'],
@@ -356,9 +406,46 @@ const PT_SYNONYMS: Record<string, string[]> = {
   dificil: ['complexo', 'árduo', 'desafiador', 'complicado', 'trabalhoso', 'intricado'],
   facil: ['simples', 'prático', 'acessível', 'descomplicado', 'intuitivo', 'direto'],
   nota: ['anotação', 'observação', 'apontamento', 'registro', 'lembrete', 'comentário'],
+  anotacao: ['nota', 'apontamento', 'registro', 'observação', 'comentário'],
   texto: ['conteúdo', 'redação', 'trecho', 'passagem', 'escrito', 'documento'],
   pagina: ['folha', 'seção', 'ficha', 'registro', 'documento'],
   usuario: ['colaborador', 'solicitante', 'operador', 'cliente', 'integrante'],
+  informacao: ['dado', 'notícia', 'esclarecimento', 'informe', 'conhecimento'],
+  reuniao: ['encontro', 'sessão', 'assembleia', 'conferência', 'comitê'],
+  duvida: ['incerteza', 'questionamento', 'indagação', 'pergunta', 'receio'],
+  exemplo: ['modelo', 'amostra', 'ilustração', 'referência', 'caso'],
+  casa: ['residência', 'lar', 'moradia', 'habitação', 'domicílio'],
+  excecao: ['ressalva', 'particularidade', 'anomalia', 'desvio', 'raridade'],
+  pesquisa: ['busca', 'investigação', 'consulta', 'levantamento', 'estudo'],
+  atencao: ['cuidado', 'foco', 'concentração', 'zelo', 'observação'],
+  historico: ['registro', 'crônica', 'arquivo', 'memória', 'retrospecto'],
+  titulo: ['cabeçalho', 'denominação', 'nome', 'rótulo', 'epígrafe'],
+  codigo: ['identificador', 'chave', 'cifra', 'norma', 'referência'],
+  numero: ['algarismo', 'dígito', 'quantidade', 'índice', 'numeral'],
+  modulo: ['componente', 'unidade', 'bloco', 'seção', 'pacote'],
+  secao: ['divisão', 'parte', 'segmento', 'capítulo', 'setor'],
+  disponivel: ['acessível', 'livre', 'pronto', 'aberto', 'desocupado'],
+  necessario: ['indispensável', 'essencial', 'obrigatório', 'preciso', 'fundamental'],
+  beneficio: ['vantagem', 'ganho', 'proveito', 'favor', 'utilidade'],
+  horario: ['horário', 'agenda', 'turno', 'expediente', 'cronograma'],
+  calendario: ['agenda', 'almanaque', 'cronograma', 'folhinha'],
+  computador: ['máquina', 'estação', 'micro', 'terminal', 'equipamento'],
+  biblioteca: ['acervo', 'coleção', 'repositório', 'arquivo'],
+  documento: ['arquivo', 'registro', 'termo', 'laudo', 'escrito'],
+  mensagem: ['recado', 'comunicado', 'aviso', 'informe', 'nota'],
+  trabalho: ['atividade', 'tarefa', 'ofício', 'serviço', 'emprego'],
+  projeto: ['plano', 'iniciativa', 'empreendimento', 'proposta', 'programa'],
+  tarefa: ['atividade', 'afazer', 'dever', 'missão', 'obrigação'],
+  lembrete: ['aviso', 'alerta', 'nota', 'memorando', 'recordação'],
+  nome: ['denominação', 'designação', 'apelido', 'título', 'identificação'],
+  obrigado: ['grato', 'agradecido', 'reconhecido'],
+  solicitacao: ['pedido', 'requisição', 'demanda', 'requerimento'],
+  manutencao: ['conservação', 'suporte', 'reparo', 'preservação'],
+  observacao: ['comentário', 'nota', 'reparo', 'apontamento', 'consideração'],
+  producao: ['fabricação', 'execução', 'elaboração', 'operação'],
+  homologacao: ['aprovação', 'validação', 'confirmação', 'ratificação'],
+  valido: ['legítimo', 'vigente', 'eficaz', 'aceito', 'autêntico'],
+  publico: ['coletivo', 'aberto', 'comum', 'geral', 'notório'],
 };
 
 function stripAccents(value: string): string {
@@ -377,6 +464,384 @@ export function lookupOfflineSynonyms(query: string): string[] {
     }
   }
   return [];
+}
+
+function preserveCase(original: string, target: string): string {
+  if (!original) return target;
+  if (original === original.toUpperCase() && original.length > 1) {
+    return target.toUpperCase();
+  }
+  if (original[0] === original[0].toUpperCase()) {
+    return target.charAt(0).toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+function formatSuggestionSynonyms(word: string, language: SpellLanguage): string[] | undefined {
+  if (language !== 'pt-BR') return undefined;
+  const syns = lookupOfflineSynonyms(word);
+  if (syns.length === 0) return undefined;
+  const cleanWord = stripAccents(word);
+  const filtered = syns
+    .filter((s) => stripAccents(s) !== cleanWord)
+    .slice(0, 3)
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  return filtered.length > 0 ? filtered : undefined;
+}
+
+function buildSuggestionItems(
+  rawWord: string,
+  candidates: string[],
+  language: SpellLanguage
+): SpellSuggestionItem[] {
+  const seen = new Set<string>();
+  const items: SpellSuggestionItem[] = [];
+  for (const cand of candidates) {
+    const clean = cand.trim();
+    if (!clean) continue;
+    const cased = preserveCase(rawWord, clean);
+    const key = cased.toLowerCase();
+    if (seen.has(key) || key === rawWord.toLowerCase()) continue;
+    seen.add(key);
+    items.push({
+      word: cased,
+      synonyms: formatSuggestionSynonyms(clean, language),
+    });
+    if (items.length >= 5) break;
+  }
+  return items;
+}
+
+function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 3;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + cost);
+      }
+      dp[i][j] = val;
+    }
+  }
+  return dp[m][n];
+}
+
+function findOfflineFuzzyPtCandidates(lowerWord: string): string[] {
+  if (lowerWord.length < 5) return [];
+  if (PT_CORE_WORD_SET.has(lowerWord)) return [];
+  const stripped = stripAccents(lowerWord);
+
+  // First check exact accentless match (e.g. "bibliotéca" or missing accent)
+  const accentMatches: string[] = [];
+  const dist1: Array<{ word: string; score: number }> = [];
+
+  for (const candidate of PT_CORE_WORDS) {
+    if (candidate === lowerWord) return [];
+    const candStripped = stripAccents(candidate);
+    if (candStripped === stripped) {
+      accentMatches.push(candidate);
+      continue;
+    }
+    if (Math.abs(candStripped.length - stripped.length) > 1) continue;
+    const d = damerauLevenshtein(stripped, candStripped);
+    if (d === 1) {
+      // Prefer same starting letter
+      const bonus = candStripped[0] === stripped[0] ? 0 : 0.4;
+      dist1.push({ word: candidate, score: d + bonus });
+    }
+  }
+
+  if (accentMatches.length > 0) {
+    return accentMatches.slice(0, 4);
+  }
+
+  if (dist1.length > 0) {
+    dist1.sort((a, b) => a.score - b.score || a.word.length - b.word.length);
+    const bestRoot = dist1[0].word;
+    const results = dist1.map((d) => d.word);
+    // Include morphological siblings (e.g., apelido -> apelidos, apelidou)
+    const rootStem = bestRoot.slice(0, Math.max(4, bestRoot.length - 1));
+    for (const candidate of PT_CORE_WORDS) {
+      if (candidate.startsWith(rootStem) && !results.includes(candidate)) {
+        results.push(candidate);
+      }
+    }
+    return results.slice(0, 4);
+  }
+
+  return [];
+}
+
+function isTechnicalAcronym(rawWord: string): boolean {
+  return rawWord.length >= 2 && rawWord.length <= 6 && rawWord === rawWord.toUpperCase() && /^[A-Z]+$/.test(rawWord);
+}
+
+export function scanTextForSpellIssues(
+  text: string,
+  language: SpellLanguage = 'pt-BR',
+  customDictionary: string[] = []
+): SpellIssue[] {
+  const issues: SpellIssue[] = [];
+  const dictSet = new Set(customDictionary.map((w) => w.trim().toLowerCase()).filter(Boolean));
+  const typoMap =
+    language === 'en-US' ? EN_TYPOS : language === 'es-ES' ? ES_TYPOS : PT_TYPOS;
+
+  const extractContext = (idx: number, len: number): string => {
+    const start = Math.max(0, idx - 18);
+    const end = Math.min(text.length, idx + len + 18);
+    return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+  };
+
+  // 1. Dictionary, typo table & fuzzy PT-BR matches
+  const wordRegex = /(?<![A-Za-zÀ-ÿ0-9_])([A-Za-zÀ-ÿ]{2,})(?![A-Za-zÀ-ÿ0-9_])/g;
+  let match: RegExpExecArray | null;
+  while ((match = wordRegex.exec(text)) !== null) {
+    const rawWord = match[1];
+    const lower = rawWord.toLowerCase();
+    if (dictSet.has(lower) || isTechnicalAcronym(rawWord)) continue;
+
+    const hit = typoMap[lower];
+    if (hit && hit.suggestion.toLowerCase() !== lower) {
+      const suggestions = buildSuggestionItems(
+        rawWord,
+        [hit.suggestion, ...(hit.alternatives || [])],
+        language
+      );
+      if (suggestions.length > 0) {
+        issues.push({
+          id: `sp-${match.index}-${lower}`,
+          word: rawWord,
+          suggestion: suggestions[0].word,
+          suggestions,
+          reason: hit.reason,
+          context: extractContext(match.index, rawWord.length),
+          offset: match.index,
+          length: rawWord.length,
+          kind: 'spelling',
+          source: 'offline',
+        });
+      }
+      continue;
+    }
+
+    if (language === 'pt-BR') {
+      const fuzzy = findOfflineFuzzyPtCandidates(lower);
+      if (fuzzy.length > 0) {
+        const suggestions = buildSuggestionItems(rawWord, fuzzy, language);
+        if (suggestions.length > 0) {
+          issues.push({
+            id: `sp-${match.index}-${lower}`,
+            word: rawWord,
+            suggestion: suggestions[0].word,
+            suggestions,
+            reason: 'Não consta no Dicionário',
+            context: extractContext(match.index, rawWord.length),
+            offset: match.index,
+            length: rawWord.length,
+            kind: 'spelling',
+            source: 'offline',
+          });
+        }
+      }
+    }
+  }
+
+  // 2. Repeated consecutive words
+  const repeatRegex = /(?<![A-Za-zÀ-ÿ])([A-Za-zÀ-ÿ]{2,})\s+\1(?![A-Za-zÀ-ÿ])/gi;
+  while ((match = repeatRegex.exec(text)) !== null) {
+    const full = match[0];
+    const single = match[1];
+    issues.push({
+      id: `rep-${match.index}`,
+      word: full,
+      suggestion: single,
+      suggestions: [{ word: single }],
+      reason: 'Palavra repetida em sequência',
+      context: extractContext(match.index, full.length),
+      offset: match.index,
+      length: full.length,
+      kind: 'repeated',
+      source: 'offline',
+    });
+  }
+
+  // 3. Space before punctuation
+  const spacePunctRegex = /(\w)\s+([,.;:!?])/g;
+  while ((match = spacePunctRegex.exec(text)) !== null) {
+    const full = match[0];
+    const fixed = `${match[1]}${match[2]}`;
+    issues.push({
+      id: `spc-${match.index}`,
+      word: full,
+      suggestion: fixed,
+      suggestions: [{ word: fixed }],
+      reason: 'Espaço extra antes de pontuação',
+      context: extractContext(match.index, full.length),
+      offset: match.index,
+      length: full.length,
+      kind: 'spacing',
+      source: 'offline',
+    });
+  }
+
+  return issues.sort((a, b) => a.offset - b.offset).slice(0, 60);
+}
+
+interface LanguageToolMatch {
+  message?: string;
+  shortMessage?: string;
+  offset?: number;
+  length?: number;
+  replacements?: Array<{ value?: string }>;
+  rule?: {
+    id?: string;
+    issueType?: string;
+    category?: { id?: string; name?: string };
+  };
+}
+
+export async function checkSpellingWithFallback(
+  text: string,
+  language: SpellLanguage = 'pt-BR',
+  customDictionary: string[] = [],
+  externalSignal?: AbortSignal
+): Promise<{ issues: SpellIssue[]; source: 'online' | 'offline' }> {
+  const localIssues = scanTextForSpellIssues(text, language, customDictionary);
+  const trimmed = text.trim();
+  if (!trimmed || typeof fetch !== 'function') {
+    return { issues: localIssues, source: 'offline' };
+  }
+
+  const dictSet = new Set(customDictionary.map((w) => w.trim().toLowerCase()).filter(Boolean));
+  const ltLanguage = language === 'es-ES' ? 'es' : language;
+  const sample = text.slice(0, 8000);
+
+  try {
+    const controller = new AbortController();
+    const onExternalAbort = () => controller.abort();
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+    const timer =
+      typeof window !== 'undefined'
+        ? window.setTimeout(() => controller.abort(), 4500)
+        : null;
+
+    const body = new URLSearchParams();
+    body.set('text', sample);
+    body.set('language', ltLanguage);
+
+    const resp = await fetch('https://api.languagetool.org/v2/check', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        Accept: 'application/json',
+      },
+      body: body.toString(),
+      signal: controller.signal,
+    });
+
+    if (timer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timer);
+    }
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+
+    if (!resp.ok) {
+      return { issues: localIssues, source: 'offline' };
+    }
+
+    const data = (await resp.json()) as { matches?: LanguageToolMatch[] };
+    const matches = Array.isArray(data.matches) ? data.matches : [];
+    const onlineIssues: SpellIssue[] = [];
+
+    for (const m of matches) {
+      const offset = typeof m.offset === 'number' ? m.offset : -1;
+      const length = typeof m.length === 'number' ? m.length : 0;
+      if (offset < 0 || length <= 0 || offset + length > sample.length) continue;
+
+      const rawWord = sample.slice(offset, offset + length);
+      const lower = rawWord.trim().toLowerCase();
+      if (!lower || dictSet.has(lower)) continue;
+
+      const ruleId = m.rule?.id || '';
+      const issueType = (m.rule?.issueType || '').toLowerCase();
+      const categoryId = (m.rule?.category?.id || '').toUpperCase();
+
+      // Skip noisy whitespace/typography rules that don't reflect real spelling errors
+      if (ruleId === 'WHITESPACE_RULE' || categoryId === 'TYPOGRAPHY') continue;
+
+      const isSpelling =
+        issueType === 'misspelling' ||
+        categoryId === 'TYPOS' ||
+        ruleId.includes('MORFOLOGIK') ||
+        ruleId.includes('HUNSPELL') ||
+        ruleId.includes('SPELLING');
+
+      if (isSpelling && isTechnicalAcronym(rawWord.trim())) continue;
+
+      const isRepeated = issueType === 'duplication' || ruleId.includes('REPEAT');
+      const kind: SpellIssue['kind'] = isRepeated
+        ? 'repeated'
+        : isSpelling
+        ? 'spelling'
+        : 'spelling';
+
+      const rawReplacements = (m.replacements || [])
+        .map((r) => (typeof r.value === 'string' ? r.value : ''))
+        .filter(Boolean);
+
+      const suggestions = buildSuggestionItems(rawWord, rawReplacements, language);
+      const start = Math.max(0, offset - 18);
+      const end = Math.min(sample.length, offset + length + 18);
+      const context = `${start > 0 ? '…' : ''}${sample.slice(start, end).trim()}${
+        end < sample.length ? '…' : ''
+      }`;
+
+      const defaultReason =
+        language === 'en-US'
+          ? 'Not in Dictionary'
+          : language === 'es-ES'
+          ? 'No está en el diccionario'
+          : 'Não consta no Dicionário';
+
+      const reason = isSpelling
+        ? defaultReason
+        : (m.shortMessage || m.message || defaultReason).trim();
+
+      onlineIssues.push({
+        id: `lt-${offset}-${length}-${lower}`,
+        word: rawWord,
+        suggestion: suggestions[0]?.word || rawWord,
+        suggestions,
+        reason,
+        context,
+        offset,
+        length,
+        kind,
+        source: 'online',
+      });
+    }
+
+    // Merge local issues that do not overlap with LanguageTool matches
+    const merged: SpellIssue[] = [...onlineIssues];
+    for (const local of localIssues) {
+      const overlaps = onlineIssues.some(
+        (on) => local.offset < on.offset + on.length && local.offset + local.length > on.offset
+      );
+      if (!overlaps) {
+        merged.push(local);
+      }
+    }
+
+    merged.sort((a, b) => a.offset - b.offset);
+    return { issues: merged.slice(0, 60), source: 'online' };
+  } catch {
+    return { issues: localIssues, source: 'offline' };
+  }
 }
 
 export async function fetchSynonymsWithFallback(
@@ -695,6 +1160,81 @@ export function getPageSurfaceColor(pageColorId: string | undefined, isDark: boo
   return isDark ? opt.darkBg : opt.lightBg;
 }
 
+const RULED_SPACING_MAP: Partial<Record<RuleLinesStyle, number>> = {
+  ruled_narrow: 22,
+  ruled_standard: 28,
+  ruled_wide: 36,
+  ruled_college: 44,
+};
+
+const GRID_SPACING_MAP: Partial<Record<RuleLinesStyle, number>> = {
+  grid_sm: 16,
+  grid_md: 24,
+  grid_lg: 32,
+  grid_xl: 44,
+};
+
+export function isRuledMarginLineActive(
+  ruleLines: RuleLinesStyle | undefined,
+  ruleLineColorId: string | undefined
+): boolean {
+  if (!ruleLines || ruleLines === 'none' || ruleLineColorId === 'none') {
+    return false;
+  }
+  return Boolean(RULED_SPACING_MAP[ruleLines]);
+}
+
+export function getRuleLinesMarginBackgroundStyle(
+  ruleLines: RuleLinesStyle | undefined,
+  ruleLineColorId: string | undefined,
+  isDark: boolean
+): CSSProperties {
+  if (!isRuledMarginLineActive(ruleLines, ruleLineColorId)) {
+    return {};
+  }
+  const marginStroke = isDark ? 'rgba(244, 63, 94, 0.35)' : 'rgba(225, 29, 72, 0.28)';
+  return {
+    backgroundImage: `linear-gradient(90deg, transparent 42px, ${marginStroke} 42px, ${marginStroke} 43px, transparent 43px)`,
+    backgroundSize: '100% 100%',
+    backgroundPosition: '0 0',
+  };
+}
+
+export function getRuleLinesBodyBackgroundStyle(
+  ruleLines: RuleLinesStyle | undefined,
+  ruleLineColorId: string | undefined,
+  isDark: boolean
+): CSSProperties {
+  if (!ruleLines || ruleLines === 'none' || ruleLineColorId === 'none') {
+    return {};
+  }
+
+  const colorOpt =
+    RULE_LINE_COLORS.find((c) => c.id === (ruleLineColorId || 'azul_claro')) ||
+    RULE_LINE_COLORS[1];
+  const stroke = isDark ? colorOpt.darkStroke : colorOpt.lightStroke;
+
+  const ruledStep = RULED_SPACING_MAP[ruleLines];
+  if (ruledStep) {
+    return {
+      backgroundImage: `repeating-linear-gradient(to bottom, ${stroke} 0, ${stroke} 1px, transparent 1px, transparent ${ruledStep}px)`,
+      backgroundSize: `100% ${ruledStep}px`,
+      backgroundPosition: '0 0',
+    };
+  }
+
+  const gridStep = GRID_SPACING_MAP[ruleLines];
+  if (gridStep) {
+    return {
+      backgroundImage: `linear-gradient(to right, ${stroke} 1px, transparent 1px), linear-gradient(to bottom, ${stroke} 1px, transparent 1px)`,
+      backgroundSize: `${gridStep}px ${gridStep}px`,
+      backgroundPosition: '0 0',
+    };
+  }
+
+  return {};
+}
+
 export function getRuleLinesBackgroundStyle(
   ruleLines: RuleLinesStyle | undefined,
   ruleLineColorId: string | undefined,
@@ -710,20 +1250,7 @@ export function getRuleLinesBackgroundStyle(
   const stroke = isDark ? colorOpt.darkStroke : colorOpt.lightStroke;
   const marginStroke = isDark ? 'rgba(244, 63, 94, 0.35)' : 'rgba(225, 29, 72, 0.28)';
 
-  const ruledSpacingMap: Partial<Record<RuleLinesStyle, number>> = {
-    ruled_narrow: 22,
-    ruled_standard: 28,
-    ruled_wide: 36,
-    ruled_college: 44,
-  };
-  const gridSpacingMap: Partial<Record<RuleLinesStyle, number>> = {
-    grid_sm: 16,
-    grid_md: 24,
-    grid_lg: 32,
-    grid_xl: 44,
-  };
-
-  const ruledStep = ruledSpacingMap[ruleLines];
+  const ruledStep = RULED_SPACING_MAP[ruleLines];
   if (ruledStep) {
     return {
       backgroundImage: `linear-gradient(90deg, transparent 42px, ${marginStroke} 42px, ${marginStroke} 43px, transparent 43px), repeating-linear-gradient(to bottom, transparent 0, transparent ${ruledStep - 1}px, ${stroke} ${ruledStep - 1}px, ${stroke} ${ruledStep}px)`,
@@ -732,7 +1259,7 @@ export function getRuleLinesBackgroundStyle(
     };
   }
 
-  const gridStep = gridSpacingMap[ruleLines];
+  const gridStep = GRID_SPACING_MAP[ruleLines];
   if (gridStep) {
     return {
       backgroundImage: `linear-gradient(to right, ${stroke} 1px, transparent 1px), linear-gradient(to bottom, ${stroke} 1px, transparent 1px)`,

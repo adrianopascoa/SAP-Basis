@@ -25,12 +25,12 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/45 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="signature-modal-title"
     >
-      <div className="w-full max-w-xl bg-white border border-[#CBD5E1] dark:border-[#233046] rounded-xl shadow-xl overflow-hidden">
+      <div className="w-full max-w-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E0E4EC]">
           <div>
             <h2

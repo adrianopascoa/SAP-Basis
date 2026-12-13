@@ -13,6 +13,9 @@ export function prefetchRoute(route: AppRoute): void {
   };
 
   switch (route) {
+    case 'hub':
+      load(() => import('../components/HubView'));
+      break;
     case 'arm-grc':
       load(() => import('../components/ArmGrcView'));
       break;

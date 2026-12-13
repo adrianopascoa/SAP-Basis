@@ -215,15 +215,22 @@ async function preprocessRgbaOffThread(
   );
 }
 
-async function spawnConfiguredWorker(): Promise<TesseractWorker> {
-  const origin = getLocalOriginPrefix();
+const TESSERACT_CDN_CORE_PATH = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0';
+const TESSERACT_CDN_LANG_PATH =
+  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int';
+
+async function createConfiguredTesseractWorker(
+  workerPath: string,
+  corePath: string,
+  langPath: string
+): Promise<TesseractWorker> {
   const worker = await createWorker(
     'eng',
     OEM.LSTM_ONLY,
     {
-      workerPath: `${origin}/tesseract/worker/worker.min.js`,
-      corePath: `${origin}/tesseract/core`,
-      langPath: `${origin}/tesseract/lang`,
+      workerPath,
+      corePath,
+      langPath,
     },
     {
       load_system_dawg: '0',
@@ -239,6 +246,29 @@ async function spawnConfiguredWorker(): Promise<TesseractWorker> {
     tessedit_do_invert: '0',
   });
   return worker;
+}
+
+let preferLocalTesseractAssets = false;
+
+async function spawnConfiguredWorker(): Promise<TesseractWorker> {
+  const origin = getLocalOriginPrefix();
+  const workerPath = `${origin}/tesseract/worker/worker.min.js`;
+  const localCorePath = `${origin}/tesseract/core`;
+  const localLangPath = `${origin}/tesseract/lang`;
+
+  if (!preferLocalTesseractAssets && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+    try {
+      return await createConfiguredTesseractWorker(
+        workerPath,
+        TESSERACT_CDN_CORE_PATH,
+        TESSERACT_CDN_LANG_PATH
+      );
+    } catch {
+      preferLocalTesseractAssets = true;
+    }
+  }
+
+  return createConfiguredTesseractWorker(workerPath, localCorePath, localLangPath);
 }
 
 function getPrimaryWorker(): Promise<TesseractWorker> {

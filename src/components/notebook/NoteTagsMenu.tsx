@@ -1,4 +1,5 @@
 import React from 'react';
+import { useMenuViewportClamp } from './useMenuViewportClamp';
 import {
   AlertCircle,
   BookOpen,
@@ -527,6 +528,8 @@ export const NoteTagsDropdown: React.FC<NoteTagsDropdownProps> = ({
   onKeepFocus,
   align = 'left',
 }) => {
+  const { menuRef, shiftX, openUp, maxHeight } = useMenuViewportClamp([align, customTags.length]);
+
   const resolveLabel = (tag: NotebookTagDefinition) => {
     if (tag.id === 'discutir_pessoa_a' && personAName?.trim()) {
       return `Discutir com ${personAName.trim()}`;
@@ -539,11 +542,16 @@ export const NoteTagsDropdown: React.FC<NoteTagsDropdownProps> = ({
 
   return (
     <div
+      ref={menuRef}
       role="menu"
       aria-label="Marcas e rótulos"
-      className={`absolute ${
-        align === 'right' ? 'right-0' : 'left-0'
-      } top-full mt-1.5 z-[9999] w-72 bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-hidden text-xs select-none`}
+      style={{
+        transform: shiftX !== 0 ? `translateX(${Math.round(shiftX)}px)` : undefined,
+        maxHeight: maxHeight ? `${Math.round(maxHeight)}px` : undefined,
+      }}
+      className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
+        openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+      } z-[9999] w-72 max-w-[calc(100vw-16px)] bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl dark:shadow-2xl overflow-y-auto overflow-x-hidden text-xs select-none`}
     >
       <div className="px-3 py-2 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#111927] font-semibold text-[11px] tracking-wide text-[#003865] dark:text-[#7CC4FF]">
         Marcas
