@@ -1,6 +1,7 @@
 import React from 'react';
 import { Download, X } from 'lucide-react';
 import type { NotebookAttachment } from '../../types/notebook';
+import { isSafeAttachmentDataUrl } from '../../utils/notebookStorage';
 
 interface CanvasAttachmentTileProps {
   attachment: NotebookAttachment;
@@ -156,9 +157,12 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
   const kind = getFileKind(attachment.name, attachment.mimeType);
   const displayName = getFileDisplayName(attachment.name);
 
+  const safeDownloadUrl = isSafeAttachmentDataUrl(attachment.dataUrl) ? attachment.dataUrl : null;
+
   const triggerDownload = () => {
+    if (!safeDownloadUrl) return;
     const link = document.createElement('a');
-    link.href = attachment.dataUrl;
+    link.href = safeDownloadUrl;
     link.download = attachment.name;
     document.body.appendChild(link);
     link.click();
@@ -216,16 +220,18 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
             : 'opacity-0 pointer-events-none group-hover/attbox:opacity-100 group-hover/attbox:pointer-events-auto'
         }`}
       >
-        <a
-          href={attachment.dataUrl}
-          download={attachment.name}
-          onClick={(e) => e.stopPropagation()}
-          title={`Baixar ${attachment.name}`}
-          aria-label={`Baixar ${attachment.name}`}
-          className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#0F62FE] dark:hover:text-[#60A5FA] rounded transition-colors"
-        >
-          <Download className="w-3 h-3" />
-        </a>
+        {safeDownloadUrl && (
+          <a
+            href={safeDownloadUrl}
+            download={attachment.name}
+            onClick={(e) => e.stopPropagation()}
+            title={`Baixar ${attachment.name}`}
+            aria-label={`Baixar ${attachment.name}`}
+            className="p-1 text-slate-600 dark:text-slate-300 hover:text-[#0F62FE] dark:hover:text-[#60A5FA] rounded transition-colors"
+          >
+            <Download className="w-3 h-3" />
+          </a>
+        )}
         <button
           type="button"
           data-list-row-btn="true"

@@ -6,7 +6,6 @@ import {
   AlignJustify,
   AlignLeft,
   AlignRight,
-  Bell,
   Bold,
   BookOpen,
   CalendarClock,
@@ -60,7 +59,12 @@ import {
 } from 'lucide-react';
 import type { NotebookItem, RuleLinesStyle, TrashedNotebookItem } from '../../types/notebook';
 import { getTrashDaysRemaining } from '../../utils/notebookStorage';
-import { NOTEBOOK_PAGE_TEMPLATES, type NotebookPageTemplate } from '../../utils/notebookEditor';
+import {
+  escapeHtmlText,
+  NOTEBOOK_PAGE_TEMPLATES,
+  type NotebookPageTemplate,
+} from '../../utils/notebookEditor';
+import { sanitizeHttpUrl } from '../../utils/storageValidation';
 import {
   PAGE_COLOR_OPTIONS,
   RECENT_EDIT_OPTIONS,
@@ -116,8 +120,7 @@ export type RibbonSection =
   | 'inserir'
   | 'historico'
   | 'revisao'
-  | 'exibir'
-  | 'lembretes';
+  | 'exibir';
 
 const RIBBON_FLAT_BTN =
   'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-white/15 rounded transition-colors cursor-pointer';
@@ -215,8 +218,6 @@ interface NotebookRibbonProps {
   hasActiveNotebook: boolean;
   activeRibbon: RibbonSection;
   onSelectRibbon: (section: RibbonSection) => void;
-  pendingReminderCount: number;
-  overdueReminderCount: number;
   saveStatus: 'saved' | 'saving';
   cloudStatus?: CloudSyncStatus;
   cloudError?: CloudSyncDiagnostics | null;
@@ -242,7 +243,6 @@ interface NotebookRibbonProps {
   onInsertImageFile: (file: File) => void;
   onInsertImageUrl: (url: string) => void;
   onApplyPageTemplate: (tpl: NotebookPageTemplate) => void;
-  onOpenNewReminder: () => void;
   onToggleGlobalSearch: () => void;
   onCopyPageText: () => void;
   onShowPageDetails: () => void;
@@ -306,7 +306,6 @@ interface NotebookRibbonProps {
   onToggleHidePageTitle: () => void;
   onResetNormalView: () => void;
   onOpenPaperSizeModal: () => void;
-  onToggleCanvasTheme: () => void;
   onOpenNewDockedWindow: () => void;
   onOpenNewBrowserWindow: () => void;
   onOpenQuickStickyNote: () => void;
@@ -327,8 +326,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   hasActiveNotebook,
   activeRibbon,
   onSelectRibbon,
-  pendingReminderCount,
-  overdueReminderCount,
   saveStatus,
   cloudStatus,
   cloudError,
@@ -354,7 +351,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   onInsertImageFile,
   onInsertImageUrl,
   onApplyPageTemplate,
-  onOpenNewReminder,
   onToggleGlobalSearch,
   onCopyPageText,
   onShowPageDetails,
@@ -412,7 +408,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   onToggleHidePageTitle,
   onResetNormalView,
   onOpenPaperSizeModal,
-  onToggleCanvasTheme,
   onOpenNewDockedWindow,
   onOpenNewBrowserWindow,
   onOpenQuickStickyNote,
@@ -498,7 +493,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
       'historico',
       'revisao',
       'exibir',
-      'lembretes',
     ];
     const prevIdx = order.indexOf(prevRibbonRef.current);
     const nextIdx = order.indexOf(activeRibbon);
@@ -529,7 +523,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     const activeBtn = tabBtnRefs.current[activeRibbon];
     if (activeBtn) ro.observe(activeBtn);
     return () => ro.disconnect();
-  }, [activeRibbon, pendingReminderCount]);
+  }, [activeRibbon]);
 
   useEffect(() => {
     setTitleDraft(notebookTitle);
@@ -636,13 +630,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
   const handleInsertLinkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUrl = linkUrl.trim();
-    if (!/^https?:\/\//i.test(cleanUrl)) return;
-    const label = (linkText.trim() || cleanUrl)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    const safeHref = cleanUrl.replace(/"/g, '&quot;');
+    const safeUrl = sanitizeHttpUrl(linkUrl);
+    if (!safeUrl) return;
+    const label = escapeHtmlText(linkText.trim() || safeUrl);
+    const safeHref = escapeHtmlText(safeUrl);
     onInsertHtml(`<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a> `);
     setLinkText('');
     setLinkUrl('');
@@ -651,9 +642,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
   const handleInsertImageUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = imageUrlInput.trim();
-    if (!/^https:\/\//i.test(clean)) return;
-    onInsertImageUrl(clean);
+    const safeUrl = sanitizeHttpUrl(imageUrlInput);
+    if (!safeUrl || !safeUrl.startsWith('https://')) return;
+    onInsertImageUrl(safeUrl);
     setImageUrlInput('');
     setOpenMenu(null);
   };
@@ -806,10 +797,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 { id: 'arquivo', label: 'Arquivo' },
                 { id: 'inicio', label: 'Página Inicial' },
                 { id: 'inserir', label: 'Inserir' },
-                { id: 'historico', label: 'Histórico' },
+                { id: 'historico', label: 'Versões' },
                 { id: 'revisao', label: 'Revisão' },
                 { id: 'exibir', label: 'Exibir' },
-                { id: 'lembretes', label: 'Lembretes' },
               ] as const
             ).map((tab) => {
               const isActive = activeRibbon === tab.id;
@@ -833,17 +823,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }`}
                 >
                   <span>{tab.label}</span>
-                  {tab.id === 'lembretes' && pendingReminderCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
-                        overdueReminderCount > 0
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-[#0F62FE] text-white'
-                      }`}
-                    >
-                      {pendingReminderCount}
-                    </span>
-                  )}
                 </button>
               );
             })}
@@ -1042,20 +1021,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           >
             <Search className="w-3.5 h-3.5 text-[#0F62FE]" />
             <span className="hidden sm:inline">Buscar</span>
-          </button>
-          <button
-            type="button"
-            data-list-row-btn="true"
-            onClick={() => onSelectRibbon('lembretes')}
-            title="Abrir lembretes agendados"
-            className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-semibold rounded transition-all hover:opacity-70 active:opacity-50 cursor-pointer ${
-              overdueReminderCount > 0
-                ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                : 'bg-slate-100 dark:bg-[#1E293B] text-[#003865] dark:text-slate-200 hover:bg-[#EFF5FF]'
-            }`}
-          >
-            <Bell className="w-3.5 h-3.5" />
-            <span>{pendingReminderCount}</span>
           </button>
         </div>
       </div>
@@ -2850,24 +2815,6 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Nova Anotação Rápida</span>
             </button>
           </>
-        )}
-
-        {activeRibbon === 'lembretes' && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              data-list-row-btn="true"
-              onClick={onOpenNewReminder}
-              className={RIBBON_FLAT_BTN}
-            >
-              <Bell className="w-3.5 h-3.5 text-[#0F62FE]" />
-              <span>Novo Lembrete Agendado</span>
-            </button>
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Gerencie os lembretes pendentes, atrasados e concluídos no painel abaixo.
-            </span>
-          </div>
         )}
       </div>
       )}

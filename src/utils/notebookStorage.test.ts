@@ -6,6 +6,7 @@ import {
   TAB_COLOR_ORDER,
   clearVersionsInNotebook,
   clearVersionsInTab,
+  coerceSafeAttachmentDataUrl,
   computeNextReminderDueAt,
   countNotebookPageVersions,
   countTabPageVersions,
@@ -27,6 +28,7 @@ import {
   importBackupToWorkspace,
   importNotebookBackupJson,
   isLegacySectionPasswordHash,
+  isSafeAttachmentDataUrl,
   loadStoredNotebookWorkspaceSync,
   moveNotebookToTrash,
   parseNotebookState,
@@ -552,6 +554,108 @@ test('saveNotebookWorkspaceForUser populates instant synchronous memory cache fo
   assert.equal(fromMemory.notebooks[0].tabs[0].pages[0].title, 'Nota Instantânea');
   assert.equal(fromSync.notebooks[0].tabs[0].pages[0].title, 'Nota Instantânea');
 });
+
+test('security hardening strips unsafe linkedNote URLs and blocks/coerces active-content attachment data URLs', () => {
+  assert.equal(isSafeAttachmentDataUrl('data:application/pdf;base64,JVBERi0='), true);
+  assert.equal(isSafeAttachmentDataUrl('data:text/plain;base64,QQ=='), true);
+  assert.equal(isSafeAttachmentDataUrl('data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='), false);
+  assert.equal(isSafeAttachmentDataUrl('data:image/svg+xml;base64,PHN2Zy8+'), false);
+  assert.equal(isSafeAttachmentDataUrl('data:text/javascript;base64,YWxlcnQoMSk='), false);
+  assert.equal(isSafeAttachmentDataUrl('javascript:alert(1)'), false);
+
+  assert.equal(
+    coerceSafeAttachmentDataUrl('data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='),
+    'data:application/octet-stream;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='
+  );
+  assert.equal(
+    coerceSafeAttachmentDataUrl('data:image/svg+xml;charset=utf-8;base64,PHN2Zy8+'),
+    'data:application/octet-stream;base64,PHN2Zy8+'
+  );
+  assert.equal(
+    coerceSafeAttachmentDataUrl('data:application/pdf;base64,JVBERi0='),
+    'data:application/pdf;base64,JVBERi0='
+  );
+  assert.equal(coerceSafeAttachmentDataUrl('javascript:alert(1)'), '');
+
+  const parsed = parseNotebookState({
+    tabs: [
+      {
+        id: 't-sec',
+        name: 'Segurança',
+        color: 'azul',
+        activePageId: 'p-sec',
+        pages: [
+          {
+            id: 'p-sec',
+            title: 'Teste XSS',
+            htmlContent: '<p>Seguro</p>',
+            attachments: [
+              {
+                id: 'a-ok',
+                name: 'relatorio.pdf',
+                size: 100,
+                mimeType: 'application/pdf',
+                dataUrl: 'data:application/pdf;base64,JVBERi0=',
+              },
+              {
+                id: 'a-html',
+                name: 'ataque.html',
+                size: 50,
+                mimeType: 'text/html',
+                dataUrl: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+              },
+              {
+                id: 'a-svg',
+                name: 'vetor.svg',
+                size: 40,
+                mimeType: 'image/svg+xml',
+                dataUrl: 'data:image/svg+xml;base64,PHN2Zy8+',
+              },
+            ],
+            linkedNotes: [
+              {
+                id: 'l-ok',
+                title: 'SAP Help',
+                targetType: 'url',
+                url: 'https://help.sap.com/docs',
+                createdAt: '2026-12-14T10:00:00.000Z',
+              },
+              {
+                id: 'l-xss',
+                title: 'Malicioso JS',
+                targetType: 'url',
+                url: 'javascript:alert(document.domain)',
+                createdAt: '2026-12-14T10:00:00.000Z',
+              },
+              {
+                id: 'l-data',
+                title: 'Malicioso Data',
+                targetType: 'url',
+                url: 'data:text/html,<script>alert(1)</script>',
+                createdAt: '2026-12-14T10:00:00.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.ok(parsed);
+  const page = parsed.tabs[0].pages[0];
+  assert.equal(page.attachments.length, 1);
+  assert.equal(page.attachments[0].id, 'a-ok');
+  assert.equal(page.linkedNotes?.length, 1);
+  assert.equal(page.linkedNotes?.[0].id, 'l-ok');
+  assert.equal(page.linkedNotes?.[0].url, 'https://help.sap.com/docs');
+});
+
+test('stripHtmlToPlainText decodes Portuguese named entities safely without DOM parsing', () => {
+  const payload = '<p>A&ccedil;&atilde;o &eacute; &lt;/textarea&gt;&lt;img src=x onerror=alert(1)&gt;</p>';
+  const plain = stripHtmlToPlainText(payload);
+  assert.equal(plain, 'Ação é </textarea><img src=x onerror=alert(1)>');
+});
+
 
 
 

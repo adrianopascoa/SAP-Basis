@@ -59,6 +59,7 @@ import {
   addTrashedPageEntry,
   clearVersionsInNotebook,
   clearVersionsInTab,
+  coerceSafeAttachmentDataUrl,
   computeNextReminderDueAt,
   countNotebookPageVersions,
   countTabPageVersions,
@@ -77,6 +78,7 @@ import {
   hasPageSnapshotContent,
   importBackupToWorkspace,
   isLegacySectionPasswordHash,
+  isSafeAttachmentDataUrl,
   loadStoredNotebookWorkspaceForUser,
   loadStoredNotebookWorkspaceSync,
   moveNotebookToTrash,
@@ -201,7 +203,6 @@ interface OneNoteWorkspaceProps {
   userEmail?: string;
   isActive?: boolean;
   isDark?: boolean;
-  onToggleTheme?: () => void;
   onNotify?: (
     type: 'success' | 'warning' | 'error' | 'info',
     title: string,
@@ -505,7 +506,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   userEmail,
   isActive = true,
   isDark,
-  onToggleTheme,
   onNotify,
   pendingReminderNav,
   onConsumePendingReminderNav,
@@ -1003,7 +1003,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         const pending = pendingRemoteWorkspaceRef.current;
         applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
       }
-    }, 450);
+    }, 4000);
 
     return () => {
       if (saveTimerRef.current !== null) {
@@ -1156,7 +1156,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       ) {
         void syncWithCloudNow();
       }
-    }, 8000);
+    }, 30000);
 
     return () => {
       window.clearInterval(recoveryTimer);
@@ -3252,14 +3252,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         return;
       }
       try {
-        const dataUrl = await readFileAsDataUrl(file);
+        const rawDataUrl = await readFileAsDataUrl(file);
+        const dataUrl = coerceSafeAttachmentDataUrl(rawDataUrl);
+        if (!dataUrl) {
+          onNotify?.('error', 'Falha ao anexar arquivo');
+          return;
+        }
+        const safeMimeType =
+          dataUrl !== rawDataUrl
+            ? 'application/octet-stream'
+            : file.type || 'application/octet-stream';
         forceDiscreteUndoNextRef.current = true;
         const pos = resolveCanvasCursorPosition(148);
         const att: NotebookAttachment = {
           id: generateNotebookId('att'),
           name: file.name,
           size: file.size,
-          mimeType: file.type || 'application/octet-stream',
+          mimeType: safeMimeType,
           dataUrl,
           addedAt: new Date().toISOString(),
           x: pos.x,
@@ -3300,18 +3309,24 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
         let attachedFileItem: NotebookAttachment | null = null;
         if (file.size <= MAX_ATTACHMENT_BYTES) {
-          const dataUrl = await readFileAsDataUrl(file);
-          attachedFileItem = {
-            id: generateNotebookId('att'),
-            name: file.name,
-            size: file.size,
-            mimeType: file.type || 'application/octet-stream',
-            dataUrl,
-            addedAt: nowIso,
-            x: pos.x,
-            y: pos.y,
-            width: 148,
-          };
+          const rawDataUrl = await readFileAsDataUrl(file);
+          const dataUrl = coerceSafeAttachmentDataUrl(rawDataUrl);
+          if (dataUrl) {
+            attachedFileItem = {
+              id: generateNotebookId('att'),
+              name: file.name,
+              size: file.size,
+              mimeType:
+                dataUrl !== rawDataUrl
+                  ? 'application/octet-stream'
+                  : file.type || 'application/octet-stream',
+              dataUrl,
+              addedAt: nowIso,
+              x: pos.x,
+              y: pos.y,
+              width: 148,
+            };
+          }
         }
 
         const printoutId = generateNotebookId('nc');
@@ -6153,18 +6168,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     return results;
   }, [activeNotebook, globalSearchQuery, unlockedTabIds]);
 
-  const nowMs = Date.now();
-  const activeReminders = activeNotebook?.reminders || [];
-  const pendingReminderCount = useMemo(
-    () => activeReminders.filter((r) => !r.completed).length,
-    [activeReminders]
-  );
-  const overdueReminderCount = useMemo(
-    () =>
-      activeReminders.filter((r) => !r.completed && new Date(r.dueAt).getTime() <= nowMs).length,
-    [activeReminders, nowMs]
-  );
-
   const pagePlainStats = useMemo(() => {
     if (!showPageDetails || !activePage) return { words: 0, chars: 0 };
     const txt = stripHtmlToPlainText(getCombinedPageHtml(activePage));
@@ -6296,12 +6299,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             if (sec === 'historico') {
               flushPendingAutoPageVersion(0);
             }
-            if (sec === 'lembretes') {
-              setIsRemindersOpen((prev) => !prev || activeRibbon !== 'lembretes');
-            }
           }}
-          pendingReminderCount={pendingReminderCount}
-          overdueReminderCount={overdueReminderCount}
           saveStatus={saveStatus}
           cloudStatus={cloudStatus}
           cloudError={cloudError}
@@ -6333,11 +6331,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           onInsertImageFile={(f) => void handleInsertImageFile(f)}
           onInsertImageUrl={handleInsertImageUrl}
           onApplyPageTemplate={handleApplyPageTemplate}
-          onOpenNewReminder={() => {
-            setActiveRibbon('lembretes');
-            setOpenCreateReminder(true);
-            setIsRemindersOpen(true);
-          }}
           onToggleGlobalSearch={() => setIsGlobalSearchOpen((v) => !v)}
           onCopyPageText={() => void handleCopyPageText()}
           onShowPageDetails={() => setShowPageDetails(true)}
@@ -6443,13 +6436,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             setViewPrefs((prev) => ({ ...prev, tabsLayout: 'horizontal' }));
           }}
           onOpenPaperSizeModal={() => setIsPaperSizeModalOpen(true)}
-          onToggleCanvasTheme={() => {
-            if (onToggleTheme) {
-              onToggleTheme();
-            } else if (typeof document !== 'undefined') {
-              document.documentElement.classList.toggle('dark');
-            }
-          }}
           onOpenNewDockedWindow={() => {
             setIsFullPageMode(false);
             setIsDockedMode(true);
@@ -7693,14 +7679,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           </p>
                           <p className="text-[10px] text-slate-400">{formatBytes(att.size)}</p>
                         </div>
-                        <a
-                          href={att.dataUrl}
-                          download={att.name}
-                          title="Baixar arquivo"
-                          className="p-1 text-slate-500 hover:text-[#0F62FE]"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </a>
+                        {isSafeAttachmentDataUrl(att.dataUrl) && (
+                          <a
+                            href={att.dataUrl}
+                            download={att.name}
+                            title="Baixar arquivo"
+                            className="p-1 text-slate-500 hover:text-[#0F62FE]"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </a>
+                        )}
                         <button
                           type="button"
                           data-list-row-btn="true"
@@ -8645,6 +8633,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 ? {
                     label: targetAttachment.name,
                     onDownload: () => {
+                      if (!isSafeAttachmentDataUrl(targetAttachment.dataUrl)) return;
                       const link = document.createElement('a');
                       link.href = targetAttachment.dataUrl;
                       link.download = targetAttachment.name;

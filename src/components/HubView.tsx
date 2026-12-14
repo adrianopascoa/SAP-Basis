@@ -8,7 +8,6 @@ interface HubViewProps {
   userEmail?: string;
   isActive?: boolean;
   isDark?: boolean;
-  onToggleTheme?: () => void;
   onNotify?: (
     type: 'success' | 'warning' | 'error' | 'info',
     title: string,
@@ -24,7 +23,6 @@ export const HubView: React.FC<HubViewProps> = ({
   userEmail,
   isActive = true,
   isDark,
-  onToggleTheme,
   onNotify,
   pendingReminderNav,
   onConsumePendingReminderNav,
@@ -36,7 +34,6 @@ export const HubView: React.FC<HubViewProps> = ({
       userEmail={userEmail}
       isActive={isActive}
       isDark={isDark}
-      onToggleTheme={onToggleTheme}
       onNotify={onNotify}
       pendingReminderNav={pendingReminderNav}
       onConsumePendingReminderNav={onConsumePendingReminderNav}

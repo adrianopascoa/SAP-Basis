@@ -43,6 +43,7 @@ import type {
 } from '../../types/notebook';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { getCombinedPageHtml, stripHtmlToPlainText } from '../../utils/notebookEditor';
+import { sanitizeHttpUrl } from '../../utils/storageValidation';
 import {
   formatPtBrPageTimestamp,
   generateNotebookId,
@@ -748,13 +749,13 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
       setLinkNoteComment('');
       onNotify?.('success', 'Anotação vinculada adicionada');
     } else {
-      const url = linkUrlHref.trim();
-      if (!/^https?:\/\//i.test(url)) return;
+      const safeUrl = sanitizeHttpUrl(linkUrlHref);
+      if (!safeUrl) return;
       onAddLinkedNote({
         id: generateNotebookId('lnk'),
-        title: linkUrlTitle.trim() || url,
+        title: linkUrlTitle.trim() || safeUrl,
         targetType: 'url',
-        url,
+        url: safeUrl,
         note: linkNoteComment.trim() || undefined,
         createdAt: nowIso,
       });
@@ -1609,17 +1610,20 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                           <FileText className="w-3 h-3" />
                           <span>Abrir</span>
                         </button>
-                      ) : ref.url ? (
-                        <a
-                          href={ref.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold"
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          <span>Visitar</span>
-                        </a>
-                      ) : null}
+                      ) : (() => {
+                          const safeRefUrl = ref.url ? sanitizeHttpUrl(ref.url) : null;
+                          return safeRefUrl ? (
+                            <a
+                              href={safeRefUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Visitar</span>
+                            </a>
+                          ) : null;
+                        })()}
                       <button
                         type="button"
                         data-list-row-btn="true"

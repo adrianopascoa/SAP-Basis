@@ -73,6 +73,7 @@ export default defineConfig(() => {
             'pdfjs/**',
           ],
           navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
               urlPattern: /^\/assets\/.*\.js$/i,

@@ -72,7 +72,6 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   signature,
   onLogGenerated,
   onNotify,
-  onCloseToHub,
 }) => {
   const [form, setForm] = useState<ArmFormState>(() =>
     loadDraft(DRAFT_KEYS.ARM_GRC, DEFAULT_ARM_STATE)
@@ -379,21 +378,23 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500">Painel / ARM / Solicitação de acesso VIA GRC</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            BasisNote / ARM / Solicitação de acesso VIA GRC
+          </p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
             Solicitação de Acesso (ARM — GRC AC)
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleLoadExample}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <FileInput className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <FileInput className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Carregar Exemplo</span>
           </button>
 
@@ -404,7 +405,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 setIsClearMenuOpen(false);
                 setIsClearConfirmOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded-l transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-l-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Eraser className="w-3.5 h-3.5" />
               <span>Limpar</span>
@@ -415,7 +416,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               aria-expanded={isClearMenuOpen}
               aria-label="Mais opções de limpeza"
               onClick={() => setIsClearMenuOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 bg-white border border-l-0 border-[#CBD5E1] hover:bg-slate-50 rounded-r transition-colors shrink-0"
+              className="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#161F30] border border-l-0 border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-r-md transition-colors shrink-0 cursor-pointer"
             >
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${
@@ -460,15 +461,6 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               </div>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={onCloseToHub}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Fechar</span>
-          </button>
         </div>
       </div>
 

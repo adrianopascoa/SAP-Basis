@@ -144,15 +144,15 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500">Painel / Histórico de Logs</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Histórico de Logs</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
             Histórico de Logs Gerados
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <input
             ref={fileInputRef}
             id="import-history-input"
@@ -167,9 +167,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             id="import-history-btn"
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-[#EFF5FF] hover:border-[#0F62FE] rounded whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <Upload className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Importar Backup</span>
           </button>
 
@@ -178,16 +178,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             type="button"
             onClick={handleExportHistory}
             disabled={entries.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-[#EFF5FF] hover:border-[#0F62FE] rounded disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <Download className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Exportar Histórico</span>
           </button>
 
           {entries.length > 0 &&
             (confirmClearAll ? (
-              <div className="inline-flex items-center gap-1.5 rounded border border-[#DA1E28]/40 bg-red-50 px-2 py-1">
-                <span className="text-xs font-medium text-[#DA1E28] whitespace-nowrap">
+              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#DA1E28]/40 bg-red-50 dark:bg-rose-950/35 px-2.5 py-1">
+                <span className="text-xs font-medium text-[#DA1E28] dark:text-rose-300 whitespace-nowrap tabular-nums">
                   Limpar todos ({entries.length})?
                 </span>
                 <button
@@ -196,14 +196,14 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     onClearAll();
                     setConfirmClearAll(false);
                   }}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Confirmar
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClearAll(false)}
-                  className="px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-[#CBD5E1] rounded transition-colors whitespace-nowrap shrink-0"
+                  className="px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -212,19 +212,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearAll(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#DA1E28] bg-white border border-[#DA1E28] hover:bg-[#DA1E28] hover:text-white rounded transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DA1E28] dark:text-rose-300 bg-white dark:bg-[#161F30] border border-[#DA1E28]/60 dark:border-rose-500/40 hover:bg-[#DA1E28] hover:text-white dark:hover:bg-rose-600 dark:hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Limpar Histórico</span>
               </button>
             ))}
-          <button
-            type="button"
-            onClick={onBackToHub}
-            className="px-4 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            Voltar ao Painel
-          </button>
         </div>
       </div>
 
@@ -272,9 +265,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <button
             type="button"
             onClick={onBackToHub}
-            className="mt-5 px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors"
+            className="mt-5 px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded-md transition-colors cursor-pointer"
           >
-            Ir para o Painel de Geração
+            Ir para o BasisNote
           </button>
         </div>
       ) : (

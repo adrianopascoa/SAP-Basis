@@ -18,6 +18,7 @@ import type {
   TrashedNotebookItem,
   TrashedPageItem,
 } from '../types/notebook';
+import { sanitizeHttpUrl } from './storageValidation';
 
 export const NOTEBOOK_TRASH_RETENTION_DAYS = 30;
 const TRASH_RETENTION_MS = NOTEBOOK_TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -394,14 +395,33 @@ function normalizeChecklistItem(raw: unknown): ChecklistItem | null {
   };
 }
 
+const FORBIDDEN_ATTACHMENT_DATA_MIME_RE =
+  /^data:\s*(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/javascript|application\/javascript|application\/x-javascript|text\/ecmascript|application\/ecmascript)\b/i;
+
+export function isSafeAttachmentDataUrl(dataUrl: unknown): dataUrl is string {
+  if (typeof dataUrl !== 'string') return false;
+  const trimmed = dataUrl.trim();
+  if (!/^data:/i.test(trimmed)) return false;
+  if (FORBIDDEN_ATTACHMENT_DATA_MIME_RE.test(trimmed)) return false;
+  return true;
+}
+
+export function coerceSafeAttachmentDataUrl(dataUrl: string): string {
+  const trimmed = dataUrl.trim();
+  if (!/^data:/i.test(trimmed)) return '';
+  if (!FORBIDDEN_ATTACHMENT_DATA_MIME_RE.test(trimmed)) return trimmed;
+  const commaIdx = trimmed.indexOf(',');
+  if (commaIdx === -1) return '';
+  const meta = trimmed.slice(5, commaIdx);
+  const isBase64 = /;base64\b/i.test(meta);
+  const payload = trimmed.slice(commaIdx + 1);
+  return `data:application/octet-stream${isBase64 ? ';base64' : ''},${payload}`;
+}
+
 function normalizeAttachment(raw: unknown): NotebookAttachment | null {
   if (!raw || typeof raw !== 'object') return null;
   const item = raw as Partial<NotebookAttachment>;
-  if (
-    typeof item.name !== 'string' ||
-    typeof item.dataUrl !== 'string' ||
-    !item.dataUrl.startsWith('data:')
-  ) {
+  if (typeof item.name !== 'string' || !isSafeAttachmentDataUrl(item.dataUrl)) {
     return null;
   }
   return {
@@ -449,13 +469,17 @@ function normalizeLinkedNoteRef(raw: unknown): LinkedNoteRef | null {
   const item = raw as Partial<LinkedNoteRef>;
   if (typeof item.title !== 'string' || !item.title.trim()) return null;
   const targetType = item.targetType === 'url' ? 'url' : 'page';
+  const safeUrl = typeof item.url === 'string' ? sanitizeHttpUrl(item.url) ?? undefined : undefined;
+  if (targetType === 'url' && !safeUrl) {
+    return null;
+  }
   return {
     id: typeof item.id === 'string' && item.id ? item.id : generateNotebookId('lnk'),
     title: item.title.trim(),
     targetType,
     targetTabId: typeof item.targetTabId === 'string' ? item.targetTabId : undefined,
     targetPageId: typeof item.targetPageId === 'string' ? item.targetPageId : undefined,
-    url: typeof item.url === 'string' ? item.url : undefined,
+    url: safeUrl,
     note: typeof item.note === 'string' ? item.note : undefined,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString(),
   };

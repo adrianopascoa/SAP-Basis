@@ -35,7 +35,6 @@ export const LinksView: React.FC<LinksViewProps> = ({
   onAddImportantLink,
   onUpdateImportantLink,
   onDeleteImportantLink,
-  onBackToHub,
 }) => {
   const [newLabel, setNewLabel] = useState('');
   const [newUrl, setNewUrl] = useState('');
@@ -120,21 +119,13 @@ export const LinksView: React.FC<LinksViewProps> = ({
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500">Painel / Links</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Links</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
             Links Importantes
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={onBackToHub}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-          <span>Voltar ao Painel</span>
-        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

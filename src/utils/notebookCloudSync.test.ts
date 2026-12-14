@@ -5,7 +5,10 @@ import {
   classifySupabaseSyncError,
   diagnosticsToCloudStatus,
   evaluateMetadataFirstSync,
+  getLiveSyncPollIntervalMs,
   isDefaultEmptyWorkspace,
+  LIVE_SYNC_POLL_CONNECTED_MS,
+  LIVE_SYNC_POLL_FALLBACK_MS,
   mergeIncomingRemoteWorkspace,
   resolveInitialWorkspaceSync,
   shouldAdoptCloudRevision,
@@ -346,4 +349,13 @@ test('evaluateMetadataFirstSync skips full cloud JSONB download when local works
     'fetch-cloud'
   );
 });
+
+test('getLiveSyncPollIntervalMs uses low-frequency intervals to minimize Supabase queries', () => {
+  assert.equal(getLiveSyncPollIntervalMs(true), LIVE_SYNC_POLL_CONNECTED_MS);
+  assert.equal(getLiveSyncPollIntervalMs(false), LIVE_SYNC_POLL_FALLBACK_MS);
+  assert.ok(LIVE_SYNC_POLL_CONNECTED_MS >= 60_000);
+  assert.ok(LIVE_SYNC_POLL_FALLBACK_MS >= 30_000);
+  assert.ok(LIVE_SYNC_POLL_CONNECTED_MS > LIVE_SYNC_POLL_FALLBACK_MS);
+});
+
 

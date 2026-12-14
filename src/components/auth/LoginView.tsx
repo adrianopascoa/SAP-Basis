@@ -106,8 +106,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
           Acesse sua conta
         </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-snug">
-          Entre ou cadastre-se para gerenciar seu portfólio
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+          Entre com seu e-mail corporativo
         </p>
       </div>
 

@@ -1298,7 +1298,6 @@ export default function App() {
                 userEmail={session?.user?.email || undefined}
                 isActive={route === 'hub'}
                 isDark={theme === 'dark'}
-                onToggleTheme={toggleTheme}
                 onNotify={notify}
                 pendingReminderNav={pendingReminderNav}
                 onConsumePendingReminderNav={() => setPendingReminderNav(null)}

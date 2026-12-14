@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Clock, SlidersHorizontal, X } from 'lucide-react';
+import { BookOpen, Clock, SlidersHorizontal } from 'lucide-react';
 import { ResultWorkspace, type Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
 import type { SavedExtractionSession } from './extratorSu53/SessionHistoryModal';
 import { UploadQueueSection } from './extratorSu53/UploadQueueSection';
@@ -156,7 +156,6 @@ function decodeHtmlArrayBuffer(buffer: ArrayBuffer): string {
 export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   isActive = true,
   onNotify,
-  onCloseToHub,
   onSendToBrm,
 }) => {
   const [loadedFiles, setLoadedFiles] = useState<LoadedFile[]>([]);
@@ -1131,13 +1130,13 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
 
   return (
     <div className="space-y-5 su53-scope">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500">Painel / Extrator SU53</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Extrator SU53</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
             Consolidador de Logs de Autorização SU53
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             HTML GUI, PDF &amp; Prints de Tela · Auditoria de Objetos Críticos (processamento local)
           </p>
         </div>
@@ -1146,39 +1145,30 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           <button
             type="button"
             onClick={() => setIsCriticalRulesOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Regras Críticas ({criticalItems.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsHistoryOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer"
           >
-            <Clock className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <Clock className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>
-              Histórico de Sessões{sessions.length > 0 ? ` (${sessions.length})` : ''}
+              Sessões Salvas{sessions.length > 0 ? ` (${sessions.length})` : ''}
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-transparent border border-transparent hover:bg-slate-100 dark:hover:bg-[#1C273A] hover:text-[#003865] dark:hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <BookOpen className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Guia SU53</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onCloseToHub}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Fechar</span>
           </button>
         </div>
       </div>

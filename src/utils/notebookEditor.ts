@@ -115,35 +115,107 @@ export function escapeHtmlText(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-let cachedEntityTextarea: HTMLTextAreaElement | null = null;
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  aacute: 'á',
+  Aacute: 'Á',
+  agrave: 'à',
+  Agrave: 'À',
+  acirc: 'â',
+  Acirc: 'Â',
+  atilde: 'ã',
+  Atilde: 'Ã',
+  auml: 'ä',
+  Auml: 'Ä',
+  eacute: 'é',
+  Eacute: 'É',
+  egrave: 'è',
+  Egrave: 'È',
+  ecirc: 'ê',
+  Ecirc: 'Ê',
+  euml: 'ë',
+  Euml: 'Ë',
+  iacute: 'í',
+  Iacute: 'Í',
+  igrave: 'ì',
+  Igrave: 'Ì',
+  icirc: 'î',
+  Icirc: 'Î',
+  iuml: 'ï',
+  Iuml: 'Ï',
+  oacute: 'ó',
+  Oacute: 'Ó',
+  ograve: 'ò',
+  Ograve: 'Ò',
+  ocirc: 'ô',
+  Ocirc: 'Ô',
+  otilde: 'õ',
+  Otilde: 'Õ',
+  ouml: 'ö',
+  Ouml: 'Ö',
+  uacute: 'ú',
+  Uacute: 'Ú',
+  ugrave: 'ù',
+  Ugrave: 'Ù',
+  ucirc: 'û',
+  Ucirc: 'Û',
+  uuml: 'ü',
+  Uuml: 'Ü',
+  ccedil: 'ç',
+  Ccedil: 'Ç',
+  ntilde: 'ñ',
+  Ntilde: 'Ñ',
+  mdash: '—',
+  ndash: '–',
+  hellip: '…',
+  laquo: '«',
+  raquo: '»',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  bull: '•',
+  middot: '·',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  deg: '°',
+  ordm: 'º',
+  ordf: 'ª',
+  sect: '§',
+  times: '×',
+  divide: '÷',
+  plusmn: '±',
+  euro: '€',
+};
 
 function decodeHtmlEntitiesFast(text: string): string {
   if (!text.includes('&')) return text;
-  const basic = text
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+  return text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-zA-Z]{2,12}));/g, (match, hex, dec, named) => {
+    if (hex) {
       const cp = Number.parseInt(hex, 16);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const cp = Number.parseInt(dec, 10);
-      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
-    });
-
-  if (typeof document !== 'undefined' && /&[a-zA-Z]{2,12};/.test(basic)) {
-    if (!cachedEntityTextarea) {
-      cachedEntityTextarea = document.createElement('textarea');
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
     }
-    cachedEntityTextarea.innerHTML = basic;
-    return cachedEntityTextarea.value;
-  }
-
-  return basic;
+    if (dec) {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    }
+    if (named && Object.prototype.hasOwnProperty.call(NAMED_HTML_ENTITIES, named)) {
+      return NAMED_HTML_ENTITIES[named];
+    }
+    if (named) {
+      const lower = named.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(NAMED_HTML_ENTITIES, lower)) {
+        return NAMED_HTML_ENTITIES[lower];
+      }
+    }
+    return match;
+  });
 }
 
 export function stripHtmlToPlainText(html: string): string {

@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
+import { AlertTriangle, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
 import { BrmFormState } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
@@ -46,7 +46,6 @@ export const BrmView: React.FC<BrmViewProps> = ({
   onConsumePendingSu53Import,
   onLogGenerated,
   onNotify,
-  onCloseToHub,
 }) => {
   const draftKey = mode === 'legados' ? DRAFT_KEYS.BRM_LEGADOS : DRAFT_KEYS.BRM_MANUTENCAO;
   const baseDefaultState =
@@ -59,6 +58,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
   const [lastActionLabel, setLastActionLabel] = useState<string | undefined>(undefined);
   const [lastActionMode, setLastActionMode] = useState<'tecnico' | 'cobranca' | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const getBrmIncompleteFields = (
     currentForm: BrmFormState,
@@ -264,55 +264,70 @@ export const BrmView: React.FC<BrmViewProps> = ({
     setLastActionLabel(undefined);
     setLastActionMode(null);
     setMissingFields([]);
+    setConfirmClear(false);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho BRM reiniciados.');
   };
 
   const handleLoadExample = () => {
     setForm(BRM_EXAMPLE_STATE);
     setMissingFields([]);
+    setConfirmClear(false);
     onNotify('info', 'Exemplo carregado', 'Dados fictícios de TASK0000456 preenchidos para conferência.');
   };
 
   return (
     <div className="space-y-5">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500">
-            Painel / BRM / {mode === 'legados' ? 'Manutenção de Função Legados' : 'Manutenção de Função'}
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            BasisNote / BRM / {mode === 'legados' ? 'Manutenção de Função Legados' : 'Manutenção de Função'}
           </p>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#003865] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
             {mode === 'legados' ? 'Manutenção de Função — Legados' : 'Manutenção de Função (BRM)'}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={handleLoadExample}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <FileInput className="w-3.5 h-3.5 text-[#0F62FE]" />
+            <FileInput className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Carregar Exemplo</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            <Eraser className="w-3.5 h-3.5" />
-            <span>Limpar</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onCloseToHub}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Fechar</span>
-          </button>
+          {confirmClear ? (
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-[#DA1E28]/40 bg-red-50 dark:bg-rose-950/35 px-2.5 py-1">
+              <span className="text-xs font-medium text-[#DA1E28] dark:text-rose-300 whitespace-nowrap">
+                Limpar formulário?
+              </span>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Confirmar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Eraser className="w-3.5 h-3.5" />
+              <span>Limpar</span>
+            </button>
+          )}
         </div>
       </div>
 

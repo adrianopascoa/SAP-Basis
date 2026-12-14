@@ -39,7 +39,7 @@
   }
 }
 
-/* Crisp resting state & smooth hover transitions for buttons and menus */
+/* Crisp resting state & refined hover transitions for controls (no jumpy global lift) */
 :where(
     button:not(:disabled),
     select:not(:disabled),
@@ -47,28 +47,18 @@
     [role="listbox"] [role="option"]
   ) {
   transition:
-    opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-:where(
-    button:not(:disabled):not([role="option"] button):not([aria-label="Selecionar data"] button):not([data-list-row-btn="true"]),
-    select:not(:disabled),
-    header nav a
-  ):hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 14px -4px rgba(0, 56, 101, 0.22);
+    opacity 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :where(
     button:not(:disabled):not([role="option"] button):not([aria-label="Selecionar data"] button):not([data-list-row-btn="true"]),
     header nav a
   ):active {
-  transform: translateY(0) scale(0.985);
+  transform: scale(0.99);
 }
 
 @keyframes pageEnter {
@@ -262,14 +252,34 @@
   background: #94a3b8;
 }
 
+/* Semantic surface tokens for consistent Light & Dark themes */
+:root {
+  --surface-canvas: #f4f6f9;
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-control: #ffffff;
+  --border-subtle: #e0e4ec;
+  --border-strong: #cbd5e1;
+  --ink-primary: #1e293b;
+  --ink-muted: #64748b;
+}
+
 /* Dark theme tokens */
 html.dark {
   color-scheme: dark;
+  --surface-canvas: #090e17;
+  --surface-card: #111927;
+  --surface-subtle: #141d2e;
+  --surface-control: #161f30;
+  --border-subtle: #233046;
+  --border-strong: #334155;
+  --ink-primary: #f1f5f9;
+  --ink-muted: #94a3b8;
 }
 
 html.dark body {
-  background-color: #090e17;
-  color: #f1f5f9;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
 }
 
 html.dark ::selection,
@@ -279,7 +289,7 @@ html.dark *::selection {
 }
 
 .dark .bg-\[\#F4F6F9\] {
-  background-color: #090e17;
+  background-color: var(--surface-canvas);
 }
 
 .dark .bg-slate-50:not([class*="dark:bg-"]),
@@ -465,17 +475,17 @@ html.dark *::selection {
   background-color: #162133;
 }
 
+.dark input:not([type='checkbox']):not([type='radio']):not([class*='dark:bg-']),
+.dark select:not([class*='dark:bg-']),
+.dark textarea:not([class*='dark:bg-']) {
+  background-color: var(--surface-control);
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
 .dark input::placeholder,
 .dark textarea::placeholder {
   color: #64748b;
-}
-
-.dark :where(
-    button:not(:disabled):not([role="option"] button):not([aria-label="Selecionar data"] button):not([data-list-row-btn="true"]),
-    select:not(:disabled),
-    header nav a
-  ):hover {
-  box-shadow: 0 6px 14px -4px rgba(0, 0, 0, 0.55);
 }
 
 .dark ::-webkit-scrollbar-thumb {

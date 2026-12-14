@@ -137,8 +137,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
           Crie sua conta
         </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-snug">
-          Preencha seus dados para começar a gerenciar seu portfólio
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+          Crie seu acesso corporativo para o BasisNote e ferramentas SAP
         </p>
       </div>
 

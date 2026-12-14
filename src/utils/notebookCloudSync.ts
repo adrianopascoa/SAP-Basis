@@ -8,8 +8,15 @@ import {
 } from './notebookStorage';
 
 export const BASISNOTE_CLOUD_TABLE = 'basisnote_workspaces';
+export const LIVE_SYNC_POLL_CONNECTED_MS = 120_000;
+export const LIVE_SYNC_POLL_FALLBACK_MS = 30_000;
+const MIN_FOCUS_PULL_COOLDOWN_MS = 5_000;
 const PENDING_SYNC_PREFIX = 'sap_basis_notebook_pending_v1:';
 const LOCAL_BROADCAST_CHANNEL_NAME = 'basisnote_live_sync_v1';
+
+export function getLiveSyncPollIntervalMs(isRealtimeSubscribed: boolean): number {
+  return isRealtimeSubscribed ? LIVE_SYNC_POLL_CONNECTED_MS : LIVE_SYNC_POLL_FALLBACK_MS;
+}
 
 let cachedClientId: string | null = null;
 
@@ -1197,6 +1204,17 @@ export function subscribeNotebookLiveSync(
             | { clientId?: string; updatedAt?: string }
             | undefined;
           if (!payload || payload.clientId === selfClientId) return;
+          if (
+            payload.updatedAt &&
+            !shouldAdoptCloudRevision({
+              localUpdatedAt: getCurrentUpdatedAt(),
+              lastCloudUpdatedAt: getLastCloudUpdatedAt(userId),
+              remoteUpdatedAt: payload.updatedAt,
+              hasPendingLocalChanges: hasPendingCloudSync(userKey),
+            })
+          ) {
+            return;
+          }
           void pullCloudIfNewer(true);
         })
         .subscribe((status) => {
@@ -1224,82 +1242,20 @@ export function subscribeNotebookLiveSync(
 
     connectBroadcastChannel();
     cleanups.push(teardownBroadcastChannel);
-
-    // 3B. Optional Postgres Changes channel (adds instant DB push when Realtime publication is enabled)
-    const dbChannel = supabase.channel(`basisnote-db:${userId}`);
-    dbChannel
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: BASISNOTE_CLOUD_TABLE,
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          if (isDisposed || shouldSkipCloudPull?.()) return;
-          const record = payload.new as
-            | { workspace_data?: unknown; updated_at?: string }
-            | undefined;
-          if (!record) return;
-          const pendingLocal = hasPendingCloudSync(userKey);
-          const lastCloudUpdatedAt = getLastCloudUpdatedAt(userId);
-          if (
-            record.updated_at &&
-            !shouldAdoptCloudRevision({
-              localUpdatedAt: getCurrentUpdatedAt(),
-              lastCloudUpdatedAt,
-              remoteUpdatedAt: record.updated_at,
-              hasPendingLocalChanges: pendingLocal,
-            })
-          ) {
-            return;
-          }
-          if (record.workspace_data) {
-            const parsed = parseNotebookWorkspaceState(record.workspace_data, Date.now());
-            if (parsed) {
-              const rowUpdatedAt =
-                typeof record.updated_at === 'string' && record.updated_at
-                  ? record.updated_at
-                  : parsed.updatedAt;
-              const effectiveUpdatedAt =
-                Date.parse(rowUpdatedAt) > (Date.parse(parsed.updatedAt || '') || 0)
-                  ? rowUpdatedAt
-                  : parsed.updatedAt || rowUpdatedAt;
-              const normalized: NotebookWorkspaceState = {
-                ...parsed,
-                updatedAt: effectiveUpdatedAt,
-              };
-              setLastCloudUpdatedAt(userId, rowUpdatedAt);
-              void saveNotebookWorkspaceForUser(userKey, normalized);
-              setPendingCloudSync(userKey, false);
-              onRemoteWorkspace(normalized, 'cloud');
-              return;
-            }
-          }
-          void pullCloudIfNewer(true);
-        }
-      )
-      .subscribe();
-
-    cleanups.push(() => {
-      if (typeof supabase.removeChannel === 'function') {
-        void supabase.removeChannel(dbChannel);
-      }
-    });
   }
 
-  // 4. Reconcile on window focus, visibility restore, network reconnect, and lightweight background check
-  // Ensures automatic cross-browser sync even when WebSockets are blocked by proxies or a window stays unfocused.
+  // 4. Reconcile on window focus, visibility restore, network reconnect, and low-frequency fallback poll
+  // Keeps DB reads minimal while still syncing automatically if WebSockets are blocked by proxies.
   if (typeof window !== 'undefined' && userId && isSupabaseConfigured) {
     let pollTimer: number | null = null;
+    let lastFocusPullAt = 0;
 
     const scheduleNextPoll = () => {
       if (isDisposed) return;
       if (pollTimer !== null) {
         window.clearTimeout(pollTimer);
       }
-      const intervalMs = broadcastEntry?.isSubscribed ? 4000 : 2500;
+      const intervalMs = getLiveSyncPollIntervalMs(Boolean(broadcastEntry?.isSubscribed));
       pollTimer = window.setTimeout(() => {
         pollTimer = null;
         if (isDisposed) return;
@@ -1319,25 +1275,34 @@ export function subscribeNotebookLiveSync(
 
     scheduleNextPoll();
 
-    const handleFocusOrOnline = () => {
+    const triggerThrottledPull = () => {
       if (isDisposed) return;
+      const now = Date.now();
+      if (now - lastFocusPullAt < MIN_FOCUS_PULL_COOLDOWN_MS) return;
+      lastFocusPullAt = now;
+      void pullCloudIfNewer(false);
+    };
+
+    const handleOnline = () => {
+      if (isDisposed) return;
+      lastFocusPullAt = Date.now();
       void pullCloudIfNewer(false);
     };
     const handleVisibilityChange = () => {
       if (!isDisposed && document.visibilityState === 'visible') {
-        void pullCloudIfNewer(false);
+        triggerThrottledPull();
       }
     };
-    window.addEventListener('focus', handleFocusOrOnline);
-    window.addEventListener('online', handleFocusOrOnline);
+    window.addEventListener('focus', triggerThrottledPull);
+    window.addEventListener('online', handleOnline);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     cleanups.push(() => {
       if (pollTimer !== null) {
         window.clearTimeout(pollTimer);
         pollTimer = null;
       }
-      window.removeEventListener('focus', handleFocusOrOnline);
-      window.removeEventListener('online', handleFocusOrOnline);
+      window.removeEventListener('focus', triggerThrottledPull);
+      window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     });
   }
