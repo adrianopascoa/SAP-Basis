@@ -40,6 +40,12 @@ import type {
   RuleLinesStyle,
 } from '../../types/notebook';
 import {
+  computeGroupDragDelta,
+  normalizeMarqueeRect,
+  rectsIntersect,
+  type MarqueeBox,
+} from '../../utils/notebookCanvasSelection';
+import {
   AUTO_PAGE_VERSION_MIN_INTERVAL_MS,
   TAB_COLOR_MAP,
   TAB_COLOR_ORDER,
@@ -84,6 +90,7 @@ import {
   type CloudSyncStatus,
 } from '../../utils/notebookCloudSync';
 import {
+  buildHtmlTableMarkup,
   compressImageFileToDataUrl,
   escapeHtmlText,
   getCombinedPageHtml,
@@ -474,6 +481,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Page management states
   const [pageMenuAnchor, setPageMenuAnchor] = useState<PageMenuAnchor | null>(null);
   const [noteContextMenu, setNoteContextMenu] = useState<NoteContextMenuCoords | null>(null);
+  const pendingContextMenuSpotRef = useRef<{ x: number; y: number } | null>(null);
   const [renamingPageId, setRenamingPageId] = useState<string | null>(null);
   const [pageNameDraft, setPageNameDraft] = useState('');
   const [confirmDeletePageId, setConfirmDeletePageId] = useState<string | null>(null);
@@ -550,8 +558,33 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     type: 'main',
   });
   const [focusedContainerId, setFocusedContainerId] = useState<string | null>(null);
-  const [selectedContainerId, setSelectedContainerId] = useState<string | null>(null);
-  const [selectedAttachmentId, setSelectedAttachmentId] = useState<string | null>(null);
+  const [selectedContainerIds, setSelectedContainerIds] = useState<string[]>([]);
+  const [selectedAttachmentIds, setSelectedAttachmentIds] = useState<string[]>([]);
+  const selectedContainerId = selectedContainerIds.length === 1 ? selectedContainerIds[0] : null;
+  const selectedAttachmentId =
+    selectedAttachmentIds.length === 1 ? selectedAttachmentIds[0] : null;
+  const setSelectedContainerId = useCallback(
+    (next: string | null | ((prev: string | null) => string | null)) => {
+      setSelectedContainerIds((prevIds) => {
+        const prevSingle = prevIds.length === 1 ? prevIds[0] : null;
+        const resolved = typeof next === 'function' ? next(prevSingle) : next;
+        return resolved ? [resolved] : [];
+      });
+    },
+    []
+  );
+  const setSelectedAttachmentId = useCallback(
+    (next: string | null | ((prev: string | null) => string | null)) => {
+      setSelectedAttachmentIds((prevIds) => {
+        const prevSingle = prevIds.length === 1 ? prevIds[0] : null;
+        const resolved = typeof next === 'function' ? next(prevSingle) : next;
+        return resolved ? [resolved] : [];
+      });
+    },
+    []
+  );
+  const [marqueeBox, setMarqueeBox] = useState<MarqueeBox | null>(null);
+  const suppressNextCanvasClickRef = useRef<boolean>(false);
   const [pendingFocusContainerId, setPendingFocusContainerId] = useState<string | null>(null);
   const lastCanvasCursorPosRef = useRef<{ x: number; y: number } | null>(null);
   const [containerInteraction, setContainerInteraction] = useState<null | {
@@ -568,6 +601,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     x: number;
     y: number;
     width: number;
+    dx: number;
+    dy: number;
+    groupItems?: Array<{
+      kind: 'container' | 'attachment';
+      id: string;
+      origX: number;
+      origY: number;
+    }>;
   }>(null);
   const pageTitleInputRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
@@ -579,7 +620,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const skipNextCloudSaveRef = useRef<boolean>(false);
   const skipNextAutoVersionRef = useRef<boolean>(false);
   const containerInteractionActiveRef = useRef<boolean>(false);
-  containerInteractionActiveRef.current = containerInteraction !== null;
+  containerInteractionActiveRef.current = containerInteraction !== null || marqueeBox !== null;
   const pendingRemoteWorkspaceRef = useRef<{
     workspace: NotebookWorkspaceState;
     force: boolean;
@@ -1247,7 +1288,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Reset active container focus when switching page/tab/notebook
   useEffect(() => {
     setFocusedContainerId(null);
-    setSelectedAttachmentId(null);
+    setSelectedContainerIds([]);
+    setSelectedAttachmentIds([]);
+    setMarqueeBox(null);
     setPendingFocusContainerId(null);
     setContainerInteraction(null);
     lastCanvasCursorPosRef.current = null;
@@ -1655,9 +1698,25 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       setContainerInteraction((prev) => {
         if (!prev) return null;
         if (prev.mode === 'drag') {
+          if (prev.groupItems && prev.groupItems.length > 1) {
+            const clamped = computeGroupDragDelta(prev.groupItems, dx, dy);
+            return {
+              ...prev,
+              dx: clamped.dx,
+              dy: clamped.dy,
+              x: Math.max(0, prev.origX + clamped.dx),
+              y: Math.max(0, prev.origY + clamped.dy),
+            };
+          }
           const nextX = Math.max(0, Math.round(prev.origX + dx));
           const nextY = Math.max(0, Math.round(prev.origY + dy));
-          return { ...prev, x: nextX, y: nextY };
+          return {
+            ...prev,
+            x: nextX,
+            y: nextY,
+            dx: nextX - prev.origX,
+            dy: nextY - prev.origY,
+          };
         }
         const nextWidth = Math.max(140, Math.round(prev.origWidth + dx));
         return { ...prev, width: nextWidth };
@@ -1704,27 +1763,73 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const onPointerUp = () => {
       setContainerInteraction((current) => {
         if (current) {
-          forceDiscreteUndoNextRef.current = true;
-          if (current.kind === 'attachment') {
-            updateActivePage((pg) => ({
-              ...pg,
-              attachments: pg.attachments.map((att) =>
-                att.id === current.containerId
-                  ? { ...att, x: current.x, y: current.y, width: current.width }
-                  : att
-              ),
-            }));
-            setSelectedAttachmentId(current.containerId);
+          const hasMoved =
+            current.mode === 'resize'
+              ? current.width !== current.origWidth
+              : current.dx !== 0 || current.dy !== 0;
+
+          if (current.mode === 'drag' && current.groupItems && current.groupItems.length > 1) {
+            if (hasMoved) {
+              forceDiscreteUndoNextRef.current = true;
+              const nowIso = new Date().toISOString();
+              const containerOffsets = new Map<string, { x: number; y: number }>();
+              const attachmentOffsets = new Map<string, { x: number; y: number }>();
+              for (const item of current.groupItems) {
+                const pos = {
+                  x: Math.max(0, item.origX + current.dx),
+                  y: Math.max(0, item.origY + current.dy),
+                };
+                if (item.kind === 'container') {
+                  containerOffsets.set(item.id, pos);
+                } else {
+                  attachmentOffsets.set(item.id, pos);
+                }
+              }
+              updateActivePage((pg) => ({
+                ...pg,
+                noteContainers:
+                  containerOffsets.size > 0
+                    ? (pg.noteContainers || []).map((c) => {
+                        const nextPos = containerOffsets.get(c.id);
+                        return nextPos
+                          ? { ...c, x: nextPos.x, y: nextPos.y, updatedAt: nowIso }
+                          : c;
+                      })
+                    : pg.noteContainers,
+                attachments:
+                  attachmentOffsets.size > 0
+                    ? pg.attachments.map((att) => {
+                        const nextPos = attachmentOffsets.get(att.id);
+                        return nextPos ? { ...att, x: nextPos.x, y: nextPos.y } : att;
+                      })
+                    : pg.attachments,
+              }));
+            }
+          } else if (current.kind === 'attachment') {
+            if (hasMoved) {
+              forceDiscreteUndoNextRef.current = true;
+              updateActivePage((pg) => ({
+                ...pg,
+                attachments: pg.attachments.map((att) =>
+                  att.id === current.containerId
+                    ? { ...att, x: current.x, y: current.y, width: current.width }
+                    : att
+                ),
+              }));
+            }
           } else {
-            const nowIso = new Date().toISOString();
-            updateActivePage((pg) => ({
-              ...pg,
-              noteContainers: (pg.noteContainers || []).map((c) =>
-                c.id === current.containerId
-                  ? { ...c, x: current.x, y: current.y, width: current.width, updatedAt: nowIso }
-                  : c
-              ),
-            }));
+            if (hasMoved) {
+              forceDiscreteUndoNextRef.current = true;
+              const nowIso = new Date().toISOString();
+              updateActivePage((pg) => ({
+                ...pg,
+                noteContainers: (pg.noteContainers || []).map((c) =>
+                  c.id === current.containerId
+                    ? { ...c, x: current.x, y: current.y, width: current.width, updatedAt: nowIso }
+                    : c
+                ),
+              }));
+            }
             setFocusedContainerId(current.containerId);
             activeEditorTargetRef.current = { type: 'container', id: current.containerId };
           }
@@ -1998,11 +2103,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       setSelectionToolbarRect(null);
       setNoteContextMenu(null);
-      setSelectedAttachmentId((prev) =>
-        prev && restored.attachments.some((a) => a.id === prev) ? prev : null
+      setSelectedAttachmentIds((prev) =>
+        prev.filter((id) => restored.attachments.some((a) => a.id === id))
       );
-      setSelectedContainerId((prev) =>
-        prev && restored.noteContainers.some((c) => c.id === prev) ? prev : null
+      setSelectedContainerIds((prev) =>
+        prev.filter((id) => restored.noteContainers.some((c) => c.id === id))
       );
       setFocusedContainerId((prev) => {
         if (prev && restored.noteContainers.some((c) => c.id === prev)) return prev;
@@ -3108,47 +3213,151 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
   };
 
+  const computeCanvasPointFromClient = useCallback(
+    (clientX: number, clientY: number): { x: number; y: number } => {
+      const canvasEl = canvasAreaRef.current;
+      if (!canvasEl) return { x: 24, y: 20 };
+      const rect = canvasEl.getBoundingClientRect();
+      const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+      return {
+        x: Math.max(0, Math.round((clientX - rect.left) / scale - 10)),
+        y: Math.max(0, Math.round((clientY - rect.top) / scale - 20)),
+      };
+    },
+    [zoomPageWidth, zoomPercent]
+  );
+
+  const spawnNoteContainerAt = useCallback(
+    (x: number, y: number, htmlContent = '', width = 340): string => {
+      forceDiscreteUndoNextRef.current = true;
+      const cleanHtml = sanitizeRichNoteHtml(htmlContent);
+      const nowIso = new Date().toISOString();
+      const newId = generateNotebookId('nc');
+      const newBox: NoteContainer = {
+        id: newId,
+        x: Math.max(0, Math.round(x)),
+        y: Math.max(0, Math.round(y)),
+        width: Math.max(140, Math.round(width)),
+        htmlContent: cleanHtml,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      updateActivePage((pg) => {
+        const nonEmpty = (pg.noteContainers || []).filter((c) => {
+          const el = containerElsRef.current[c.id];
+          return hasHtmlRenderableContent(el ? el.innerHTML : c.htmlContent);
+        });
+        return {
+          ...pg,
+          noteContainers: [...nonEmpty, newBox],
+        };
+      });
+      if (cleanHtml) {
+        externalSyncCounterRef.current += 1;
+        setEditorSyncKey(`ctx-${externalSyncCounterRef.current}`);
+      }
+      setSelectionToolbarRect(null);
+      setSelectedAttachmentIds([]);
+      setSelectedContainerIds([]);
+      activeEditorTargetRef.current = { type: 'container', id: newId };
+      setFocusedContainerId(newId);
+      setPendingFocusContainerId(newId);
+      lastCanvasCursorPosRef.current = { x: newBox.x, y: newBox.y + 40 };
+      return newId;
+    },
+    [hasHtmlRenderableContent, updateActivePage]
+  );
+
+  const resolveContextMenuEditorEl = useCallback(
+    (ctx: NoteContextMenuCoords | null): HTMLDivElement | null => {
+      if (!ctx) return null;
+      if (ctx.targetType === 'main' || ctx.containerId === '__main__') {
+        return editorRef.current;
+      }
+      if (ctx.targetType === 'canvas' || ctx.targetType === 'attachment') {
+        return null;
+      }
+      return containerElsRef.current[ctx.containerId] || null;
+    },
+    []
+  );
+
+  const restoreSelectionIntoElement = useCallback((targetEl: HTMLDivElement) => {
+    targetEl.focus();
+    const sel = window.getSelection();
+    if (
+      sel &&
+      savedRangeRef.current &&
+      targetEl.contains(savedRangeRef.current.commonAncestorContainer)
+    ) {
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+    }
+  }, []);
+
   const handleNoteExecCommand = (cmd: string, val?: string) => {
     if (!noteContextMenu) return;
     forceDiscreteUndoNextRef.current = true;
-    const containerEl = containerElsRef.current[noteContextMenu.containerId];
-    if (containerEl) {
-      containerEl.focus();
+    const targetEl = resolveContextMenuEditorEl(noteContextMenu);
+    if (!targetEl) {
+      spawnNoteContainerAt(noteContextMenu.canvasX ?? 24, noteContextMenu.canvasY ?? 20, '');
+      return;
     }
-    document.execCommand(cmd, false, val);
-    if (containerEl) {
-      syncDomElementToState(containerEl);
+    restoreSelectionIntoElement(targetEl);
+    try {
+      document.execCommand(cmd, false, val);
+    } catch {
+      // Ignore unsupported command
     }
+    saveSelection();
+    syncDomElementToState(targetEl);
   };
 
   const handleNoteTableAction = (action: string, param?: string) => {
     if (!noteContextMenu) return;
     forceDiscreteUndoNextRef.current = true;
-    const containerEl = containerElsRef.current[noteContextMenu.containerId];
-    if (!containerEl) return;
-    const tableInfo = findActiveTableInElement(containerEl);
+    const targetEl = resolveContextMenuEditorEl(noteContextMenu);
+    if (!targetEl) {
+      if (action === 'insert-table') {
+        spawnNoteContainerAt(
+          noteContextMenu.canvasX ?? 24,
+          noteContextMenu.canvasY ?? 20,
+          buildHtmlTableMarkup(2, 2),
+          460
+        );
+      }
+      return;
+    }
+
+    restoreSelectionIntoElement(targetEl);
+    const tableInfo = findActiveTableInElement(targetEl);
     if (!tableInfo) {
       if (action === 'insert-table') {
-        const table = document.createElement('table');
-        table.className = 'border-collapse w-full my-2 border border-slate-300 dark:border-slate-600 text-xs';
-        for (let r = 0; r < 2; r++) {
-          const tr = document.createElement('tr');
-          for (let c = 0; c < 2; c++) {
-            const cell = document.createElement(r === 0 ? 'th' : 'td');
-            cell.className = 'border border-slate-300 dark:border-slate-600 p-1.5';
-            cell.innerHTML = r === 0 ? `Cabeçalho ${c + 1}` : `Dado ${c + 1}`;
-            tr.appendChild(cell);
+        try {
+          document.execCommand('insertHTML', false, buildHtmlTableMarkup(2, 2));
+        } catch {
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = buildHtmlTableMarkup(2, 2);
+          while (wrapper.firstChild) {
+            targetEl.appendChild(wrapper.firstChild);
           }
-          table.appendChild(tr);
         }
-        containerEl.appendChild(table);
-        syncDomElementToState(containerEl);
+        saveSelection();
+        syncDomElementToState(targetEl);
       }
       return;
     }
 
     const { table, cell, row, colIndex, rowIndex } = tableInfo;
     switch (action) {
+      case 'insert-table': {
+        try {
+          document.execCommand('insertHTML', false, buildHtmlTableMarkup(2, 2));
+        } catch {
+          // Ignore nested table fallback
+        }
+        break;
+      }
       case 'insert-col-left':
         insertTableColumn(table, colIndex, 'left');
         break;
@@ -3170,35 +3379,137 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       case 'delete-table':
         deleteActiveTable(table);
         break;
+      case 'merge-cells': {
+        if (cell && cell.nextElementSibling instanceof HTMLTableCellElement) {
+          const nextCell = cell.nextElementSibling;
+          const nextText = (nextCell.innerHTML || '').replace(/&nbsp;/g, '').trim();
+          if (nextText) {
+            cell.innerHTML = `${cell.innerHTML} ${nextCell.innerHTML}`;
+          }
+          cell.colSpan = (cell.colSpan || 1) + (nextCell.colSpan || 1);
+          nextCell.remove();
+        }
+        break;
+      }
+      case 'split-cells': {
+        if (cell && (cell.colSpan || 1) > 1) {
+          const extra = cell.colSpan - 1;
+          cell.colSpan = 1;
+          for (let i = 0; i < extra; i += 1) {
+            const newCell = document.createElement(cell.tagName.toLowerCase());
+            newCell.innerHTML = '&nbsp;';
+            cell.after(newCell);
+          }
+        } else {
+          insertTableColumn(table, colIndex, 'right');
+        }
+        break;
+      }
+      case 'select-table': {
+        const sel = window.getSelection();
+        if (sel) {
+          const range = document.createRange();
+          range.selectNode(table);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          saveSelection();
+        }
+        return;
+      }
+      case 'select-cols': {
+        const sel = window.getSelection();
+        if (sel && cell) {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          saveSelection();
+        }
+        return;
+      }
+      case 'select-rows': {
+        const sel = window.getSelection();
+        if (sel && row) {
+          const range = document.createRange();
+          range.selectNodeContents(row);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          saveSelection();
+        }
+        return;
+      }
+      case 'select-cell': {
+        const sel = window.getSelection();
+        if (sel && cell) {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          saveSelection();
+        }
+        return;
+      }
       case 'shading':
         if (param) setTableCellShading(cell, param);
         break;
+      case 'toggle-borders':
       case 'borders':
         toggleTableBorders(table);
         break;
+      case 'toggle-header':
       case 'header-row':
         toggleTableHeaderRow(table);
         break;
       case 'sort-asc':
+      case 'sort-selected':
         sortTableByColumn(table, colIndex, true);
         break;
       case 'sort-desc':
         sortTableByColumn(table, colIndex, false);
         break;
     }
-    syncDomElementToState(containerEl);
+    syncDomElementToState(targetEl);
   };
 
-  const handleDeleteSelectionOrContainer = (containerId: string) => {
+  const handleDeleteSelectionOrContainer = (ctx: NoteContextMenuCoords) => {
     forceDiscreteUndoNextRef.current = true;
+    if (ctx.targetType === 'attachment' && ctx.attachmentId) {
+      if (
+        selectedAttachmentIds.includes(ctx.attachmentId) &&
+        selectedContainerIds.length + selectedAttachmentIds.length > 1
+      ) {
+        handleDeleteSelectedCanvasItems();
+        setNoteContextMenu(null);
+        return;
+      }
+      updateActivePage((pg) => ({
+        ...pg,
+        attachments: pg.attachments.filter((a) => a.id !== ctx.attachmentId),
+      }));
+      setSelectedAttachmentIds((prev) => prev.filter((id) => id !== ctx.attachmentId));
+      setNoteContextMenu(null);
+      return;
+    }
+
+    if (ctx.targetType === 'canvas') {
+      if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
+        handleDeleteSelectedCanvasItems();
+      }
+      setNoteContextMenu(null);
+      return;
+    }
+
+    const targetEl = resolveContextMenuEditorEl(ctx);
+    if (targetEl) {
+      restoreSelectionIntoElement(targetEl);
+    }
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && sel.toString().trim()) {
       document.execCommand('delete', false);
-      const containerEl = containerElsRef.current[containerId];
-      if (containerEl) syncDomElementToState(containerEl);
-    } else {
+      if (targetEl) syncDomElementToState(targetEl);
+    } else if (ctx.targetType !== 'main' && ctx.containerId !== '__main__') {
       updateActivePage((pg) => {
-        const next = (pg.noteContainers || []).filter((c) => c.id !== containerId);
+        const next = (pg.noteContainers || []).filter((c) => c.id !== ctx.containerId);
         return {
           ...pg,
           noteContainers: next.length > 0 ? next : undefined,
@@ -3234,9 +3545,45 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [isActiveTabLocked, updateActivePage]
   );
 
+  const handleDeleteSelectedCanvasItems = useCallback(() => {
+    if (isActiveTabLocked) return;
+    const containerIdSet = new Set(selectedContainerIds);
+    const attachmentIdSet = new Set(selectedAttachmentIds);
+    if (containerIdSet.size === 0 && attachmentIdSet.size === 0) return;
+
+    forceDiscreteUndoNextRef.current = true;
+    updateActivePage((pg) => {
+      const nextContainers =
+        containerIdSet.size > 0
+          ? (pg.noteContainers || []).filter((c) => !containerIdSet.has(c.id))
+          : pg.noteContainers;
+      const nextAttachments =
+        attachmentIdSet.size > 0
+          ? pg.attachments.filter((a) => !attachmentIdSet.has(a.id))
+          : pg.attachments;
+      return {
+        ...pg,
+        noteContainers: nextContainers && nextContainers.length > 0 ? nextContainers : undefined,
+        attachments: nextAttachments,
+      };
+    });
+
+    setFocusedContainerId((prev) => (prev && containerIdSet.has(prev) ? null : prev));
+    setSelectedContainerIds([]);
+    setSelectedAttachmentIds([]);
+    setNoteContextMenu((prev) => (prev && containerIdSet.has(prev.containerId) ? null : prev));
+    setSelectionToolbarRect(null);
+    if (
+      activeEditorTargetRef.current.type === 'container' &&
+      containerIdSet.has(activeEditorTargetRef.current.id)
+    ) {
+      activeEditorTargetRef.current = { type: 'main' };
+    }
+  }, [isActiveTabLocked, selectedAttachmentIds, selectedContainerIds, updateActivePage]);
+
   useEffect(() => {
     if (
-      (!selectedContainerId && !selectedAttachmentId) ||
+      (selectedContainerIds.length === 0 && selectedAttachmentIds.length === 0) ||
       !isLoaded ||
       isActiveTabLocked ||
       activeRibbon === 'arquivo'
@@ -3270,24 +3617,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        setSelectedContainerId(null);
-        setSelectedAttachmentId(null);
+        setSelectedContainerIds([]);
+        setSelectedAttachmentIds([]);
         return;
       }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         e.stopPropagation();
-        if (selectedContainerId) {
-          handleDeleteNoteContainer(selectedContainerId);
-        } else if (selectedAttachmentId) {
-          forceDiscreteUndoNextRef.current = true;
-          updateActivePage((pg) => ({
-            ...pg,
-            attachments: pg.attachments.filter((a) => a.id !== selectedAttachmentId),
-          }));
-          setSelectedAttachmentId(null);
-        }
+        handleDeleteSelectedCanvasItems();
       }
     };
 
@@ -3295,7 +3633,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     activeRibbon,
-    handleDeleteNoteContainer,
+    handleDeleteSelectedCanvasItems,
     isActiveTabLocked,
     isCustomizeTagsOpen,
     isGlobalSearchOpen,
@@ -3306,11 +3644,35 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     isTrashModalOpen,
     pageDialog,
     sectionDialog,
-    selectedAttachmentId,
-    selectedContainerId,
+    selectedAttachmentIds.length,
+    selectedContainerIds.length,
     showPageDetails,
-    updateActivePage,
   ]);
+
+  const buildSelectedGroupItems = useCallback(
+    (containerIds: string[], attachmentIds: string[]) => {
+      const items: Array<{
+        kind: 'container' | 'attachment';
+        id: string;
+        origX: number;
+        origY: number;
+      }> = [];
+      const containerSet = new Set(containerIds);
+      const attachmentSet = new Set(attachmentIds);
+      for (const c of activePage?.noteContainers || []) {
+        if (containerSet.has(c.id)) {
+          items.push({ kind: 'container', id: c.id, origX: c.x, origY: c.y });
+        }
+      }
+      for (const a of activePage?.attachments || []) {
+        if (attachmentSet.has(a.id) && typeof a.x === 'number' && typeof a.y === 'number') {
+          items.push({ kind: 'attachment', id: a.id, origX: a.x, origY: a.y });
+        }
+      }
+      return items;
+    },
+    [activePage?.attachments, activePage?.noteContainers]
+  );
 
   const startContainerInteraction = (
     e: React.PointerEvent<HTMLElement>,
@@ -3320,9 +3682,34 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     e.preventDefault();
     e.stopPropagation();
     setSelectionToolbarRect(null);
-    setSelectedAttachmentId(null);
+
+    const isAdditiveToggle = mode === 'drag' && (e.ctrlKey || e.metaKey || e.shiftKey);
+    if (isAdditiveToggle) {
+      setSelectedContainerIds((prev) =>
+        prev.includes(box.id) ? prev.filter((id) => id !== box.id) : [...prev, box.id]
+      );
+      setFocusedContainerId(box.id);
+      activeEditorTargetRef.current = { type: 'container', id: box.id };
+      containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
+      return;
+    }
+
+    const totalSelected = selectedContainerIds.length + selectedAttachmentIds.length;
+    const isPartOfMultiSelection =
+      mode === 'drag' && totalSelected > 1 && selectedContainerIds.includes(box.id);
+
+    let groupItems:
+      | Array<{ kind: 'container' | 'attachment'; id: string; origX: number; origY: number }>
+      | undefined;
+
+    if (isPartOfMultiSelection) {
+      groupItems = buildSelectedGroupItems(selectedContainerIds, selectedAttachmentIds);
+    } else {
+      setSelectedAttachmentIds([]);
+      setSelectedContainerIds([box.id]);
+    }
+
     setFocusedContainerId(box.id);
-    setSelectedContainerId(box.id);
     activeEditorTargetRef.current = { type: 'container', id: box.id };
     containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
     setContainerInteraction({
@@ -3339,6 +3726,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       x: box.x,
       y: box.y,
       width: box.width,
+      dx: 0,
+      dy: 0,
+      groupItems,
     });
   };
 
@@ -3350,8 +3740,28 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     e.stopPropagation();
     setSelectionToolbarRect(null);
     setFocusedContainerId(null);
-    setSelectedContainerId(null);
-    setSelectedAttachmentId(att.id);
+
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      setSelectedAttachmentIds((prev) =>
+        prev.includes(att.id) ? prev.filter((id) => id !== att.id) : [...prev, att.id]
+      );
+      return;
+    }
+
+    const totalSelected = selectedContainerIds.length + selectedAttachmentIds.length;
+    const isPartOfMultiSelection = totalSelected > 1 && selectedAttachmentIds.includes(att.id);
+
+    let groupItems:
+      | Array<{ kind: 'container' | 'attachment'; id: string; origX: number; origY: number }>
+      | undefined;
+
+    if (isPartOfMultiSelection) {
+      groupItems = buildSelectedGroupItems(selectedContainerIds, selectedAttachmentIds);
+    } else {
+      setSelectedContainerIds([]);
+      setSelectedAttachmentIds([att.id]);
+    }
+
     const origX = att.x ?? 24;
     const origY = att.y ?? 20;
     const origWidth = att.width ?? 148;
@@ -3369,11 +3779,167 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       x: origX,
       y: origY,
       width: origWidth,
+      dx: 0,
+      dy: 0,
+      groupItems,
     });
   };
 
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || isActiveTabLocked || containerInteraction) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest(
+        '[data-note-container-id], [data-canvas-attachment-id], .nb-flow-editor, button, input, textarea, a, [role="menu"], [role="dialog"]'
+      )
+    ) {
+      return;
+    }
+
+    const canvasEl = canvasAreaRef.current;
+    if (!canvasEl) return;
+
+    const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+    const startRect = canvasEl.getBoundingClientRect();
+    const startX = Math.max(0, (e.clientX - startRect.left) / scale);
+    const startY = Math.max(0, (e.clientY - startRect.top) / scale);
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const isAdditive = e.ctrlKey || e.metaKey || e.shiftKey;
+    const baseContainerIds = isAdditive ? [...selectedContainerIds] : [];
+    const baseAttachmentIds = isAdditive ? [...selectedAttachmentIds] : [];
+
+    let isDraggingMarquee = false;
+    let lastClientX = startClientX;
+    let lastClientY = startClientY;
+    let rafId = 0;
+
+    const updateMarqueeAt = (clientX: number, clientY: number) => {
+      const currentCanvas = canvasAreaRef.current;
+      if (!currentCanvas) return;
+      const rect = currentCanvas.getBoundingClientRect();
+      const curX = Math.max(0, (clientX - rect.left) / scale);
+      const curY = Math.max(0, (clientY - rect.top) / scale);
+      const box = normalizeMarqueeRect(startX, startY, curX, curY);
+      setMarqueeBox(box);
+
+      const hitContainerIds = new Set<string>(baseContainerIds);
+      for (const [id, wrapperEl] of Object.entries(containerWrapperRefs.current)) {
+        if (!wrapperEl) continue;
+        const elRect = wrapperEl.getBoundingClientRect();
+        const itemRect = {
+          left: (elRect.left - rect.left) / scale,
+          top: (elRect.top - rect.top) / scale,
+          right: (elRect.right - rect.left) / scale,
+          bottom: (elRect.bottom - rect.top) / scale,
+        };
+        if (rectsIntersect(box, itemRect)) {
+          hitContainerIds.add(id);
+        }
+      }
+
+      const hitAttachmentIds = new Set<string>(baseAttachmentIds);
+      const attNodes = currentCanvas.querySelectorAll<HTMLElement>('[data-canvas-attachment-id]');
+      attNodes.forEach((attEl) => {
+        const attId = attEl.getAttribute('data-canvas-attachment-id');
+        if (!attId) return;
+        const elRect = attEl.getBoundingClientRect();
+        const itemRect = {
+          left: (elRect.left - rect.left) / scale,
+          top: (elRect.top - rect.top) / scale,
+          right: (elRect.right - rect.left) / scale,
+          bottom: (elRect.bottom - rect.top) / scale,
+        };
+        if (rectsIntersect(box, itemRect)) {
+          hitAttachmentIds.add(attId);
+        }
+      });
+
+      setSelectedContainerIds(Array.from(hitContainerIds));
+      setSelectedAttachmentIds(Array.from(hitAttachmentIds));
+    };
+
+    const tickAutoScroll = () => {
+      if (isDraggingMarquee) {
+        const scrollEl = canvasScrollRef.current;
+        if (scrollEl) {
+          const rect = scrollEl.getBoundingClientRect();
+          let scrolled = false;
+          if (lastClientX > rect.right - 24) {
+            const step = Math.min(24, Math.max(6, Math.round((lastClientX - (rect.right - 24)) * 0.35)));
+            scrollEl.scrollLeft += step;
+            scrolled = true;
+          } else if (lastClientX < rect.left + 24 && scrollEl.scrollLeft > 0) {
+            const step = Math.min(24, Math.max(6, Math.round((rect.left + 24 - lastClientX) * 0.35)));
+            scrollEl.scrollLeft = Math.max(0, scrollEl.scrollLeft - step);
+            scrolled = true;
+          }
+          if (lastClientY > rect.bottom - 24) {
+            const step = Math.min(24, Math.max(6, Math.round((lastClientY - (rect.bottom - 24)) * 0.35)));
+            scrollEl.scrollTop += step;
+            scrolled = true;
+          } else if (lastClientY < rect.top + 24 && scrollEl.scrollTop > 0) {
+            const step = Math.min(24, Math.max(6, Math.round((rect.top + 24 - lastClientY) * 0.35)));
+            scrollEl.scrollTop = Math.max(0, scrollEl.scrollTop - step);
+            scrolled = true;
+          }
+          if (scrolled) {
+            updateMarqueeAt(lastClientX, lastClientY);
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      lastClientX = ev.clientX;
+      lastClientY = ev.clientY;
+      if (!isDraggingMarquee) {
+        if (Math.abs(ev.clientX - startClientX) < 5 && Math.abs(ev.clientY - startClientY) < 5) {
+          return;
+        }
+        isDraggingMarquee = true;
+        suppressNextCanvasClickRef.current = true;
+        setSelectionToolbarRect(null);
+        setNoteContextMenu(null);
+        setFocusedContainerId(null);
+        window.getSelection()?.removeAllRanges();
+        if (document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable) {
+          document.activeElement.blur();
+        }
+        rafId = window.requestAnimationFrame(tickAutoScroll);
+      }
+      ev.preventDefault();
+      updateMarqueeAt(ev.clientX, ev.clientY);
+    };
+
+    const finishMarquee = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishMarquee);
+      window.removeEventListener('pointercancel', finishMarquee);
+      if (isDraggingMarquee) {
+        setMarqueeBox(null);
+        window.setTimeout(() => {
+          suppressNextCanvasClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishMarquee);
+    window.addEventListener('pointercancel', finishMarquee);
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isActiveTabLocked || containerInteraction) return;
+    if (suppressNextCanvasClickRef.current) {
+      suppressNextCanvasClickRef.current = false;
+      return;
+    }
+    if (isActiveTabLocked || containerInteraction || marqueeBox) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('[data-note-container-id], [data-canvas-attachment-id], .nb-flow-editor')) return;
 
@@ -5948,9 +6514,30 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           }}
         >
           <div
+            onPointerDown={handleCanvasPointerDown}
+            onContextMenu={(e) => {
+              if (isActiveTabLocked || marqueeBox) return;
+              const target = e.target as HTMLElement | null;
+              if (target?.closest('input, textarea, select, [role="menu"], [role="dialog"]')) {
+                return;
+              }
+              e.preventDefault();
+              e.stopPropagation();
+              const pt = computeCanvasPointFromClient(e.clientX, e.clientY);
+              lastCanvasCursorPosRef.current = pt;
+              setFocusedContainerId(null);
+              setNoteContextMenu({
+                x: e.clientX,
+                y: e.clientY,
+                containerId: '__canvas__',
+                targetType: 'canvas',
+                canvasX: pt.x,
+                canvasY: pt.y,
+              });
+            }}
             className={`relative p-6 flex-1 flex flex-col gap-4 ${
               activePaperConfig?.maxWidthPx ? 'mx-auto w-full' : ''
-            }`}
+            } ${marqueeBox ? 'cursor-crosshair select-none' : ''}`}
             style={{
               ...activeRuleMarginStyle,
               maxWidth: activePaperConfig?.maxWidthPx
@@ -6004,51 +6591,95 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               const positionedAttachments = activePage.attachments.filter(
                 (a) => typeof a.x === 'number' && typeof a.y === 'number'
               );
+              const selectedContainerIdSet = new Set(selectedContainerIds);
+              const selectedAttachmentIdSet = new Set(selectedAttachmentIds);
+              const groupOffsetByContainer = new Map<string, { x: number; y: number }>();
+              const groupOffsetByAttachment = new Map<string, { x: number; y: number }>();
+              if (containerInteraction?.mode === 'drag' && containerInteraction.groupItems) {
+                for (const item of containerInteraction.groupItems) {
+                  const pos = {
+                    x: Math.max(0, item.origX + containerInteraction.dx),
+                    y: Math.max(0, item.origY + containerInteraction.dy),
+                  };
+                  if (item.kind === 'container') {
+                    groupOffsetByContainer.set(item.id, pos);
+                  } else {
+                    groupOffsetByAttachment.set(item.id, pos);
+                  }
+                }
+              }
+
               const maxContainerBottom = containers.reduce((maxB, box) => {
+                const groupPos = groupOffsetByContainer.get(box.id);
                 const isInteracting =
                   containerInteraction?.kind === 'container' &&
                   containerInteraction.containerId === box.id;
-                const y = isInteracting ? containerInteraction.y : box.y;
+                const y = groupPos ? groupPos.y : isInteracting ? containerInteraction.y : box.y;
                 const elHeight = containerElsRef.current[box.id]?.offsetHeight || 64;
                 return Math.max(maxB, y + elHeight + 40);
               }, 0);
               const maxAttachmentBottom = positionedAttachments.reduce((maxB, att) => {
+                const groupPos = groupOffsetByAttachment.get(att.id);
                 const isInteracting =
                   containerInteraction?.kind === 'attachment' &&
                   containerInteraction.containerId === att.id;
-                const y = isInteracting ? containerInteraction.y : att.y ?? 0;
+                const y = groupPos ? groupPos.y : isInteracting ? containerInteraction.y : att.y ?? 0;
                 return Math.max(maxB, y + 140);
               }, 0);
-              const maxBoxBottom = Math.max(maxContainerBottom, maxAttachmentBottom);
+              const maxBoxBottom = Math.max(
+                maxContainerBottom,
+                maxAttachmentBottom,
+                marqueeBox ? marqueeBox.bottom + 40 : 0
+              );
 
               const maxContainerRight = containers.reduce((maxR, box) => {
+                const groupPos = groupOffsetByContainer.get(box.id);
                 const isInteracting =
                   containerInteraction?.kind === 'container' &&
                   containerInteraction.containerId === box.id;
-                const x = isInteracting ? containerInteraction.x : box.x;
+                const x = groupPos ? groupPos.x : isInteracting ? containerInteraction.x : box.x;
                 const width = isInteracting ? containerInteraction.width : box.width;
                 return Math.max(maxR, x + width + 40);
               }, 0);
               const maxAttachmentRight = positionedAttachments.reduce((maxR, att) => {
+                const groupPos = groupOffsetByAttachment.get(att.id);
                 const isInteracting =
                   containerInteraction?.kind === 'attachment' &&
                   containerInteraction.containerId === att.id;
-                const x = isInteracting ? containerInteraction.x : att.x ?? 24;
+                const x = groupPos ? groupPos.x : isInteracting ? containerInteraction.x : att.x ?? 24;
                 const width = isInteracting ? containerInteraction.width : att.width ?? 148;
                 return Math.max(maxR, x + width + 40);
               }, 0);
-              const maxBoxRight = Math.max(maxContainerRight, maxAttachmentRight);
+              const maxBoxRight = Math.max(
+                maxContainerRight,
+                maxAttachmentRight,
+                marqueeBox ? marqueeBox.right + 40 : 0
+              );
 
               return (
                 <div
                   ref={canvasAreaRef}
                   onClick={handleCanvasClick}
-                  className="relative flex-1 cursor-text select-text"
+                  className={`relative flex-1 ${marqueeBox ? 'cursor-crosshair select-none' : 'cursor-text select-text'}`}
                   style={{
                     minHeight: `${Math.max(420, maxBoxBottom + 120)}px`,
                     minWidth: maxBoxRight > 0 ? `${maxBoxRight + 160}px` : undefined,
                   }}
                 >
+                  {/* Marquee drag-to-select rectangle */}
+                  {marqueeBox && (
+                    <div
+                      aria-hidden="true"
+                      data-canvas-marquee="true"
+                      className="pointer-events-none absolute z-[25] rounded-[2px] border border-[#0F62FE] bg-[#0F62FE]/12 dark:border-[#38BDF8] dark:bg-[#38BDF8]/15"
+                      style={{
+                        left: `${marqueeBox.left}px`,
+                        top: `${marqueeBox.top}px`,
+                        width: `${marqueeBox.width}px`,
+                        height: `${marqueeBox.height}px`,
+                      }}
+                    />
+                  )}
                   {/* Horizontal rule / grid lines starting below Title & Date */}
                   {Object.keys(activeRuleBodyStyle).length > 0 && (
                     <span
@@ -6117,6 +6748,25 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       saveSelection();
                       syncDomElementToState(e.currentTarget);
                     }}
+                    onContextMenu={(e) => {
+                      if (isActiveTabLocked) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      saveSelection();
+                      activeEditorTargetRef.current = { type: 'main' };
+                      setFocusedContainerId(null);
+                      setSelectedContainerIds([]);
+                      setSelectedAttachmentIds([]);
+                      const pt = computeCanvasPointFromClient(e.clientX, e.clientY);
+                      setNoteContextMenu({
+                        x: e.clientX,
+                        y: e.clientY,
+                        containerId: '__main__',
+                        targetType: 'main',
+                        canvasX: pt.x,
+                        canvasY: pt.y,
+                      });
+                    }}
                     onPaste={(e) => void handleEditorPaste(e)}
                     className={`nb-editor nb-flow-editor text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed ${
                       hasRuledMarginLine ? 'pl-6 ' : ''
@@ -6131,14 +6781,28 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
                   {/* Positioned OneNote-style Note Containers */}
                   {containers.map((box) => {
+                    const groupPos = groupOffsetByContainer.get(box.id);
                     const isInteractingThis =
+                      (containerInteraction?.kind === 'container' &&
+                        containerInteraction.containerId === box.id) ||
+                      Boolean(groupPos);
+                    const renderX = groupPos
+                      ? groupPos.x
+                      : isInteractingThis && containerInteraction
+                        ? containerInteraction.x
+                        : box.x;
+                    const renderY = groupPos
+                      ? groupPos.y
+                      : isInteractingThis && containerInteraction
+                        ? containerInteraction.y
+                        : box.y;
+                    const renderWidth =
                       containerInteraction?.kind === 'container' &&
-                      containerInteraction.containerId === box.id;
-                    const renderX = isInteractingThis ? containerInteraction.x : box.x;
-                    const renderY = isInteractingThis ? containerInteraction.y : box.y;
-                    const renderWidth = isInteractingThis ? containerInteraction.width : box.width;
+                      containerInteraction.containerId === box.id
+                        ? containerInteraction.width
+                        : box.width;
                     const isFocused = focusedContainerId === box.id;
-                    const isSelectedContainer = selectedContainerId === box.id;
+                    const isSelectedContainer = selectedContainerIdSet.has(box.id);
                     const isActiveOrInteracting = isFocused || isSelectedContainer || isInteractingThis;
                     const containsImage = /<img\b/i.test(box.htmlContent || '');
 
@@ -6155,30 +6819,39 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         onClick={(e) => e.stopPropagation()}
                         onKeyDown={(e) => {
                           if (
-                            selectedContainerId === box.id &&
+                            isSelectedContainer &&
                             (e.key === 'Delete' || e.key === 'Backspace') &&
                             !(e.target as HTMLElement)?.isContentEditable
                           ) {
                             e.preventDefault();
                             e.stopPropagation();
-                            handleDeleteNoteContainer(box.id);
-                          } else if (e.key === 'Escape' && selectedContainerId === box.id) {
+                            handleDeleteSelectedCanvasItems();
+                          } else if (e.key === 'Escape' && isSelectedContainer) {
                             e.preventDefault();
                             e.stopPropagation();
-                            setSelectedContainerId(null);
+                            setSelectedContainerIds([]);
+                            setSelectedAttachmentIds([]);
                           }
                         }}
                         onContextMenu={(e) => {
+                          if (isActiveTabLocked) return;
                           e.preventDefault();
                           e.stopPropagation();
+                          saveSelection();
                           setNoteContextMenu({
                             x: e.clientX,
                             y: e.clientY,
                             containerId: box.id,
+                            targetType: 'container',
+                            canvasX: box.x,
+                            canvasY: box.y,
                           });
                           activeEditorTargetRef.current = { type: 'container', id: box.id };
                           setFocusedContainerId(box.id);
-                          setSelectedContainerId(box.id);
+                          if (!selectedContainerIdSet.has(box.id)) {
+                            setSelectedAttachmentIds([]);
+                            setSelectedContainerIds([box.id]);
+                          }
                         }}
                         className={`group/notebox absolute z-[2] rounded-[2px] border transition-colors focus:outline-none ${
                           isSelectedContainer
@@ -6199,14 +6872,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           onPointerDown={(e) => startContainerInteraction(e, box, 'drag')}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectionToolbarRect(null);
-                            setSelectedAttachmentId(null);
-                            setFocusedContainerId(box.id);
-                            setSelectedContainerId(box.id);
-                            activeEditorTargetRef.current = { type: 'container', id: box.id };
-                            containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
                           }}
-                          title="Clique para selecionar (Delete para remover) ou arraste para mover"
+                          title="Clique para selecionar (Ctrl+clique para seleção múltipla, Delete para remover) ou arraste para mover"
                           className={`relative h-[18px] flex items-center justify-center select-none cursor-grab active:cursor-grabbing border-b transition-opacity duration-100 ${
                             isSelectedContainer
                               ? 'opacity-100 pointer-events-auto bg-[#DBEAFE] border-[#93C5FD] dark:bg-[#1E3A5F] dark:border-[#38BDF8]'
@@ -6357,12 +7024,27 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
                   {/* Positioned OneNote-style File Attachment Tiles */}
                   {positionedAttachments.map((att) => {
+                    const groupPos = groupOffsetByAttachment.get(att.id);
                     const isDraggingThis =
+                      (containerInteraction?.kind === 'attachment' &&
+                        containerInteraction.containerId === att.id) ||
+                      Boolean(groupPos);
+                    const renderX = groupPos
+                      ? groupPos.x
+                      : isDraggingThis && containerInteraction
+                        ? containerInteraction.x
+                        : att.x ?? 24;
+                    const renderY = groupPos
+                      ? groupPos.y
+                      : isDraggingThis && containerInteraction
+                        ? containerInteraction.y
+                        : att.y ?? 20;
+                    const renderWidth =
                       containerInteraction?.kind === 'attachment' &&
-                      containerInteraction.containerId === att.id;
-                    const renderX = isDraggingThis ? containerInteraction.x : att.x ?? 24;
-                    const renderY = isDraggingThis ? containerInteraction.y : att.y ?? 20;
-                    const renderWidth = isDraggingThis ? containerInteraction.width : att.width ?? 148;
+                      containerInteraction.containerId === att.id
+                        ? containerInteraction.width
+                        : att.width ?? 148;
+                    const isSelectedAtt = selectedAttachmentIdSet.has(att.id);
                     return (
                       <CanvasAttachmentTile
                         key={att.id}
@@ -6370,24 +7052,48 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         x={renderX}
                         y={renderY}
                         width={renderWidth}
-                        isSelected={selectedAttachmentId === att.id}
+                        isSelected={isSelectedAtt}
                         isDragging={isDraggingThis}
                         sizeLabel={formatBytes(att.size)}
                         onSelect={() => {
                           setFocusedContainerId(null);
-                          setSelectedContainerId(null);
-                          setSelectedAttachmentId(att.id);
+                          setSelectedContainerIds([]);
+                          setSelectedAttachmentIds([att.id]);
                         }}
                         onStartDrag={(e) => startAttachmentDrag(e, att)}
+                        onContextMenu={(e) => {
+                          if (isActiveTabLocked) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setFocusedContainerId(null);
+                          if (!selectedAttachmentIdSet.has(att.id)) {
+                            setSelectedContainerIds([]);
+                            setSelectedAttachmentIds([att.id]);
+                          }
+                          setNoteContextMenu({
+                            x: e.clientX,
+                            y: e.clientY,
+                            containerId: '__attachment__',
+                            targetType: 'attachment',
+                            attachmentId: att.id,
+                            canvasX: att.x ?? 24,
+                            canvasY: att.y ?? 20,
+                          });
+                        }}
                         onRemove={() => {
+                          if (
+                            isSelectedAtt &&
+                            selectedContainerIds.length + selectedAttachmentIds.length > 1
+                          ) {
+                            handleDeleteSelectedCanvasItems();
+                            return;
+                          }
                           forceDiscreteUndoNextRef.current = true;
                           updateActivePage((pg) => ({
                             ...pg,
                             attachments: pg.attachments.filter((a) => a.id !== att.id),
                           }));
-                          if (selectedAttachmentId === att.id) {
-                            setSelectedAttachmentId(null);
-                          }
+                          setSelectedAttachmentIds((prev) => prev.filter((id) => id !== att.id));
                         }}
                       />
                     );
@@ -7276,69 +7982,294 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       )}
 
       {/* Portal-rendered Note Container Context Menu */}
-      {noteContextMenu && (
-        <NoteContainerContextMenu
-          coords={noteContextMenu}
-          authorDisplayName={activePage.lastEditedBy || authorDisplayName}
-          authorEmail={userEmail}
-          timestampLabel={formatPtBrCompactTimestamp(activePage.updatedAt || activePage.createdAt)}
-          notebookTitle={activeNotebook?.title || ''}
-          pageTitle={activePage?.title || ''}
-          selectedText={window.getSelection()?.toString() || ''}
-          onExecCommand={handleNoteExecCommand}
-          onApplyStyleTag={handleApplyStyleTag}
-          onApplyNoteTag={(tag) => handleApplyNoteTag(tag)}
-          onRemoveNoteTag={() => handleRemoveNoteTag()}
-          onOpenCustomizeTags={() => setIsCustomizeTagsOpen(true)}
-          customTags={tagPrefs.customTags}
-          personAName={tagPrefs.personAName}
-          personBName={tagPrefs.personBName}
-          onWrapOrInsertTask={handleWrapOrInsertTask}
-          onDeleteSelectionOrContainer={() => handleDeleteSelectionOrContainer(noteContextMenu.containerId)}
-          onIgnoreSpell={(word) => {
-            setViewPrefs((prev) => ({
-              ...prev,
-              customDictionary: [...prev.customDictionary, word],
-            }));
-          }}
-          onAddToDictionary={(word) => {
-            setViewPrefs((prev) => ({
-              ...prev,
-              customDictionary: [...prev.customDictionary, word],
-            }));
-          }}
-          onOpenSpellCheck={() => handleOpenReviewPanel('spell')}
-          onOpenTranslate={() => handleOpenReviewPanel('translate')}
-          onCut={() => document.execCommand('cut')}
-          onCopy={() => document.execCommand('copy')}
-          onPaste={async () => {
-            try {
-              const text = await navigator.clipboard.readText();
-              if (text) document.execCommand('insertText', false, text);
-            } catch {
-              // ignore
+      {noteContextMenu && (() => {
+        const liveSelectedText =
+          window.getSelection()?.toString() || savedRangeRef.current?.toString() || '';
+        const hasTextSelection = Boolean(liveSelectedText.trim());
+        const hasObjectSelection =
+          noteContextMenu.targetType === 'attachment' ||
+          (noteContextMenu.targetType === 'canvas' &&
+            (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0));
+        const targetAttachment =
+          noteContextMenu.targetType === 'attachment' && noteContextMenu.attachmentId
+            ? activePage.attachments.find((a) => a.id === noteContextMenu.attachmentId) || null
+            : null;
+        const isCanvasOrAttachment =
+          noteContextMenu.targetType === 'canvas' || noteContextMenu.targetType === 'attachment';
+
+        const collectSelectedItemsPlainText = () => {
+          const chunks: string[] = [];
+          for (const cid of selectedContainerIds) {
+            const box = (activePage.noteContainers || []).find((c) => c.id === cid);
+            if (box) {
+              const txt = stripHtmlToPlainText(box.htmlContent);
+              if (txt) chunks.push(txt);
             }
-          }}
-          onLink={() => {
-            saveSelection();
-            setContextLinkUrl('');
-            setContextLinkError('');
-            setContextLinkModalOpen(true);
-          }}
-          onCopyParagraphLink={() => {
-            if (activeNotebook && activeTab && activePage) {
-              const link = `basisnote://book/${activeNotebook.id}/tab/${activeTab.id}/page/${activePage.id}/box/${noteContextMenu.containerId}`;
-              copyTextToClipboard(link);
-              onNotify?.('success', 'Link do parágrafo copiado para a área de transferência.');
+          }
+          for (const aid of selectedAttachmentIds) {
+            const att = activePage.attachments.find((a) => a.id === aid);
+            if (att) chunks.push(att.name);
+          }
+          return chunks.join('\n');
+        };
+
+        return (
+          <NoteContainerContextMenu
+            coords={noteContextMenu}
+            authorDisplayName={activePage.lastEditedBy || authorDisplayName}
+            authorEmail={userEmail}
+            timestampLabel={formatPtBrCompactTimestamp(activePage.updatedAt || activePage.createdAt)}
+            notebookTitle={activeNotebook?.title || ''}
+            pageTitle={activePage?.title || ''}
+            selectedText={liveSelectedText}
+            canCutCopy={hasTextSelection || hasObjectSelection}
+            attachmentActions={
+              targetAttachment
+                ? {
+                    label: targetAttachment.name,
+                    onDownload: () => {
+                      const link = document.createElement('a');
+                      link.href = targetAttachment.dataUrl;
+                      link.download = targetAttachment.name;
+                      document.body.appendChild(link);
+                      link.click();
+                      link.remove();
+                    },
+                    onRemove: () => handleDeleteSelectionOrContainer(noteContextMenu),
+                  }
+                : null
             }
-          }}
-          onCopilotAction={(action) => {
-            onNotify?.('info', `Ação Copilot executada: ${action}`);
-          }}
-          onTableAction={handleNoteTableAction}
-          onClose={() => setNoteContextMenu(null)}
-        />
-      )}
+            onExecCommand={handleNoteExecCommand}
+            onApplyStyleTag={(styleId) => {
+              if (isCanvasOrAttachment) {
+                spawnNoteContainerAt(noteContextMenu.canvasX ?? 24, noteContextMenu.canvasY ?? 20, '');
+                return;
+              }
+              handleApplyStyleTag(styleId);
+            }}
+            onApplyNoteTag={(tag) => {
+              if (isCanvasOrAttachment) {
+                const safeId = escapeHtmlText(tag.id);
+                const safeBg = escapeHtmlText(tag.badgeBg);
+                const safeFg = escapeHtmlText(tag.badgeFg);
+                const safeLabel = escapeHtmlText(tag.label);
+                const safeSymbol = escapeHtmlText(tag.symbol);
+                const html =
+                  tag.mode === 'task'
+                    ? `<label class="nb-inline-task" data-note-tag="${safeId}"><input type="checkbox" data-inline-chk="${generateNotebookId('chk')}" /><span>&nbsp;${tag.id === 'tarefas_pendentes' ? 'Tarefa...' : `<span class="nb-note-tag" data-note-tag="${safeId}" style="background-color:${safeBg};color:${safeFg};" contenteditable="false">${safeSymbol} ${safeLabel}</span>`}</span></label>&nbsp;`
+                    : `<span class="nb-note-tag" data-note-tag="${safeId}" style="background-color:${safeBg};color:${safeFg};" contenteditable="false">${safeSymbol} ${safeLabel}</span>&nbsp;`;
+                spawnNoteContainerAt(
+                  noteContextMenu.canvasX ?? 24,
+                  noteContextMenu.canvasY ?? 20,
+                  html
+                );
+                return;
+              }
+              handleApplyNoteTag(tag);
+            }}
+            onRemoveNoteTag={() => {
+              if (!isCanvasOrAttachment) handleRemoveNoteTag();
+            }}
+            onOpenCustomizeTags={() => setIsCustomizeTagsOpen(true)}
+            customTags={tagPrefs.customTags}
+            personAName={tagPrefs.personAName}
+            personBName={tagPrefs.personBName}
+            onWrapOrInsertTask={() => {
+              if (isCanvasOrAttachment) {
+                const chkId = generateNotebookId('chk');
+                spawnNoteContainerAt(
+                  noteContextMenu.canvasX ?? 24,
+                  noteContextMenu.canvasY ?? 20,
+                  `<div><label class="nb-inline-task"><input type="checkbox" data-inline-chk="${chkId}" /><span>&nbsp;Tarefa...</span></label></div>`
+                );
+                return;
+              }
+              handleWrapOrInsertTask();
+            }}
+            onDeleteSelectionOrContainer={() => handleDeleteSelectionOrContainer(noteContextMenu)}
+            onIgnoreSpell={(word) => {
+              setViewPrefs((prev) => ({
+                ...prev,
+                customDictionary: [...prev.customDictionary, word],
+              }));
+            }}
+            onAddToDictionary={(word) => {
+              setViewPrefs((prev) => ({
+                ...prev,
+                customDictionary: [...prev.customDictionary, word],
+              }));
+            }}
+            onOpenSpellCheck={() => handleOpenReviewPanel('spell')}
+            onOpenTranslate={() => handleOpenReviewPanel('translate')}
+            onCut={() => {
+              const targetEl = resolveContextMenuEditorEl(noteContextMenu);
+              if (targetEl && hasTextSelection) {
+                restoreSelectionIntoElement(targetEl);
+                try {
+                  document.execCommand('cut');
+                } catch {
+                  copyTextToClipboard(liveSelectedText);
+                  document.execCommand('delete');
+                }
+                syncDomElementToState(targetEl);
+                return;
+              }
+              if (targetAttachment) {
+                copyTextToClipboard(targetAttachment.name);
+                handleDeleteSelectionOrContainer(noteContextMenu);
+                return;
+              }
+              if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
+                const text = collectSelectedItemsPlainText();
+                if (text) copyTextToClipboard(text);
+                handleDeleteSelectedCanvasItems();
+              }
+            }}
+            onCopy={() => {
+              const targetEl = resolveContextMenuEditorEl(noteContextMenu);
+              if (targetEl && hasTextSelection) {
+                restoreSelectionIntoElement(targetEl);
+                try {
+                  if (!document.execCommand('copy')) {
+                    copyTextToClipboard(liveSelectedText);
+                  }
+                } catch {
+                  copyTextToClipboard(liveSelectedText);
+                }
+                return;
+              }
+              if (targetAttachment) {
+                copyTextToClipboard(targetAttachment.name);
+                onNotify?.('info', 'Nome do anexo copiado', targetAttachment.name);
+                return;
+              }
+              if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
+                const text = collectSelectedItemsPlainText();
+                if (text) {
+                  copyTextToClipboard(text);
+                  onNotify?.('info', 'Conteúdo selecionado copiado');
+                }
+              }
+            }}
+            onPaste={async () => {
+              const spot = {
+                x: noteContextMenu.canvasX ?? 24,
+                y: noteContextMenu.canvasY ?? 20,
+              };
+              lastCanvasCursorPosRef.current = spot;
+              const targetEl = resolveContextMenuEditorEl(noteContextMenu);
+
+              if (typeof navigator !== 'undefined' && navigator.clipboard?.read) {
+                try {
+                  const clipboardItems = await navigator.clipboard.read();
+                  for (const item of clipboardItems) {
+                    const imageType = item.types.find((t) => t.startsWith('image/'));
+                    if (imageType) {
+                      const blob = await item.getType(imageType);
+                      const ext = imageType.split('/')[1] || 'png';
+                      const file = new File([blob], `colagem.${ext}`, { type: imageType });
+                      await handleInsertImageFile(file);
+                      return;
+                    }
+                    if (item.types.includes('text/html')) {
+                      const blob = await item.getType('text/html');
+                      const rawHtml = await blob.text();
+                      const cleanHtml = sanitizeRichNoteHtml(rawHtml);
+                      if (cleanHtml) {
+                        if (targetEl) {
+                          restoreSelectionIntoElement(targetEl);
+                          document.execCommand('insertHTML', false, cleanHtml);
+                          saveSelection();
+                          syncDomElementToState(targetEl);
+                        } else {
+                          spawnNoteContainerAt(spot.x, spot.y, cleanHtml, 420);
+                        }
+                        return;
+                      }
+                    }
+                    if (item.types.includes('text/plain')) {
+                      const blob = await item.getType('text/plain');
+                      const text = await blob.text();
+                      if (text) {
+                        if (targetEl) {
+                          restoreSelectionIntoElement(targetEl);
+                          document.execCommand('insertText', false, text);
+                          saveSelection();
+                          syncDomElementToState(targetEl);
+                        } else {
+                          const html = text
+                            .split(/\r?\n/)
+                            .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                            .join('');
+                          spawnNoteContainerAt(spot.x, spot.y, html, 360);
+                        }
+                        return;
+                      }
+                    }
+                  }
+                } catch {
+                  // Fall back to readText below
+                }
+              }
+
+              try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                  if (targetEl) {
+                    restoreSelectionIntoElement(targetEl);
+                    document.execCommand('insertText', false, text);
+                    saveSelection();
+                    syncDomElementToState(targetEl);
+                  } else {
+                    const html = text
+                      .split(/\r?\n/)
+                      .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                      .join('');
+                    spawnNoteContainerAt(spot.x, spot.y, html, 360);
+                  }
+                }
+              } catch {
+                onNotify?.(
+                  'info',
+                  'Use Ctrl+V na página para colar da área de transferência.'
+                );
+              }
+            }}
+            onLink={() => {
+              if (isCanvasOrAttachment) {
+                savedRangeRef.current = null;
+                pendingContextMenuSpotRef.current = {
+                  x: noteContextMenu.canvasX ?? 24,
+                  y: noteContextMenu.canvasY ?? 20,
+                };
+              } else {
+                pendingContextMenuSpotRef.current = null;
+                saveSelection();
+              }
+              setContextLinkUrl('');
+              setContextLinkError('');
+              setContextLinkModalOpen(true);
+            }}
+            onCopyParagraphLink={() => {
+              if (activeNotebook && activeTab && activePage) {
+                const suffix =
+                  noteContextMenu.containerId === '__canvas__' ||
+                  noteContextMenu.containerId === '__main__'
+                    ? ''
+                    : `/box/${noteContextMenu.containerId}`;
+                const link = `basisnote://book/${activeNotebook.id}/tab/${activeTab.id}/page/${activePage.id}${suffix}`;
+                copyTextToClipboard(link);
+                onNotify?.('success', 'Link do parágrafo copiado para a área de transferência.');
+              }
+            }}
+            onCopilotAction={(action) => {
+              onNotify?.('info', `Ação Copilot executada: ${action}`);
+            }}
+            onTableAction={handleNoteTableAction}
+            onClose={() => setNoteContextMenu(null)}
+          />
+        );
+      })()}
 
       {/* Safe In-App Link Insertion Modal (Context Menu) */}
       {contextLinkModalOpen && (
@@ -7358,16 +8289,27 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 setContextLinkError('Informe uma URL válida iniciada por http:// ou https://.');
                 return;
               }
-              const targetEl = restoreSelection();
-              const sel = window.getSelection();
-              const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
-              const label = escapeHtmlText(selectedText || safeUrl);
+              const pendingSpot = pendingContextMenuSpotRef.current;
+              pendingContextMenuSpotRef.current = null;
               const safeHref = escapeHtmlText(safeUrl);
-              handleInsertHtml(
-                `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`
-              );
-              if (targetEl) {
-                syncDomElementToState(targetEl);
+              if (pendingSpot && !savedRangeRef.current) {
+                spawnNoteContainerAt(
+                  pendingSpot.x,
+                  pendingSpot.y,
+                  `<p><a href="${safeHref}" target="_blank" rel="noopener noreferrer">${safeHref}</a></p>`,
+                  360
+                );
+              } else {
+                const targetEl = restoreSelection();
+                const sel = window.getSelection();
+                const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+                const label = escapeHtmlText(selectedText || safeUrl);
+                handleInsertHtml(
+                  `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`
+                );
+                if (targetEl) {
+                  syncDomElementToState(targetEl);
+                }
               }
               setContextLinkModalOpen(false);
               setContextLinkUrl('');

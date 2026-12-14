@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Columns3,
   Copy,
+  Download,
   Eraser,
   Grid3X3,
   Highlighter,
@@ -50,6 +51,10 @@ export interface NoteContextMenuCoords {
   x: number;
   y: number;
   containerId: string;
+  targetType?: 'container' | 'main' | 'canvas' | 'attachment';
+  canvasX?: number;
+  canvasY?: number;
+  attachmentId?: string;
 }
 
 interface NoteContainerContextMenuProps {
@@ -60,6 +65,12 @@ interface NoteContainerContextMenuProps {
   notebookTitle: string;
   pageTitle: string;
   selectedText?: string;
+  canCutCopy?: boolean;
+  attachmentActions?: {
+    label: string;
+    onDownload: () => void;
+    onRemove: () => void;
+  } | null;
   onExecCommand: (cmd: string, val?: string) => void;
   onApplyStyleTag: (styleId: NoteStyleId) => void;
   onApplyNoteTag: (tag: NotebookTagDefinition | CustomNotebookTag) => void;
@@ -121,6 +132,8 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
   notebookTitle,
   pageTitle,
   selectedText = '',
+  canCutCopy,
+  attachmentActions,
   onExecCommand,
   onApplyStyleTag,
   onApplyNoteTag,
@@ -238,9 +251,13 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
     }, 280);
   };
 
+  const isTextTarget = coords.targetType !== 'canvas' && coords.targetType !== 'attachment';
+  const effectiveCanCutCopy =
+    typeof canCutCopy === 'boolean' ? canCutCopy : Boolean(selectedText.trim());
+
   // Viewport-bounded placement math
   const menuWidth = 310;
-  const menuHeight = 560;
+  const menuHeight = isTextTarget ? 560 : 450;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
 
@@ -265,6 +282,13 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
       ref={menuRef}
       role="menu"
       aria-label="Menu de opções da caixa de anotação"
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       style={{ top: `${top}px`, left: `${left}px` }}
       className="fixed z-[9999] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-[0_16px_44px_rgba(15,23,42,0.24)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.72)] select-none flex flex-col font-sans"
     >
@@ -604,65 +628,70 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
 
       {/* 2. ONENOTE CONTEXT MENU BODY (Matches image_59c8ac46.png & image_7600f888.png) */}
       <div className="py-1 min-w-[290px] max-w-[320px] text-xs">
-        {/* Spelling / Dictionary */}
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onClick={() => {
-            onIgnoreSpell(targetWord);
-            onClose();
-          }}
-          className={menuItemCls}
-        >
-          <span>
-            Ignor<span className="underline decoration-1 underline-offset-2">a</span>r
-          </span>
-        </button>
+        {/* Spelling / Dictionary (shown when inside text/containers) */}
+        {isTextTarget && (
+          <>
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                onIgnoreSpell(targetWord);
+                onClose();
+              }}
+              className={menuItemCls}
+            >
+              <span>
+                Ignor<span className="underline decoration-1 underline-offset-2">a</span>r
+              </span>
+            </button>
 
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onClick={() => {
-            onAddToDictionary(targetWord);
-            onClose();
-          }}
-          className={menuItemCls}
-        >
-          <span>
-            <span className="underline decoration-1 underline-offset-2">A</span>dicionar ao
-            dicionário
-          </span>
-        </button>
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                onAddToDictionary(targetWord);
+                onClose();
+              }}
+              className={menuItemCls}
+            >
+              <span>
+                <span className="underline decoration-1 underline-offset-2">A</span>dicionar ao
+                dicionário
+              </span>
+            </button>
 
-        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
 
-        {/* Check Spelling */}
-        <button
-          type="button"
-          data-list-row-btn="true"
-          onClick={() => {
-            onOpenSpellCheck();
-            onClose();
-          }}
-          className={menuItemCls}
-        >
-          <div className="flex items-center gap-2.5">
-            <SpellCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>
-              <span className="underline decoration-1 underline-offset-2">V</span>erificar
-              Ortografia...
-            </span>
-          </div>
-        </button>
+            {/* Check Spelling */}
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                onOpenSpellCheck();
+                onClose();
+              }}
+              className={menuItemCls}
+            >
+              <div className="flex items-center gap-2.5">
+                <SpellCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  <span className="underline decoration-1 underline-offset-2">V</span>erificar
+                  Ortografia...
+                </span>
+              </div>
+            </button>
 
-        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
-
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+          </>
+        )}
 
         {/* Cut / Copy */}
         <button
           type="button"
           data-list-row-btn="true"
+          disabled={!effectiveCanCutCopy}
           onClick={() => {
+            if (!effectiveCanCutCopy) return;
             onCut();
             onClose();
           }}
@@ -680,7 +709,9 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
         <button
           type="button"
           data-list-row-btn="true"
+          disabled={!effectiveCanCutCopy}
           onClick={() => {
+            if (!effectiveCanCutCopy) return;
             onCopy();
             onClose();
           }}
@@ -719,6 +750,40 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
         </div>
 
         <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+
+        {coords.targetType === 'attachment' && attachmentActions && (
+          <>
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                attachmentActions.onDownload();
+                onClose();
+              }}
+              className={menuItemCls}
+            >
+              <div className="flex items-center gap-2.5">
+                <Download className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" />
+                <span className="truncate">Baixar Anexo ({attachmentActions.label})</span>
+              </div>
+            </button>
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                attachmentActions.onRemove();
+                onClose();
+              }}
+              className={menuItemCls}
+            >
+              <div className="flex items-center gap-2.5">
+                <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span>Remover Anexo</span>
+              </div>
+            </button>
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+          </>
+        )}
 
         {/* Links & Translate */}
         <button

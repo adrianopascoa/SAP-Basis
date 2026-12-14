@@ -13,6 +13,7 @@ interface CanvasAttachmentTileProps {
   onSelect: () => void;
   onStartDrag: (e: React.PointerEvent<HTMLElement>) => void;
   onRemove: () => void;
+  onContextMenu?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
 function getFileDisplayName(name: string): string {
@@ -150,6 +151,7 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
   onSelect,
   onStartDrag,
   onRemove,
+  onContextMenu,
 }) => {
   const kind = getFileKind(attachment.name, attachment.mimeType);
   const displayName = getFileDisplayName(attachment.name);
@@ -172,8 +174,8 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
       title={`${attachment.name} (${sizeLabel}) — Arraste para mover ou dê clique duplo para baixar`}
       onClick={(e) => {
         e.stopPropagation();
-        onSelect();
       }}
+      onContextMenu={onContextMenu}
       onDoubleClick={(e) => {
         e.stopPropagation();
         triggerDownload();
@@ -191,7 +193,6 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('button, a')) return;
         e.currentTarget.focus();
-        onSelect();
         onStartDrag(e);
       }}
       style={{
@@ -203,7 +204,7 @@ export const CanvasAttachmentTile: React.FC<CanvasAttachmentTileProps> = ({
         isDragging
           ? 'z-[6] cursor-grabbing border border-dashed border-[#0F62FE] dark:border-[#38BDF8] bg-white/75 dark:bg-[#161F30]/80 shadow-sm'
           : isSelected
-            ? 'z-[5] cursor-grab border border-dashed border-[#64748B] dark:border-slate-400 bg-transparent'
+            ? 'z-[5] cursor-grab border border-dashed border-[#0F62FE] dark:border-[#38BDF8] bg-[#0F62FE]/8 dark:bg-[#38BDF8]/12 ring-2 ring-[#0F62FE]/20 dark:ring-[#38BDF8]/20'
             : 'z-[3] cursor-grab border border-dashed border-transparent hover:border-[#94A3B8] dark:hover:border-slate-500 bg-transparent'
       }`}
     >
