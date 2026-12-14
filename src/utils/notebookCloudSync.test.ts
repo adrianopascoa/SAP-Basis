@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCloudWorkspacePayload,
+  classifySupabaseSyncError,
+  diagnosticsToCloudStatus,
   isDefaultEmptyWorkspace,
   mergeIncomingRemoteWorkspace,
   resolveInitialWorkspaceSync,
@@ -204,4 +207,62 @@ test('mergeIncomingRemoteWorkspace updates content while preserving local active
 
   const mergedAfterDelete = mergeIncomingRemoteWorkspace(current, remoteDeletedTab);
   assert.equal(mergedAfterDelete.notebooks[0].activeTabId, tab0.id);
+});
+
+test('classifySupabaseSyncError distinguishes offline network failures from auth, RLS, table, schema, and payload errors', () => {
+  const offlineDiag = classifySupabaseSyncError(null, false);
+  assert.equal(offlineDiag.kind, 'network');
+  assert.equal(diagnosticsToCloudStatus(offlineDiag), 'offline');
+
+  const fetchDiag = classifySupabaseSyncError(new TypeError('Failed to fetch'), true);
+  assert.equal(fetchDiag.kind, 'network');
+  assert.equal(diagnosticsToCloudStatus(fetchDiag), 'offline');
+
+  const tableDiag = classifySupabaseSyncError(
+    { code: 'PGRST205', message: "Could not find the table 'public.basisnote_workspaces' in the schema cache" },
+    true
+  );
+  assert.equal(tableDiag.kind, 'table_missing');
+  assert.equal(diagnosticsToCloudStatus(tableDiag), 'table_missing');
+
+  const authDiag = classifySupabaseSyncError({ code: 'PGRST301', status: 401, message: 'JWT expired' }, true);
+  assert.equal(authDiag.kind, 'auth');
+  assert.equal(diagnosticsToCloudStatus(authDiag), 'error');
+
+  const rlsDiag = classifySupabaseSyncError(
+    { code: '42501', status: 403, message: 'new row violates row-level security policy' },
+    true
+  );
+  assert.equal(rlsDiag.kind, 'permission');
+  assert.equal(diagnosticsToCloudStatus(rlsDiag), 'error');
+
+  const schemaDiag = classifySupabaseSyncError(
+    { code: '42P10', message: 'there is no unique or exclusion constraint matching the ON CONFLICT specification' },
+    true
+  );
+  assert.equal(schemaDiag.kind, 'schema');
+  assert.equal(diagnosticsToCloudStatus(schemaDiag), 'error');
+
+  const sizeDiag = classifySupabaseSyncError({ status: 413, message: 'Payload Too Large' }, true);
+  assert.equal(sizeDiag.kind, 'payload_too_large');
+  assert.equal(diagnosticsToCloudStatus(sizeDiag), 'error');
+});
+
+test('buildCloudWorkspacePayload compacts or strips page version history without mutating the source workspace', () => {
+  const ws = createDefaultWorkspaceState('2026-12-12T10:00:00.000Z');
+  ws.notebooks[0].tabs[0].pages[0].versions = [
+    { id: 'v1', title: 'T1', htmlContent: '<p>1</p>', savedAt: '2026-12-12T10:03:00.000Z' },
+    { id: 'v2', title: 'T2', htmlContent: '<p>2</p>', savedAt: '2026-12-12T10:02:00.000Z' },
+    { id: 'v3', title: 'T3', htmlContent: '<p>3</p>', savedAt: '2026-12-12T10:01:00.000Z' },
+    { id: 'v4', title: 'T4', htmlContent: '<p>4</p>', savedAt: '2026-12-12T10:00:00.000Z' },
+  ];
+
+  const compact = buildCloudWorkspacePayload(ws, 'compact-versions');
+  assert.equal(compact.notebooks[0].tabs[0].pages[0].versions?.length, 2);
+  assert.equal(compact.notebooks[0].tabs[0].pages[0].versions?.[0].id, 'v1');
+  assert.equal(ws.notebooks[0].tabs[0].pages[0].versions?.length, 4);
+
+  const stripped = buildCloudWorkspacePayload(ws, 'no-versions');
+  assert.equal(stripped.notebooks[0].tabs[0].pages[0].versions, undefined);
+  assert.equal(ws.notebooks[0].tabs[0].pages[0].versions?.length, 4);
 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
   AlignCenter,
   AlignJustify,
   AlignLeft,
@@ -14,6 +15,8 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Cloud,
+  CloudOff,
   Copy,
   Eraser,
   FileSpreadsheet,
@@ -38,6 +41,7 @@ import {
   Pencil,
   Plus,
   Redo2,
+  RefreshCw,
   RotateCcw,
   Ruler,
   Search,
@@ -96,7 +100,12 @@ import {
   loadRecentSymbols,
   recordRecentSymbol,
 } from '../../utils/notebookSymbols';
-import type { CloudSyncStatus } from '../../utils/notebookCloudSync';
+import {
+  BASISNOTE_CLOUD_SETUP_SQL,
+  type CloudSyncDiagnostics,
+  type CloudSyncStatus,
+} from '../../utils/notebookCloudSync';
+import { copyTextToClipboard } from '../../utils/clipboard';
 import type { FormatPainterMode } from '../../utils/formatPainter';
 import { FormatPainterIcon } from './FormatPainterIcon';
 import { useMenuViewportClamp, useSubmenuSide } from './useMenuViewportClamp';
@@ -210,6 +219,9 @@ interface NotebookRibbonProps {
   overdueReminderCount: number;
   saveStatus: 'saved' | 'saving';
   cloudStatus?: CloudSyncStatus;
+  cloudError?: CloudSyncDiagnostics | null;
+  lastCloudSyncedAt?: string | null;
+  onRetryCloudSync?: () => void;
   onExecCommand: (command: string, value?: string) => void;
   formatPainterMode?: FormatPainterMode;
   onActivateFormatPainter?: (locked: boolean) => void;
@@ -319,6 +331,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   overdueReminderCount,
   saveStatus,
   cloudStatus,
+  cloudError,
+  lastCloudSyncedAt,
+  onRetryCloudSync,
   onExecCommand,
   formatPainterMode = 'off',
   onActivateFormatPainter,
@@ -436,7 +451,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     | 'viewLayout'
     | 'viewRuleLines'
     | 'viewPageColor'
+    | 'cloudStatus'
   >(null);
+  const [copiedCloudSql, setCopiedCloudSql] = useState(false);
   const [showRuleColorSubmenu, setShowRuleColorSubmenu] = useState(false);
   const { anchorRef: ruleColorSubmenuAnchorRef, side: ruleColorSubmenuSide } = useSubmenuSide(
     showRuleColorSubmenu,
@@ -842,24 +859,180 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
         {/* Right: utilities (Save status, Search, Bell) */}
         <div className="col-start-3 row-start-1 justify-self-end flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 py-2 xl:py-0">
-          <span
-            className="text-[11px] text-slate-400 tabular-nums hidden xl:inline"
-            title={
-              cloudStatus === 'table_missing'
-                ? 'Aguardando criação da tabela no Supabase pelo administrador'
-                : cloudStatus === 'offline'
-                  ? 'Sem conexão com a nuvem — salvo no navegador'
-                  : undefined
-            }
-          >
-            {saveStatus === 'saving' || cloudStatus === 'syncing'
+          {(() => {
+            const isSyncing = saveStatus === 'saving' || cloudStatus === 'syncing';
+            const isIssue =
+              cloudStatus === 'offline' ||
+              cloudStatus === 'error' ||
+              cloudStatus === 'table_missing';
+            const statusLabel = isSyncing
               ? 'Sincronizando...'
               : cloudStatus === 'cloud'
                 ? 'Salvo na nuvem'
                 : cloudStatus === 'offline'
                   ? 'Salvo localmente (offline)'
-                  : 'Salvo localmente'}
-          </span>
+                  : cloudStatus === 'error'
+                    ? 'Falha na nuvem (salvo local)'
+                    : cloudStatus === 'table_missing'
+                      ? 'Nuvem não configurada'
+                      : 'Salvo localmente';
+
+            const showSqlHelper =
+              cloudStatus === 'table_missing' ||
+              cloudError?.kind === 'table_missing' ||
+              cloudError?.kind === 'permission' ||
+              cloudError?.kind === 'schema';
+
+            const formattedLastSync = lastCloudSyncedAt
+              ? (() => {
+                  const d = new Date(lastCloudSyncedAt);
+                  return Number.isNaN(d.getTime())
+                    ? null
+                    : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                })()
+              : null;
+
+            return (
+              <div className={`relative ${isIssue ? 'inline-flex' : 'hidden xl:inline-flex'} items-center`}>
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onClick={() => {
+                    setCopiedCloudSql(false);
+                    setOpenMenu((prev) => (prev === 'cloudStatus' ? null : 'cloudStatus'));
+                  }}
+                  title={
+                    cloudError?.message ||
+                    (cloudStatus === 'cloud'
+                      ? 'Sincronizado com a nuvem (clique para detalhes)'
+                      : 'Clique para ver status da sincronização')
+                  }
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] tabular-nums transition-colors cursor-pointer ${
+                    isSyncing
+                      ? 'text-[#0F62FE] dark:text-[#7CC4FF]'
+                      : cloudStatus === 'error' || cloudStatus === 'table_missing'
+                        ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                        : cloudStatus === 'offline'
+                          ? 'text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 hover:bg-amber-100/80'
+                          : cloudStatus === 'cloud'
+                            ? 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+                            : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+                  }`}
+                >
+                  {isSyncing ? (
+                    <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
+                  ) : cloudStatus === 'cloud' ? (
+                    <Cloud className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  ) : cloudStatus === 'offline' ? (
+                    <CloudOff className="w-3 h-3 shrink-0" />
+                  ) : isIssue ? (
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                  ) : null}
+                  <span className="truncate max-w-[175px]">{statusLabel}</span>
+                </button>
+
+                {openMenu === 'cloudStatus' && (
+                  <div
+                    role="dialog"
+                    aria-label="Status da sincronização na nuvem"
+                    className="absolute right-0 top-full mt-1.5 z-[90] w-80 max-w-[calc(100vw-24px)] rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-3 text-left space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-[#003865] dark:text-slate-100">
+                          {cloudStatus === 'cloud'
+                            ? 'Sincronizado na nuvem'
+                            : cloudStatus === 'offline'
+                              ? 'Sem conexão com a nuvem'
+                              : cloudStatus === 'table_missing'
+                                ? 'Tabela na nuvem não encontrada'
+                                : cloudStatus === 'error'
+                                  ? 'Não foi possível sincronizar na nuvem'
+                                  : 'Armazenamento local'}
+                        </p>
+                        {formattedLastSync && cloudStatus === 'cloud' && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Última sincronização às {formattedLastSync}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {cloudError ? (
+                      <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2 space-y-1">
+                        <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 break-words">
+                          {cloudError.message}
+                          {cloudError.code ? ` (Código: ${cloudError.code})` : ''}
+                        </p>
+                        <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                          {cloudError.userActionHint}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {cloudStatus === 'cloud'
+                          ? 'Suas anotações estão sincronizadas automaticamente entre navegadores e dispositivos.'
+                          : cloudStatus === 'unconfigured'
+                            ? 'Operando com cache local do navegador. Configure o Supabase e entre na sua conta para sincronizar na nuvem.'
+                            : 'Suas anotações estão salvas com segurança neste navegador.'}
+                      </p>
+                    )}
+
+                    {showSqlHelper && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                            SQL para Supabase (basisnote_workspaces)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void copyTextToClipboard(BASISNOTE_CLOUD_SETUP_SQL).then((ok) => {
+                                if (ok) setCopiedCloudSql(true);
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold text-[#0F62FE] hover:bg-[#EFF5FF] dark:hover:bg-[#1E293B] cursor-pointer"
+                          >
+                            {copiedCloudSql ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                <span>Copiado</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Copiar SQL</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre className="max-h-28 overflow-auto rounded bg-slate-900 text-slate-100 p-2 text-[10px] leading-relaxed font-mono">
+                          {BASISNOTE_CLOUD_SETUP_SQL}
+                        </pre>
+                      </div>
+                    )}
+
+                    {cloudStatus !== 'unconfigured' && onRetryCloudSync && (
+                      <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRetryCloudSync();
+                            setOpenMenu(null);
+                          }}
+                          disabled={isSyncing}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0F62FE] hover:bg-[#0043CE] disabled:opacity-60 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+                          <span>Sincronizar agora</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           <button
             type="button"
             data-list-row-btn="true"

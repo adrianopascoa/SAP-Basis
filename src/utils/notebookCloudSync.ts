@@ -173,19 +173,73 @@ export type CloudSyncStatus =
   | 'cloud'
   | 'syncing'
   | 'offline'
+  | 'error'
   | 'table_missing'
   | 'unconfigured';
+
+export type CloudSyncErrorKind =
+  | 'network'
+  | 'auth'
+  | 'permission'
+  | 'table_missing'
+  | 'schema'
+  | 'payload_too_large'
+  | 'unknown';
+
+export interface CloudSyncDiagnostics {
+  kind: CloudSyncErrorKind;
+  code?: string;
+  message: string;
+  userActionHint: string;
+}
 
 export interface CloudLoadResult {
   workspace: NotebookWorkspaceState;
   status: CloudSyncStatus;
   source: 'cloud' | 'local' | 'default';
+  error?: CloudSyncDiagnostics;
 }
 
 export interface CloudSaveResult {
   status: CloudSyncStatus;
   updatedAt?: string;
+  error?: CloudSyncDiagnostics;
 }
+
+export const BASISNOTE_CLOUD_SETUP_SQL = `-- Execute no SQL Editor do seu projeto Supabase
+create table if not exists public.basisnote_workspaces (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  user_email text,
+  workspace_data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.basisnote_workspaces enable row level security;
+
+drop policy if exists "basisnote_select_own" on public.basisnote_workspaces;
+create policy "basisnote_select_own"
+  on public.basisnote_workspaces for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "basisnote_insert_own" on public.basisnote_workspaces;
+create policy "basisnote_insert_own"
+  on public.basisnote_workspaces for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "basisnote_update_own" on public.basisnote_workspaces;
+create policy "basisnote_update_own"
+  on public.basisnote_workspaces for update
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "basisnote_delete_own" on public.basisnote_workspaces;
+create policy "basisnote_delete_own"
+  on public.basisnote_workspaces for delete
+  to authenticated
+  using (auth.uid() = user_id);`;
 
 function getPendingKey(userKey: string): string {
   return `${PENDING_SYNC_PREFIX}${userKey}`;
@@ -376,10 +430,37 @@ export function resolveInitialWorkspaceSync(params: {
   };
 }
 
-function isMissingTableError(error: { code?: string; message?: string; status?: number } | null): boolean {
+interface SupabaseErrorLike {
+  code?: string;
+  message?: string;
+  details?: string;
+  hint?: string;
+  status?: number;
+  name?: string;
+}
+
+let omitUserEmailColumn = false;
+let avoidOnConflictUpsert = false;
+
+function extractErrorLike(err: unknown): SupabaseErrorLike {
+  if (!err || typeof err !== 'object') {
+    return { message: typeof err === 'string' ? err : String(err ?? '') };
+  }
+  const obj = err as Record<string, unknown>;
+  return {
+    code: typeof obj.code === 'string' ? obj.code : undefined,
+    message: typeof obj.message === 'string' ? obj.message : undefined,
+    details: typeof obj.details === 'string' ? obj.details : undefined,
+    hint: typeof obj.hint === 'string' ? obj.hint : undefined,
+    status: typeof obj.status === 'number' ? obj.status : undefined,
+    name: typeof obj.name === 'string' ? obj.name : undefined,
+  };
+}
+
+function isMissingTableError(error: SupabaseErrorLike | null): boolean {
   if (!error) return false;
   const code = (error.code || '').toUpperCase();
-  const msg = (error.message || '').toLowerCase();
+  const msg = `${error.message || ''} ${error.details || ''}`.toLowerCase();
   return (
     code === '42P01' ||
     code === 'PGRST205' ||
@@ -387,6 +468,282 @@ function isMissingTableError(error: { code?: string; message?: string; status?: 
     msg.includes('could not find the table') ||
     error.status === 404
   );
+}
+
+function isMissingUserEmailColumnError(error: SupabaseErrorLike | null): boolean {
+  if (!error) return false;
+  const code = (error.code || '').toUpperCase();
+  const msg = `${error.message || ''} ${error.details || ''}`.toLowerCase();
+  return (
+    msg.includes('user_email') &&
+    (code === 'PGRST204' ||
+      code === '42703' ||
+      msg.includes('column') ||
+      msg.includes('schema cache') ||
+      msg.includes('does not exist'))
+  );
+}
+
+function isMissingConflictConstraintError(error: SupabaseErrorLike | null): boolean {
+  if (!error) return false;
+  const code = (error.code || '').toUpperCase();
+  const msg = `${error.message || ''} ${error.details || ''}`.toLowerCase();
+  return (
+    code === '42P10' ||
+    msg.includes('no unique or exclusion constraint') ||
+    msg.includes('on conflict')
+  );
+}
+
+export function classifySupabaseSyncError(
+  err: unknown,
+  isOnline: boolean = typeof navigator === 'undefined' ? true : navigator.onLine !== false
+): CloudSyncDiagnostics {
+  if (!isOnline) {
+    return {
+      kind: 'network',
+      message: 'Navegador sem conexão com a internet.',
+      userActionHint: 'Suas notas estão seguras no navegador e serão enviadas assim que a conexão voltar.',
+    };
+  }
+
+  const parsed = extractErrorLike(err);
+  const code = (parsed.code || '').toUpperCase();
+  const rawMsg = [parsed.message, parsed.details, parsed.hint].filter(Boolean).join(' — ');
+  const msg = rawMsg.toLowerCase();
+
+  if (isMissingTableError(parsed)) {
+    return {
+      kind: 'table_missing',
+      code: code || undefined,
+      message: rawMsg || 'Tabela basisnote_workspaces não encontrada no Supabase.',
+      userActionHint: 'Crie a tabela basisnote_workspaces no Supabase usando o script SQL abaixo.',
+    };
+  }
+
+  if (
+    parsed.status === 401 ||
+    code === 'PGRST301' ||
+    code === 'PGRST302' ||
+    msg.includes('jwt') ||
+    msg.includes('expired') ||
+    msg.includes('unauthorized') ||
+    msg.includes('invalid claim') ||
+    msg.includes('auth session missing')
+  ) {
+    return {
+      kind: 'auth',
+      code: code || (parsed.status ? String(parsed.status) : undefined),
+      message: rawMsg || 'Sessão de autenticação expirada ou inválida.',
+      userActionHint: 'Clique em "Sincronizar agora" ou faça login novamente para renovar a sessão.',
+    };
+  }
+
+  if (
+    code === '42501' ||
+    parsed.status === 403 ||
+    msg.includes('row-level security') ||
+    msg.includes('permission denied') ||
+    msg.includes('insufficient_privilege')
+  ) {
+    return {
+      kind: 'permission',
+      code: code || (parsed.status ? String(parsed.status) : undefined),
+      message: rawMsg || 'Permissão negada pelas políticas de segurança (RLS) no Supabase.',
+      userActionHint: 'Verifique as políticas RLS da tabela basisnote_workspaces para usuários autenticados.',
+    };
+  }
+
+  if (
+    code === 'PGRST204' ||
+    code === '42703' ||
+    code === '42P10' ||
+    code === '23503' ||
+    msg.includes('schema cache') ||
+    msg.includes('column') ||
+    msg.includes('on conflict')
+  ) {
+    return {
+      kind: 'schema',
+      code: code || undefined,
+      message: rawMsg || 'Estrutura da tabela basisnote_workspaces incompatível no Supabase.',
+      userActionHint: 'Execute o SQL de configuração no Supabase para garantir colunas e chave primária corretas.',
+    };
+  }
+
+  if (
+    parsed.status === 413 ||
+    code === '57014' ||
+    code === '54000' ||
+    msg.includes('payload too large') ||
+    msg.includes('request entity too large') ||
+    msg.includes('statement timeout') ||
+    msg.includes('value too long')
+  ) {
+    return {
+      kind: 'payload_too_large',
+      code: code || (parsed.status ? String(parsed.status) : undefined),
+      message: rawMsg || 'O caderno excedeu o tamanho ou tempo limite de envio para a nuvem.',
+      userActionHint: 'Remova anexos ou imagens muito grandes e tente sincronizar novamente.',
+    };
+  }
+
+  if (
+    parsed.name === 'TypeError' ||
+    parsed.name === 'AbortError' ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed') ||
+    msg.includes('load failed') ||
+    msg.includes('err_internet_disconnected') ||
+    msg.includes('timeout') ||
+    msg.includes('econnrefused') ||
+    msg.includes('enotfound')
+  ) {
+    return {
+      kind: 'network',
+      code: code || undefined,
+      message: rawMsg || 'Falha de rede ao conectar ao Supabase.',
+      userActionHint: 'Verifique sua internet/VPN/firewall e clique em "Sincronizar agora".',
+    };
+  }
+
+  return {
+    kind: 'unknown',
+    code: code || (parsed.status ? String(parsed.status) : undefined),
+    message: rawMsg || 'Erro inesperado ao sincronizar com o Supabase.',
+    userActionHint: 'Tente sincronizar novamente em alguns instantes.',
+  };
+}
+
+export function diagnosticsToCloudStatus(diagnostics: CloudSyncDiagnostics): CloudSyncStatus {
+  if (diagnostics.kind === 'table_missing') return 'table_missing';
+  if (diagnostics.kind === 'network') return 'offline';
+  return 'error';
+}
+
+export function buildCloudWorkspacePayload(
+  workspace: NotebookWorkspaceState,
+  mode: 'full' | 'compact-versions' | 'no-versions'
+): NotebookWorkspaceState {
+  if (mode === 'full') return workspace;
+  return {
+    ...workspace,
+    notebooks: workspace.notebooks.map((nb) => ({
+      ...nb,
+      tabs: nb.tabs.map((tab) => ({
+        ...tab,
+        pages: tab.pages.map((pg) => {
+          if (!pg.versions || pg.versions.length === 0) return pg;
+          if (mode === 'no-versions') {
+            return { ...pg, versions: undefined };
+          }
+          return pg.versions.length > 2 ? { ...pg, versions: pg.versions.slice(0, 2) } : pg;
+        }),
+      })),
+    })),
+  };
+}
+
+async function ensureActiveSessionForSync(
+  forceRefresh = false
+): Promise<{ ok: boolean; error?: unknown }> {
+  try {
+    if (!forceRefresh && typeof supabase.auth?.getSession === 'function') {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) return { ok: false, error };
+      const session = data?.session;
+      if (session) {
+        const expiresAtMs = (session.expires_at ?? 0) * 1000;
+        if (!expiresAtMs || expiresAtMs - Date.now() > 30_000) {
+          return { ok: true };
+        }
+      }
+    }
+
+    if (typeof supabase.auth?.refreshSession === 'function') {
+      const { data, error } = await supabase.auth.refreshSession();
+      if (error || !data?.session) {
+        return { ok: false, error: error || new Error('Auth session missing') };
+      }
+      return { ok: true };
+    }
+
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+
+async function writeWorkspaceRow(params: {
+  userId: string;
+  userEmail?: string;
+  workspace: NotebookWorkspaceState;
+  updatedAt: string;
+  includeEmail: boolean;
+  useSelectUpdateFallback: boolean;
+}): Promise<{ data: { updated_at?: string } | null; error: SupabaseErrorLike | null }> {
+  const { userId, userEmail, workspace, updatedAt, includeEmail, useSelectUpdateFallback } = params;
+  const rowPayload: Record<string, unknown> = {
+    user_id: userId,
+    workspace_data: workspace,
+    updated_at: updatedAt,
+  };
+  if (includeEmail) {
+    rowPayload.user_email = userEmail || null;
+  }
+
+  if (!useSelectUpdateFallback) {
+    const res = await supabase
+      .from(BASISNOTE_CLOUD_TABLE)
+      .upsert(rowPayload, { onConflict: 'user_id' })
+      .select('updated_at')
+      .maybeSingle();
+    return {
+      data: (res.data as { updated_at?: string } | null) ?? null,
+      error: (res.error as SupabaseErrorLike | null) ?? null,
+    };
+  }
+
+  const existing = await supabase
+    .from(BASISNOTE_CLOUD_TABLE)
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (existing.error) {
+    return { data: null, error: existing.error as SupabaseErrorLike };
+  }
+
+  if (existing.data) {
+    const updatePayload: Record<string, unknown> = {
+      workspace_data: workspace,
+      updated_at: updatedAt,
+    };
+    if (includeEmail) {
+      updatePayload.user_email = userEmail || null;
+    }
+    const res = await supabase
+      .from(BASISNOTE_CLOUD_TABLE)
+      .update(updatePayload)
+      .eq('user_id', userId)
+      .select('updated_at')
+      .maybeSingle();
+    return {
+      data: (res.data as { updated_at?: string } | null) ?? null,
+      error: (res.error as SupabaseErrorLike | null) ?? null,
+    };
+  }
+
+  const res = await supabase
+    .from(BASISNOTE_CLOUD_TABLE)
+    .insert(rowPayload)
+    .select('updated_at')
+    .maybeSingle();
+  return {
+    data: (res.data as { updated_at?: string } | null) ?? null,
+    error: (res.error as SupabaseErrorLike | null) ?? null,
+  };
 }
 
 export async function saveNotebookWorkspaceToCloud(
@@ -401,45 +758,115 @@ export async function saveNotebookWorkspaceToCloud(
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     setPendingCloudSync(userKey, true);
-    return { status: 'offline' };
+    return {
+      status: 'offline',
+      error: classifySupabaseSyncError(null, false),
+    };
   }
 
   const updatedAt = workspace.updatedAt || new Date().toISOString();
 
-  try {
-    const { data, error } = await supabase
-      .from(BASISNOTE_CLOUD_TABLE)
-      .upsert(
-        {
-          user_id: userId,
-          user_email: userEmail || null,
-          workspace_data: workspace,
-          updated_at: updatedAt,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('updated_at')
-      .maybeSingle();
+  const attemptSave = async (
+    payloadWorkspace: NotebookWorkspaceState,
+    refreshedAuth = false
+  ): Promise<{ savedUpdatedAt?: string; error?: unknown }> => {
+    let res = await writeWorkspaceRow({
+      userId,
+      userEmail,
+      workspace: payloadWorkspace,
+      updatedAt,
+      includeEmail: !omitUserEmailColumn,
+      useSelectUpdateFallback: avoidOnConflictUpsert,
+    });
 
-    if (error) {
-      if (isMissingTableError(error)) {
-        setPendingCloudSync(userKey, true);
-        return { status: 'table_missing' };
+    if (res.error && isMissingUserEmailColumnError(res.error)) {
+      omitUserEmailColumn = true;
+      res = await writeWorkspaceRow({
+        userId,
+        userEmail,
+        workspace: payloadWorkspace,
+        updatedAt,
+        includeEmail: false,
+        useSelectUpdateFallback: avoidOnConflictUpsert,
+      });
+    }
+
+    if (res.error && isMissingConflictConstraintError(res.error) && !avoidOnConflictUpsert) {
+      avoidOnConflictUpsert = true;
+      res = await writeWorkspaceRow({
+        userId,
+        userEmail,
+        workspace: payloadWorkspace,
+        updatedAt,
+        includeEmail: !omitUserEmailColumn,
+        useSelectUpdateFallback: true,
+      });
+    }
+
+    if (res.error) {
+      const diag = classifySupabaseSyncError(res.error);
+      if (diag.kind === 'auth' && !refreshedAuth) {
+        const refreshed = await ensureActiveSessionForSync(true);
+        if (refreshed.ok) {
+          return attemptSave(payloadWorkspace, true);
+        }
       }
-      setPendingCloudSync(userKey, true);
-      return { status: 'offline' };
+      return { error: res.error };
     }
 
     const savedUpdatedAt =
-      typeof data?.updated_at === 'string' && data.updated_at ? data.updated_at : updatedAt;
+      typeof res.data?.updated_at === 'string' && res.data.updated_at
+        ? res.data.updated_at
+        : updatedAt;
+    return { savedUpdatedAt };
+  };
 
+  try {
+    const sessionCheck = await ensureActiveSessionForSync(false);
+    if (!sessionCheck.ok) {
+      const diag = classifySupabaseSyncError(sessionCheck.error);
+      if (diag.kind === 'auth') {
+        setPendingCloudSync(userKey, true);
+        console.warn('[BasisNote CloudSync] Sessão ausente ou expirada ao salvar:', diag.message);
+        return { status: 'error', error: diag };
+      }
+    }
+
+    let result = await attemptSave(workspace);
+
+    if (result.error) {
+      const diag = classifySupabaseSyncError(result.error);
+      if (diag.kind === 'payload_too_large') {
+        result = await attemptSave(buildCloudWorkspacePayload(workspace, 'compact-versions'));
+        if (result.error && classifySupabaseSyncError(result.error).kind === 'payload_too_large') {
+          result = await attemptSave(buildCloudWorkspacePayload(workspace, 'no-versions'));
+        }
+      }
+    }
+
+    if (result.error) {
+      const diag = classifySupabaseSyncError(result.error);
+      setPendingCloudSync(userKey, true);
+      console.warn('[BasisNote CloudSync] Falha ao salvar na nuvem:', diag);
+      return {
+        status: diagnosticsToCloudStatus(diag),
+        error: diag,
+      };
+    }
+
+    const savedUpdatedAt = result.savedUpdatedAt || updatedAt;
     setPendingCloudSync(userKey, false);
     setLastCloudUpdatedAt(userId, savedUpdatedAt);
     notifyCloudRealtimePeers(userId, savedUpdatedAt);
     return { status: 'cloud', updatedAt: savedUpdatedAt };
-  } catch {
+  } catch (err) {
+    const diag = classifySupabaseSyncError(err);
     setPendingCloudSync(userKey, true);
-    return { status: 'offline' };
+    console.warn('[BasisNote CloudSync] Exceção ao salvar na nuvem:', diag);
+    return {
+      status: diagnosticsToCloudStatus(diag),
+      error: diag,
+    };
   }
 }
 
@@ -862,22 +1289,60 @@ export async function loadNotebookWorkspaceWithCloud(
       workspace: localStored || createDefaultWorkspaceState(),
       status: 'offline',
       source: localStored ? 'local' : 'default',
+      error: classifySupabaseSyncError(null, false),
     };
   }
 
+  const preservePendingIfLocalHasContent = () => {
+    if (localStored && !isDefaultEmptyWorkspace(localStored)) {
+      setPendingCloudSync(userKey, true);
+    }
+  };
+
   try {
-    const { data, error } = await supabase
+    const sessionCheck = await ensureActiveSessionForSync(false);
+    if (!sessionCheck.ok) {
+      const diag = classifySupabaseSyncError(sessionCheck.error);
+      if (diag.kind === 'auth') {
+        preservePendingIfLocalHasContent();
+        console.warn('[BasisNote CloudSync] Sessão inválida ao carregar da nuvem:', diag.message);
+        return {
+          workspace: localStored || createDefaultWorkspaceState(),
+          status: 'error',
+          source: localStored ? 'local' : 'default',
+          error: diag,
+        };
+      }
+    }
+
+    let { data, error } = await supabase
       .from(BASISNOTE_CLOUD_TABLE)
       .select('workspace_data, updated_at')
       .eq('user_id', userId)
       .maybeSingle();
 
+    if (error && classifySupabaseSyncError(error).kind === 'auth') {
+      const refreshed = await ensureActiveSessionForSync(true);
+      if (refreshed.ok) {
+        const retried = await supabase
+          .from(BASISNOTE_CLOUD_TABLE)
+          .select('workspace_data, updated_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+        data = retried.data;
+        error = retried.error;
+      }
+    }
+
     if (error) {
-      const status: CloudSyncStatus = isMissingTableError(error) ? 'table_missing' : 'offline';
+      const diag = classifySupabaseSyncError(error);
+      preservePendingIfLocalHasContent();
+      console.warn('[BasisNote CloudSync] Erro ao carregar da nuvem:', diag);
       return {
         workspace: localStored || createDefaultWorkspaceState(),
-        status,
+        status: diagnosticsToCloudStatus(diag),
         source: localStored ? 'local' : 'default',
+        error: diag,
       };
     }
 
@@ -915,6 +1380,7 @@ export async function loadNotebookWorkspaceWithCloud(
     }
 
     let finalStatus: CloudSyncStatus = 'cloud';
+    let finalError: CloudSyncDiagnostics | undefined;
     if (resolution.shouldPushToCloud) {
       const pushRes = await saveNotebookWorkspaceToCloud(
         userKey,
@@ -923,18 +1389,24 @@ export async function loadNotebookWorkspaceWithCloud(
         userEmail
       );
       finalStatus = pushRes.status;
+      finalError = pushRes.error;
     }
 
     return {
       workspace: resolvedWorkspace,
       status: finalStatus,
       source: resolution.source,
+      error: finalError,
     };
-  } catch {
+  } catch (err) {
+    const diag = classifySupabaseSyncError(err);
+    preservePendingIfLocalHasContent();
+    console.warn('[BasisNote CloudSync] Exceção ao carregar da nuvem:', diag);
     return {
       workspace: localStored || createDefaultWorkspaceState(),
-      status: 'offline',
+      status: diagnosticsToCloudStatus(diag),
       source: localStored ? 'local' : 'default',
+      error: diag,
     };
   }
 }

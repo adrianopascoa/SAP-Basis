@@ -85,6 +85,7 @@ import {
   verifySectionPassword,
 } from '../../utils/notebookStorage';
 import { sanitizeHttpUrl } from '../../utils/storageValidation';
+import { supabase } from '../../lib/supabase';
 import {
   broadcastLocalWorkspaceUpdate,
   hasPendingCloudSync,
@@ -94,6 +95,7 @@ import {
   setPendingCloudSync,
   shouldAdoptRemoteWorkspace,
   subscribeNotebookLiveSync,
+  type CloudSyncDiagnostics,
   type CloudSyncStatus,
 } from '../../utils/notebookCloudSync';
 import {
@@ -449,6 +451,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [isLoaded, setIsLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('unconfigured');
+  const [cloudError, setCloudError] = useState<CloudSyncDiagnostics | null>(null);
+  const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<string | null>(null);
   const [emptyCreateTitle, setEmptyCreateTitle] = useState('');
 
   const [activeRibbon, setActiveRibbon] = useState<RibbonSection>('inicio');
@@ -654,6 +658,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const saveTimerRef = useRef<number | null>(null);
   const cloudSaveTimerRef = useRef<number | null>(null);
   const cloudSaveInFlightRef = useRef<boolean>(false);
+  const initialCloudSyncedRef = useRef<boolean>(false);
   const externalSyncCounterRef = useRef(0);
   const [editorSyncKey, setEditorSyncKey] = useState('init');
   const previousRibbonRef = useRef<RibbonSection>('inicio');
@@ -672,6 +677,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     let cancelled = false;
     setIsLoaded(false);
     setCloudStatus('syncing');
+    setCloudError(null);
+    initialCloudSyncedRef.current = false;
     pageUndoBucketsRef.current = {};
     lastRecordedPageHistoryRef.current = null;
     loadNotebookWorkspaceWithCloud(userKey, userId, userEmail).then((result) => {
@@ -679,6 +686,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       const loaded = result.workspace;
       loadedUserKeyRef.current = userKey;
       setCloudStatus(result.status);
+      setCloudError(result.error ?? null);
+      if (result.status === 'cloud') {
+        initialCloudSyncedRef.current = true;
+        setLastCloudSyncedAt(loaded.updatedAt || new Date().toISOString());
+      }
 
       // Support deep-link (?nbTab=<id>&nbPage=<id> or #nb-tab=<id>) across all user notebooks
       let initialWorkspace = loaded;
@@ -804,7 +816,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       setWorkspace(merged);
       setSaveStatus('saved');
       if (userId) {
+        initialCloudSyncedRef.current = true;
         setCloudStatus('cloud');
+        setCloudError(null);
+        setLastCloudSyncedAt(remoteWorkspace.updatedAt || new Date().toISOString());
       }
       externalSyncCounterRef.current += 1;
       setEditorSyncKey(`remote-${externalSyncCounterRef.current}`);
@@ -875,6 +890,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         )
           .then((res) => {
             setCloudStatus(res.status);
+            setCloudError(res.error ?? null);
+            if (res.status === 'cloud') {
+              initialCloudSyncedRef.current = true;
+              setLastCloudSyncedAt(res.updatedAt || new Date().toISOString());
+            }
           })
           .finally(() => {
             cloudSaveInFlightRef.current = false;
@@ -920,30 +940,86 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     });
   }, [isLoaded, userKey, userId, applyIncomingRemoteWorkspace]);
 
-  // Flush pending cloud edits on reconnect, window blur, tab hide, or unmount
-  useEffect(() => {
-    if (!isLoaded || !userId) return;
-
-    const flushPendingCloud = () => {
+  const syncWithCloudNow = useCallback(
+    async (opts?: { forcePush?: boolean; notifyOnResult?: boolean }) => {
+      if (!isLoaded || !userId || cloudSaveInFlightRef.current) return;
       if (cloudSaveTimerRef.current !== null) {
         window.clearTimeout(cloudSaveTimerRef.current);
         cloudSaveTimerRef.current = null;
       }
-      if (!hasPendingCloudSync(userKey) || cloudSaveInFlightRef.current) return;
+
+      const pending = hasPendingCloudSync(userKey);
+      const needsInitialReconcile = !initialCloudSyncedRef.current && !pending;
+      if (!pending && !needsInitialReconcile && !opts?.forcePush) {
+        return;
+      }
+
       setCloudStatus('syncing');
       cloudSaveInFlightRef.current = true;
-      void saveNotebookWorkspaceToCloud(
-        userKey,
-        workspaceRef.current,
-        userId,
-        userEmail
-      )
-        .then((res) => {
-          setCloudStatus(res.status);
-        })
-        .finally(() => {
-          cloudSaveInFlightRef.current = false;
-        });
+
+      try {
+        if (needsInitialReconcile && !opts?.forcePush) {
+          const loadRes = await loadNotebookWorkspaceWithCloud(userKey, userId, userEmail);
+          setCloudStatus(loadRes.status);
+          setCloudError(loadRes.error ?? null);
+          if (loadRes.status === 'cloud') {
+            initialCloudSyncedRef.current = true;
+            setLastCloudSyncedAt(loadRes.workspace.updatedAt || new Date().toISOString());
+            if (loadRes.source === 'cloud') {
+              applyIncomingRemoteWorkspace(loadRes.workspace, { force: true });
+            }
+            if (opts?.notifyOnResult) {
+              onNotify?.('success', 'Anotações sincronizadas na nuvem');
+            }
+          } else if (opts?.notifyOnResult) {
+            onNotify?.(
+              'warning',
+              'Não foi possível sincronizar na nuvem',
+              loadRes.error?.message || 'Suas anotações permanecem salvas localmente.'
+            );
+          }
+          return;
+        }
+
+        const res = await saveNotebookWorkspaceToCloud(
+          userKey,
+          workspaceRef.current,
+          userId,
+          userEmail
+        );
+        setCloudStatus(res.status);
+        setCloudError(res.error ?? null);
+        if (res.status === 'cloud') {
+          initialCloudSyncedRef.current = true;
+          setLastCloudSyncedAt(res.updatedAt || new Date().toISOString());
+          if (opts?.notifyOnResult) {
+            onNotify?.('success', 'Anotações sincronizadas na nuvem');
+          }
+        } else if (opts?.notifyOnResult) {
+          onNotify?.(
+            'warning',
+            'Não foi possível sincronizar na nuvem',
+            res.error?.message || 'Suas anotações permanecem salvas localmente.'
+          );
+        }
+      } finally {
+        cloudSaveInFlightRef.current = false;
+        const pendingRemote = pendingRemoteWorkspaceRef.current;
+        if (pendingRemote) {
+          applyIncomingRemoteWorkspace(pendingRemote.workspace, { force: pendingRemote.force });
+        }
+      }
+    },
+    [isLoaded, userKey, userId, userEmail, applyIncomingRemoteWorkspace, onNotify]
+  );
+
+  // Flush pending cloud edits on reconnect, focus, visibility change, auth refresh, periodic recovery, or unmount
+  useEffect(() => {
+    if (!isLoaded || !userId) return;
+
+    const flushPendingCloud = () => {
+      if (containerInteractionActiveRef.current) return;
+      void syncWithCloudNow();
     };
 
     const handleVisibility = () => {
@@ -952,15 +1028,45 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         void saveNotebookWorkspaceForUser(userKey, snapshot);
         broadcastLocalWorkspaceUpdate(userKey, snapshot);
         flushPendingCloud();
+      } else if (document.visibilityState === 'visible') {
+        flushPendingCloud();
       }
     };
 
     window.addEventListener('blur', flushPendingCloud);
+    window.addEventListener('focus', flushPendingCloud);
     window.addEventListener('online', flushPendingCloud);
     window.addEventListener('pagehide', flushPendingCloud);
     document.addEventListener('visibilitychange', handleVisibility);
+
+    const authSubscription =
+      typeof supabase.auth?.onAuthStateChange === 'function'
+        ? supabase.auth.onAuthStateChange((event) => {
+            if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') {
+              flushPendingCloud();
+            }
+          }).data?.subscription
+        : undefined;
+
+    const recoveryTimer = window.setInterval(() => {
+      if (
+        document.visibilityState === 'visible' &&
+        navigator.onLine !== false &&
+        saveTimerRef.current === null &&
+        cloudSaveTimerRef.current === null &&
+        !cloudSaveInFlightRef.current &&
+        !containerInteractionActiveRef.current &&
+        (hasPendingCloudSync(userKey) || !initialCloudSyncedRef.current)
+      ) {
+        void syncWithCloudNow();
+      }
+    }, 8000);
+
     return () => {
+      window.clearInterval(recoveryTimer);
+      authSubscription?.unsubscribe();
       window.removeEventListener('blur', flushPendingCloud);
+      window.removeEventListener('focus', flushPendingCloud);
       window.removeEventListener('online', flushPendingCloud);
       window.removeEventListener('pagehide', flushPendingCloud);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -973,7 +1079,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         );
       }
     };
-  }, [isLoaded, userKey, userId, userEmail]);
+  }, [isLoaded, userKey, userId, userEmail, syncWithCloudNow]);
 
   // Sync live reminder snapshot to GlobalReminderWatcher so alerts fire across all app menus
   useEffect(() => {
@@ -6087,6 +6193,12 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           overdueReminderCount={overdueReminderCount}
           saveStatus={saveStatus}
           cloudStatus={cloudStatus}
+          cloudError={cloudError}
+          lastCloudSyncedAt={lastCloudSyncedAt}
+          onRetryCloudSync={() => {
+            syncEditorToState();
+            void syncWithCloudNow({ forcePush: true, notifyOnResult: true });
+          }}
           onExecCommand={handleExecCommand}
           formatPainterMode={formatPainter?.mode ?? 'off'}
           onActivateFormatPainter={handleActivateFormatPainter}
