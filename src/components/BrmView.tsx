@@ -123,15 +123,22 @@ export const BrmView: React.FC<BrmViewProps> = ({
   useEffect(() => {
     if (!pendingSu53Import) return;
 
-    setForm((prev) => ({
-      ...prev,
-      usuarioSap: pendingSu53Import.usuarioSap ?? prev.usuarioSap,
-      transacoes: pendingSu53Import.transacoes ?? prev.transacoes,
-      objetoNivelOrg: pendingSu53Import.objetoNivelOrg ?? prev.objetoNivelOrg,
-    }));
-    setMissingFields((prev) =>
-      prev.filter((f) => f !== 'usuarioSap' && f !== 'transacoes' && f !== 'objetoNivelOrg')
-    );
+    clearDraft(draftKey);
+    const freshState: BrmFormState =
+      mode === 'legados'
+        ? { ...DEFAULT_BRM_STATE, ambiente: 'Sistema Legado' }
+        : { ...DEFAULT_BRM_STATE };
+
+    setForm({
+      ...freshState,
+      usuarioSap: pendingSu53Import.usuarioSap ?? '',
+      transacoes: pendingSu53Import.transacoes ?? '',
+      objetoNivelOrg: pendingSu53Import.objetoNivelOrg ?? '',
+    });
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
 
     const parts: string[] = [];
     if (pendingSu53Import.usuarioSap) parts.push(`Usuário ${pendingSu53Import.usuarioSap}`);
@@ -155,7 +162,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
       parts.length > 0 ? parts.join(' · ') : 'Campos preenchidos automaticamente.'
     );
     onConsumePendingSu53Import?.();
-  }, [pendingSu53Import, onConsumePendingSu53Import, onNotify]);
+  }, [pendingSu53Import, draftKey, mode, onConsumePendingSu53Import, onNotify]);
 
   const updateField = <K extends keyof BrmFormState>(key: K, value: BrmFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

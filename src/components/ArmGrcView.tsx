@@ -186,6 +186,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     return end.getTime() < start.getTime();
   }, [showValidityOptions, form.porData, form.dataDe, form.dataAte]);
 
+  const isUsuarioSapTooLong = form.usuarioSap.trim().length > 12;
+
   const hasError = (field: string) => missingFields.includes(field);
 
   const inputClass = (field: string) =>
@@ -952,16 +954,42 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       <input
                         id="arm-usuario-sap"
                         type="text"
-                        maxLength={12}
                         placeholder="Ex.: USREXEMPLO01"
                         value={form.usuarioSap}
-                        onChange={(e) => updateField('usuarioSap', e.target.value.slice(0, 12))}
-                        className={`${inputClass('usuarioSap')} font-mono`}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (form.usuarioSap.trim().length <= 12 && next.trim().length > 12) {
+                            onNotify(
+                              'warning',
+                              'Usuário SAP acima de 12 caracteres',
+                              'O ID de usuário no SAP possui no máximo 12 caracteres.'
+                            );
+                          }
+                          updateField('usuarioSap', next);
+                        }}
+                        aria-invalid={hasError('usuarioSap') || isUsuarioSapTooLong || undefined}
+                        className={`${
+                          isUsuarioSapTooLong
+                            ? 'w-full h-9 rounded border px-3 text-sm text-[#1E293B] bg-white focus:outline-none focus:ring-2 border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                            : inputClass('usuarioSap')
+                        } font-mono`}
                       />
                       {hasError('usuarioSap') && (
                         <p className="text-xs text-[#DA1E28] mt-1">Informe o Usuário SAP.</p>
                       )}
                     </div>
+
+                    {isUsuarioSapTooLong && (
+                      <div
+                        role="alert"
+                        className="sm:col-span-2 flex items-start gap-1.5 rounded border border-red-300 dark:border-rose-500/40 bg-red-50 dark:bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-medium text-red-800 dark:text-rose-200"
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                        <span>
+                          Usuário SAP com {form.usuarioSap.trim().length} caracteres (o padrão SAP permite no máximo 12 caracteres).
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div>
