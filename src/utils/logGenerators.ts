@@ -348,12 +348,19 @@ export function generateArmLogServNow(
   const aprovador2 = clean(state.aprovador2) || 'NOME';
   const dataLimite = getDatePlusDays(8, now);
 
+  const approverLines =
+    state.requestType === 'Delegação de aprovações'
+      ? ['1º Aprovador - Controles Internos - Aguardando aprovação.']
+      : [
+          `1º Aprovador – ${aprovador1} - Aguardando aprovação.`,
+          `2º Aprovador – ${aprovador2} - Aguardando aprovação.`,
+        ];
+
   return [
     `Prezado(a) ${abertoPor}.`,
     `Foi aberto no GRC AC a solicitação ${grc}, para a validação dos respectivos Aprovadores dentro do sistema SAP GRC - AC.`,
     '',
-    `1º Aprovador – ${aprovador1} - Aguardando aprovação.`,
-    `2º Aprovador – ${aprovador2} - Aguardando aprovação.`,
+    ...approverLines,
     `Se não ocorrer aprovação até a data ${dataLimite}, o chamado será cancelado automaticamente por falta de aprovação.`,
     '----------------------------------------------------------',
     'Detalhes da solicitação.',

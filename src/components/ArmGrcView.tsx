@@ -85,6 +85,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [activeCalendar, setActiveCalendar] = useState<'de' | 'ate' | null>(null);
   const [isClearMenuOpen, setIsClearMenuOpen] = useState(false);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const deContainerRef = useRef<HTMLDivElement>(null);
   const ateContainerRef = useRef<HTMLDivElement>(null);
   const clearMenuRef = useRef<HTMLDivElement>(null);
@@ -96,7 +97,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     if (!mode || mode === 'snc') return [];
     const missing: string[] = [];
 
-    if (mode === 'servnow') {
+    if (mode === 'servnow' && currentForm.requestType !== 'Delegação de aprovações') {
       if (!currentForm.aprovador1.trim()) missing.push('1º Aprovador');
       if (!currentForm.aprovador2.trim()) missing.push('2º Aprovador');
     }
@@ -170,6 +171,19 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isClearMenuOpen]);
+
+  useEffect(() => {
+    if (!isClearConfirmOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsClearConfirmOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isClearConfirmOpen]);
 
   const showValidityOptions =
     form.requestType !== 'Remoção de perfil' &&
@@ -307,6 +321,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     setLastActionMode(null);
     setMissingFields([]);
     setIsClearMenuOpen(false);
+    setIsClearConfirmOpen(false);
     onNotify('info', 'Campos limpos', 'Formulário e rascunho ARM reiniciados.');
   };
 
@@ -336,7 +351,27 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   };
 
   const handleLoadExample = () => {
-    setForm(ARM_EXAMPLE_STATE);
+    setForm((prev) => ({
+      ...ARM_EXAMPLE_STATE,
+      requestType: prev.requestType,
+      dePerfil: prev.requestType === 'Troca de perfil' ? 'Z:EXEMPLO_PERFIL_ATUAL' : '',
+      paraPerfil: prev.requestType === 'Troca de perfil' ? 'Z:EXEMPLO_PERFIL_NOVO' : '',
+      prorrogarPerfil:
+        prev.requestType === 'Prorrogação de acesso' ? 'Z:EXEMPLO_PERFIL_01' : '',
+      nomeAtualAprovadorCargo:
+        prev.requestType === 'Delegação de aprovações' ? 'João Exemplo / Gerente' : '',
+      usuarioAtualAprovador:
+        prev.requestType === 'Delegação de aprovações' ? 'APROVADOR_ATUAL' : '',
+      nomeNovoAprovadorCargo:
+        prev.requestType === 'Delegação de aprovações' ? 'Maria Exemplo / Coordenadora' : '',
+      usuarioNovoAprovador:
+        prev.requestType === 'Delegação de aprovações' ? 'APROVADOR_NOVO' : '',
+      delegarPerfil:
+        prev.requestType === 'Delegação de aprovações' ? 'Z:EXEMPLO_APROVADOR_MM' : '',
+    }));
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
     setMissingFields([]);
     onNotify('info', 'Exemplo carregado', 'Dados fictícios preenchidos para teste rápido.');
   };
@@ -365,7 +400,10 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           <div ref={clearMenuRef} className="relative inline-flex">
             <button
               type="button"
-              onClick={handleClear}
+              onClick={() => {
+                setIsClearMenuOpen(false);
+                setIsClearConfirmOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded-l transition-colors whitespace-nowrap shrink-0"
             >
               <Eraser className="w-3.5 h-3.5" />
@@ -396,7 +434,10 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   type="button"
                   role="menuitem"
                   data-list-row-btn="true"
-                  onClick={handleClear}
+                  onClick={() => {
+                    setIsClearMenuOpen(false);
+                    setIsClearConfirmOpen(true);
+                  }}
                   className="w-full text-left px-3 py-2 text-xs font-medium text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer !opacity-100"
                 >
                   <span className="block font-semibold">Limpar tudo</span>
@@ -458,7 +499,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       name="arm-request-type"
                       value={type}
                       checked={checked}
-                      onChange={() => updateField('requestType', type)}
+                      onChange={() => {
+                        updateField('requestType', type);
+                        setOutput('');
+                        setLastActionLabel(undefined);
+                        setLastActionMode(null);
+                        setMissingFields([]);
+                      }}
                       className="w-4 h-4 accent-[#0F62FE]"
                     />
                     <span className="leading-snug">{type}</span>
@@ -686,45 +733,47 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </section>
 
           {/* Aprovadores (Serv. Now) */}
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
-              Aprovadores (Serv. Now)
-            </h2>
+          {form.requestType !== 'Delegação de aprovações' && (
+            <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+              <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
+                Aprovadores (Serv. Now)
+              </h2>
 
-            <div>
-              <label
-                htmlFor="arm-aprovador-1"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                1º Aprovador
-              </label>
-              <input
-                id="arm-aprovador-1"
-                type="text"
-                placeholder="NOME"
-                value={form.aprovador1}
-                onChange={(e) => updateField('aprovador1', e.target.value)}
-                className={inputClass('aprovador1')}
-              />
-            </div>
+              <div>
+                <label
+                  htmlFor="arm-aprovador-1"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  1º Aprovador
+                </label>
+                <input
+                  id="arm-aprovador-1"
+                  type="text"
+                  placeholder="NOME"
+                  value={form.aprovador1}
+                  onChange={(e) => updateField('aprovador1', e.target.value)}
+                  className={inputClass('aprovador1')}
+                />
+              </div>
 
-            <div>
-              <label
-                htmlFor="arm-aprovador-2"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                2º Aprovador
-              </label>
-              <input
-                id="arm-aprovador-2"
-                type="text"
-                placeholder="NOME"
-                value={form.aprovador2}
-                onChange={(e) => updateField('aprovador2', e.target.value)}
-                className={inputClass('aprovador2')}
-              />
-            </div>
-          </section>
+              <div>
+                <label
+                  htmlFor="arm-aprovador-2"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  2º Aprovador
+                </label>
+                <input
+                  id="arm-aprovador-2"
+                  type="text"
+                  placeholder="NOME"
+                  value={form.aprovador2}
+                  onChange={(e) => updateField('aprovador2', e.target.value)}
+                  className={inputClass('aprovador2')}
+                />
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Column 2 (4 cols): Dados do Solicitante, Chamado & Usuário */}
@@ -1219,6 +1268,68 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           />
         </div>
       </div>
+
+      {isClearConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="arm-clear-confirm-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsClearConfirmOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center text-[#DA1E28] shrink-0">
+                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <h2
+                  id="arm-clear-confirm-title"
+                  className="text-sm font-semibold text-[#003865] dark:text-slate-100"
+                >
+                  Confirmar limpeza dos campos
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsClearConfirmOpen(false)}
+                aria-label="Fechar confirmação"
+                className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Tem certeza que deseja limpar todos os campos preenchidos, o rascunho salvo e o log gerado no menu ARM?
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111927] border-t border-[#E0E4EC] dark:border-[#233046]">
+              <button
+                type="button"
+                onClick={() => setIsClearConfirmOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleClear}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-[#B81922] rounded transition-colors whitespace-nowrap shrink-0"
+              >
+                <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sim, limpar tudo</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

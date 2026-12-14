@@ -215,6 +215,31 @@ test('ARM switches cleanly for Troca de perfil, Delegação de aprovações, and
   assert.match(delegacao, /Delegar perfil: Z_APROVADOR_MM/);
   assert.match(delegacao, /Período: 15 dias\nDe: 24\.11\.2026\nAté: 09\.12\.2026/);
 
+  const delegacaoServNow = generateArmLogServNow(
+    {
+      ...DEFAULT_ARM_STATE,
+      requestType: 'Delegação de aprovações',
+      grcRequestNumber: '8888',
+      chamado: 'REQ777',
+      abertoPor: 'Maria',
+      ambiente: 'GP1',
+      aprovador1: 'Ignorado1',
+      aprovador2: 'Ignorado2',
+      nomeAtualAprovadorCargo: 'João / Gerente',
+      usuarioAtualAprovador: 'JGERENTE',
+      nomeNovoAprovadorCargo: 'Pedro / Coordenador',
+      usuarioNovoAprovador: 'PCOORD',
+      delegarPerfil: 'Z_APROVADOR_MM',
+    },
+    DEFAULT_SIGNATURE,
+    new Date(2026, 10, 24)
+  );
+  assert.match(
+    delegacaoServNow,
+    /\n\n1º Aprovador - Controles Internos - Aguardando aprovação\.\nSe não ocorrer aprovação/
+  );
+  assert.doesNotMatch(delegacaoServNow, /2º Aprovador/);
+
   const armEmDias = generateArmLog(
     {
       ...DEFAULT_ARM_STATE,
