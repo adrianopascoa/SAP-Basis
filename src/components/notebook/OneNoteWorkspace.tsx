@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   BookOpen,
@@ -45,6 +46,12 @@ import {
   rectsIntersect,
   type MarqueeBox,
 } from '../../utils/notebookCanvasSelection';
+import {
+  reorderByDropSlot,
+  resolveDropSlotFromRects,
+  type DropSlot,
+  type ItemRectSnapshot,
+} from '../../utils/notebookReorder';
 import {
   AUTO_PAGE_VERSION_MIN_INTERVAL_MS,
   TAB_COLOR_MAP,
@@ -480,6 +487,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   // Page management states
   const [pageMenuAnchor, setPageMenuAnchor] = useState<PageMenuAnchor | null>(null);
+  const [pagesAreaContextMenu, setPagesAreaContextMenu] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+  const pagesAreaMenuRef = useRef<HTMLDivElement>(null);
   const [noteContextMenu, setNoteContextMenu] = useState<NoteContextMenuCoords | null>(null);
   const pendingContextMenuSpotRef = useRef<{ x: number; y: number } | null>(null);
   const [renamingPageId, setRenamingPageId] = useState<string | null>(null);
@@ -613,6 +625,20 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const pageTitleInputRef = useRef<HTMLInputElement>(null);
   const savedRangeRef = useRef<Range | null>(null);
   const tabsBarRef = useRef<HTMLDivElement>(null);
+  const pagesListScrollRef = useRef<HTMLDivElement>(null);
+  const tabItemElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const pageItemElsRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const suppressReorderClickRef = useRef<boolean>(false);
+  const [reorderDrag, setReorderDrag] = useState<null | {
+    kind: 'tab' | 'page';
+    sourceId: string;
+    label: string;
+    accentColor?: string;
+    axis: 'horizontal' | 'vertical';
+    clientX: number;
+    clientY: number;
+    dropSlot: DropSlot | null;
+  }>(null);
   const workspaceRef = useRef<NotebookWorkspaceState>(workspace);
   workspaceRef.current = workspace;
   const loadedUserKeyRef = useRef<string | null>(null);
@@ -4838,6 +4864,212 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }));
   };
 
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pagesAreaContextMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (pagesAreaMenuRef.current && !pagesAreaMenuRef.current.contains(e.target as Node)) {
+        setPagesAreaContextMenu(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPagesAreaContextMenu(null);
+    };
+    const handleResize = () => setPagesAreaContextMenu(null);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [pagesAreaContextMenu]);
+
+  const startReorderDrag = (
+    e: React.PointerEvent<HTMLElement>,
+    options: {
+      kind: 'tab' | 'page';
+      sourceId: string;
+      label: string;
+      accentColor?: string;
+      axis: 'horizontal' | 'vertical';
+    }
+  ) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, [data-reorder-ignore="true"]')) {
+      return;
+    }
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    let isDragging = false;
+    let latestSlot: DropSlot | null = null;
+    let latestClientX = startClientX;
+    let latestClientY = startClientY;
+    let rafId = 0;
+
+    const getOrderedRects = (): ItemRectSnapshot[] => {
+      const nb = workspaceRef.current.notebooks.find(
+        (n) => n.id === workspaceRef.current.activeNotebookId
+      );
+      if (!nb) return [];
+      if (options.kind === 'tab') {
+        const res: ItemRectSnapshot[] = [];
+        for (const tab of nb.tabs) {
+          const el = tabItemElsRef.current[tab.id];
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          res.push({ id: tab.id, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+        }
+        return res;
+      }
+      const tab = nb.tabs.find((t) => t.id === nb.activeTabId);
+      if (!tab) return [];
+      const res: ItemRectSnapshot[] = [];
+      for (const pg of tab.pages) {
+        const el = pageItemElsRef.current[pg.id];
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        res.push({ id: pg.id, left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
+      return res;
+    };
+
+    const updateDragAt = (clientX: number, clientY: number) => {
+      const rects = getOrderedRects();
+      const slot = resolveDropSlotFromRects(
+        rects,
+        options.sourceId,
+        clientX,
+        clientY,
+        options.axis
+      );
+      latestSlot = slot;
+      setReorderDrag({
+        kind: options.kind,
+        sourceId: options.sourceId,
+        label: options.label,
+        accentColor: options.accentColor,
+        axis: options.axis,
+        clientX,
+        clientY,
+        dropSlot: slot,
+      });
+    };
+
+    const tickAutoScroll = () => {
+      if (isDragging) {
+        if (options.kind === 'tab' && options.axis === 'horizontal' && tabsBarRef.current) {
+          const el = tabsBarRef.current;
+          const r = el.getBoundingClientRect();
+          let scrolled = false;
+          if (latestClientX > r.right - 28) {
+            el.scrollLeft += 10;
+            scrolled = true;
+          } else if (latestClientX < r.left + 28 && el.scrollLeft > 0) {
+            el.scrollLeft = Math.max(0, el.scrollLeft - 10);
+            scrolled = true;
+          }
+          if (scrolled) updateDragAt(latestClientX, latestClientY);
+        } else if (options.kind === 'page' && pagesListScrollRef.current) {
+          const el = pagesListScrollRef.current;
+          const r = el.getBoundingClientRect();
+          let scrolled = false;
+          if (latestClientY > r.bottom - 24) {
+            el.scrollTop += 10;
+            scrolled = true;
+          } else if (latestClientY < r.top + 24 && el.scrollTop > 0) {
+            el.scrollTop = Math.max(0, el.scrollTop - 10);
+            scrolled = true;
+          }
+          if (scrolled) updateDragAt(latestClientX, latestClientY);
+        }
+      }
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      latestClientX = ev.clientX;
+      latestClientY = ev.clientY;
+      if (!isDragging) {
+        if (
+          Math.abs(ev.clientX - startClientX) < 5 &&
+          Math.abs(ev.clientY - startClientY) < 5
+        ) {
+          return;
+        }
+        isDragging = true;
+        suppressReorderClickRef.current = true;
+        setTabMenuAnchor(null);
+        setPageMenuAnchor(null);
+        document.body.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
+        window.getSelection()?.removeAllRanges();
+        rafId = window.requestAnimationFrame(tickAutoScroll);
+      }
+      ev.preventDefault();
+      updateDragAt(ev.clientX, ev.clientY);
+    };
+
+    const finishDrag = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', finishDrag);
+      window.removeEventListener('pointercancel', finishDrag);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+
+      if (isDragging) {
+        setReorderDrag(null);
+        if (latestSlot) {
+          const { targetId, position } = latestSlot;
+          if (options.kind === 'tab') {
+            updateActiveNotebook((nb) => {
+              const nextTabs = reorderByDropSlot(nb.tabs, options.sourceId, targetId, position);
+              return nextTabs === nb.tabs ? nb : { ...nb, tabs: nextTabs };
+            });
+          } else {
+            updateActiveNotebook((nb) => {
+              const currentTab = nb.tabs.find((t) => t.id === nb.activeTabId);
+              if (!currentTab) return nb;
+              const nextPages = reorderByDropSlot(
+                currentTab.pages,
+                options.sourceId,
+                targetId,
+                position
+              );
+              if (nextPages === currentTab.pages) return nb;
+              return {
+                ...nb,
+                tabs: nb.tabs.map((t) =>
+                  t.id === nb.activeTabId ? { ...t, pages: nextPages } : t
+                ),
+              };
+            });
+          }
+        }
+        window.setTimeout(() => {
+          suppressReorderClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', finishDrag);
+    window.addEventListener('pointercancel', finishDrag);
+  };
+
   const handleAdjustPanelWidth = (delta: number) => {
     setPagesPanelWidth((prev) =>
       Math.min(PANEL_WIDTH_MAX, Math.max(PANEL_WIDTH_MIN, prev + delta))
@@ -6154,8 +6386,33 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             !isLocked &&
             tab.pages.some((p) => p.isUnread);
 
+          const isDraggingThisTab =
+            reorderDrag?.kind === 'tab' && reorderDrag.sourceId === tab.id;
+          const tabDropPos =
+            reorderDrag?.kind === 'tab' &&
+            reorderDrag.axis === 'horizontal' &&
+            reorderDrag.dropSlot?.targetId === tab.id
+              ? reorderDrag.dropSlot.position
+              : null;
+
           return (
-            <div key={tab.id} className="relative shrink-0">
+            <div
+              key={tab.id}
+              ref={(el) => {
+                tabItemElsRef.current[tab.id] = el;
+              }}
+              className="relative shrink-0"
+            >
+              {tabDropPos && (
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 bottom-0 z-20 w-[2px] bg-[#0F62FE] dark:bg-[#7CC4FF] ${
+                    tabDropPos === 'before' ? '-left-[3px]' : '-right-[3px]'
+                  }`}
+                >
+                  <span className="absolute -top-1 -left-[3px] w-2 h-2 rounded-full bg-[#0F62FE] dark:bg-[#7CC4FF]" />
+                </span>
+              )}
               {isRenaming ? (
                 <div
                   className="px-2.5 py-1 rounded-t-md flex items-center"
@@ -6177,27 +6434,44 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 </div>
               ) : (
                 <div
+                  onPointerDown={(e) =>
+                    startReorderDrag(e, {
+                      kind: 'tab',
+                      sourceId: tab.id,
+                      label: tab.name,
+                      accentColor: colorCfg.bg,
+                      axis: 'horizontal',
+                    })
+                  }
+                  onDragStart={(e) => e.preventDefault()}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     handleSelectTab(tab.id);
                     openTabMenuAtElement(tab.id, e.currentTarget);
                   }}
                   className={`inline-flex items-center rounded-t-md transition-all ${
-                    isActive ? 'pb-0.5 shadow-sm' : 'opacity-85 hover:opacity-100'
+                    isDraggingThisTab
+                      ? 'opacity-45 scale-[0.97]'
+                      : isActive
+                        ? 'pb-0.5 shadow-sm'
+                        : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: colorCfg.bg }}
                 >
                   <button
                     type="button"
                     data-list-row-btn="true"
-                    onClick={() => handleSelectTab(tab.id)}
+                    onClick={() => {
+                      if (suppressReorderClickRef.current) return;
+                      handleSelectTab(tab.id);
+                    }}
                     onDoubleClick={() => {
                       setRenamingTabId(tab.id);
                       setTabNameDraft(tab.name);
                       setTabMenuAnchor(null);
                     }}
-                    title="Clique para abrir · Duplo clique para renomear · Botão direito para opções"
-                    className={`pl-3 pr-1.5 py-1.5 text-xs text-white whitespace-nowrap inline-flex items-center gap-1.5 !opacity-100 ${
+                    title="Clique para abrir · Arraste para mudar de posição · Duplo clique para renomear · Botão direito para opções"
+                    className={`pl-3 pr-1.5 py-1.5 text-xs text-white whitespace-nowrap inline-flex items-center gap-1.5 select-none !opacity-100 ${
                       isActive || hasUnreadInTab ? 'font-bold' : 'font-medium'
                     }`}
                   >
@@ -6219,6 +6493,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   <button
                     type="button"
                     data-list-row-btn="true"
+                    data-reorder-ignore="true"
                     aria-haspopup="menu"
                     aria-expanded={isMenuOpen}
                     onClick={(e) => {
@@ -6456,24 +6731,61 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 viewPrefs.showUnreadHighlights &&
                 !isLocked &&
                 tab.pages.some((p) => p.isUnread);
+              const isDraggingThisTab =
+                reorderDrag?.kind === 'tab' && reorderDrag.sourceId === tab.id;
+              const tabDropPos =
+                reorderDrag?.kind === 'tab' &&
+                reorderDrag.axis === 'vertical' &&
+                reorderDrag.dropSlot?.targetId === tab.id
+                  ? reorderDrag.dropSlot.position
+                  : null;
               return (
                 <div
                   key={tab.id}
+                  ref={(el) => {
+                    tabItemElsRef.current[tab.id] = el;
+                  }}
+                  onPointerDown={(e) =>
+                    startReorderDrag(e, {
+                      kind: 'tab',
+                      sourceId: tab.id,
+                      label: tab.name,
+                      accentColor: colorCfg.bg,
+                      axis: 'vertical',
+                    })
+                  }
+                  onDragStart={(e) => e.preventDefault()}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     handleSelectTab(tab.id);
                     openTabMenuAtElement(tab.id, e.currentTarget);
                   }}
-                  className={`flex items-center justify-between gap-1 rounded-md px-2 py-1.5 transition-all ${
-                    isActive ? 'shadow-sm ring-1 ring-white/40' : 'opacity-85 hover:opacity-100'
+                  className={`relative flex items-center justify-between gap-1 rounded-md px-2 py-1.5 transition-all ${
+                    isDraggingThisTab
+                      ? 'opacity-45'
+                      : isActive
+                        ? 'shadow-sm ring-1 ring-white/40'
+                        : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: colorCfg.bg }}
                 >
+                  {tabDropPos && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-0 right-0 z-20 h-[2px] bg-[#0F62FE] dark:bg-[#7CC4FF] ${
+                        tabDropPos === 'before' ? '-top-[3px]' : '-bottom-[3px]'
+                      }`}
+                    />
+                  )}
                   <button
                     type="button"
                     data-list-row-btn="true"
-                    onClick={() => handleSelectTab(tab.id)}
-                    className={`flex-1 min-w-0 text-left text-xs text-white flex items-center gap-1.5 truncate !opacity-100 ${
+                    onClick={() => {
+                      if (suppressReorderClickRef.current) return;
+                      handleSelectTab(tab.id);
+                    }}
+                    title="Clique para abrir · Arraste para mudar de posição"
+                    className={`flex-1 min-w-0 text-left text-xs text-white flex items-center gap-1.5 truncate select-none !opacity-100 ${
                       isActive || hasUnreadInTab ? 'font-bold' : 'font-medium'
                     }`}
                   >
@@ -6489,6 +6801,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   <button
                     type="button"
                     data-list-row-btn="true"
+                    data-reorder-ignore="true"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleSelectTab(tab.id);
@@ -7229,7 +7542,19 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             </p>
           </div>
 
-          <div className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-white/12 dark:divide-[#CBD5E1] bg-[#003865] dark:bg-[#EEF2F7]">
+          <div
+            ref={pagesListScrollRef}
+            onContextMenu={(e) => {
+              if (isActiveTabLocked) return;
+              e.preventDefault();
+              e.stopPropagation();
+              setPageMenuAnchor(null);
+              setTabMenuAnchor(null);
+              setNoteContextMenu(null);
+              setPagesAreaContextMenu({ top: e.clientY, left: e.clientX });
+            }}
+            className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-white/12 dark:divide-[#CBD5E1] bg-[#003865] dark:bg-[#EEF2F7]"
+          >
             {sortedPages.map((pg) => {
               const isActive = pg.id === activePage.id;
               const isRenaming = renamingPageId === pg.id;
@@ -7245,22 +7570,54 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 pageClipboard.sourceNotebookId === activeNotebook.id &&
                 pageClipboard.sourceTabId === activeTab.id &&
                 pageClipboard.page.id === pg.id;
+              const isDraggingThisPage =
+                reorderDrag?.kind === 'page' && reorderDrag.sourceId === pg.id;
+              const pageDropPos =
+                reorderDrag?.kind === 'page' && reorderDrag.dropSlot?.targetId === pg.id
+                  ? reorderDrag.dropSlot.position
+                  : null;
 
               return (
                 <div
                   key={pg.id}
+                  ref={(el) => {
+                    pageItemElsRef.current[pg.id] = el;
+                  }}
+                  onPointerDown={(e) => {
+                    if (isRenaming || isConfirmDel) return;
+                    startReorderDrag(e, {
+                      kind: 'page',
+                      sourceId: pg.id,
+                      label: pg.title || 'Página sem título',
+                      accentColor: activeColor.bg,
+                      axis: 'vertical',
+                    });
+                  }}
+                  onDragStart={(e) => e.preventDefault()}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     openPageMenuAt(pg.id, e.clientY, e.clientX);
                   }}
-                  className={`group ${indentPaddingClass} py-2.5 transition-colors ${
-                    isActive
-                      ? 'bg-white/18 dark:bg-[#FFFFFF] border-l-[3px] ring-1 ring-inset ring-white/45 dark:ring-[#CBD5E1]'
-                      : 'hover:bg-white/12 dark:hover:bg-[#FFFFFF]/80'
+                  className={`relative group ${indentPaddingClass} py-2.5 transition-colors ${
+                    isDraggingThisPage
+                      ? 'opacity-45'
+                      : isActive
+                        ? 'bg-white/18 dark:bg-[#FFFFFF] border-l-[3px] ring-1 ring-inset ring-white/45 dark:ring-[#CBD5E1]'
+                        : 'hover:bg-white/12 dark:hover:bg-[#FFFFFF]/80'
                   } ${isCutPending ? 'opacity-60 border-dashed' : ''}`}
                   style={isActive ? { borderLeftColor: activeColor.bg } : undefined}
                 >
+                  {pageDropPos && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute left-0 right-0 z-20 h-[2px] bg-[#7CC4FF] dark:bg-[#0F62FE] ${
+                        pageDropPos === 'before' ? 'top-0' : 'bottom-0'
+                      }`}
+                    >
+                      <span className="absolute -left-0.5 -top-[3px] w-2 h-2 rounded-full bg-[#7CC4FF] dark:bg-[#0F62FE]" />
+                    </span>
+                  )}
                   {isRenaming ? (
                     <div className="flex items-center gap-1">
                       <input
@@ -7314,12 +7671,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       <button
                         type="button"
                         data-list-row-btn="true"
-                        onClick={() => handleSelectPage(activeTab.id, pg.id)}
+                        onClick={() => {
+                          if (suppressReorderClickRef.current) return;
+                          handleSelectPage(activeTab.id, pg.id);
+                        }}
                         onDoubleClick={() => {
                           setRenamingPageId(pg.id);
                           setPageNameDraft(pg.title);
                         }}
-                        className="flex-1 text-left min-w-0 !opacity-100 selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]"
+                        title="Clique para abrir · Arraste para mudar de posição · Duplo clique para renomear"
+                        className="flex-1 text-left min-w-0 select-none !opacity-100 selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]"
                       >
                         <div className="flex items-center gap-1.5 min-w-0 selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]">
                           {indentLevel > 0 && (
@@ -7375,7 +7736,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         )}
                       </button>
 
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                      <div
+                        data-reorder-ignore="true"
+                        className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0"
+                      >
                         <button
                           type="button"
                           data-list-row-btn="true"
@@ -8422,6 +8786,53 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           );
         })()}
 
+      {/* Portal-rendered Pages List Empty-Area Context Menu (matches image_bf0fe972.png) */}
+      {pagesAreaContextMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const menuWidth = 216;
+            const menuHeight = 46;
+            const maxLeft = Math.max(12, window.innerWidth - menuWidth - 12);
+            const maxTop = Math.max(12, window.innerHeight - menuHeight - 12);
+            const left = Math.min(Math.max(12, pagesAreaContextMenu.left), maxLeft);
+            const top = Math.min(Math.max(12, pagesAreaContextMenu.top), maxTop);
+            return (
+              <div
+                ref={pagesAreaMenuRef}
+                role="menu"
+                aria-label="Opções da lista de páginas"
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                style={{ top: `${top}px`, left: `${left}px`, width: `${menuWidth}px` }}
+                className="fixed z-[9999] bg-white dark:bg-[#1E2530] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-2xl py-1.5 text-xs select-none"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-list-row-btn="true"
+                  onClick={() => {
+                    setPagesAreaContextMenu(null);
+                    handleAddPageBelow();
+                  }}
+                  className="w-full text-left px-3 py-1.5 text-[#1E293B] dark:text-[#F1F5F9] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center gap-2.5 transition-colors !opacity-100"
+                >
+                  <Plus className="w-4 h-4 text-[#0F62FE] dark:text-[#7CC4FF] shrink-0" />
+                  <span>
+                    <u>N</u>ova Página (Ctrl+O)
+                  </span>
+                </button>
+              </div>
+            );
+          })(),
+          document.body
+        )}
+
       {/* Page Action Modals (Move or Copy / Version History) */}
       {pageDialog &&
         (() => {
@@ -8935,6 +9346,29 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           onClose={() => setIsQuickStickyOpen(false)}
         />
       )}
+
+      {/* Floating drag ghost pill when reordering tabs or pages */}
+      {reorderDrag &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            style={{
+              left: `${reorderDrag.clientX + 12}px`,
+              top: `${reorderDrag.clientY + 12}px`,
+            }}
+            className="fixed z-[10000] pointer-events-none inline-flex items-center gap-1.5 max-w-[220px] px-2.5 py-1 rounded-md bg-[#003865] dark:bg-[#161F30] text-white border border-white/25 dark:border-[#38BDF8]/60 shadow-lg text-xs font-semibold"
+          >
+            {reorderDrag.accentColor && (
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: reorderDrag.accentColor }}
+              />
+            )}
+            <span className="truncate">{reorderDrag.label}</span>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
