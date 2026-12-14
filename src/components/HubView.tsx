@@ -6,6 +6,7 @@ interface HubViewProps {
   userKey: string;
   userId?: string;
   userEmail?: string;
+  isActive?: boolean;
   isDark?: boolean;
   onToggleTheme?: () => void;
   onNotify?: (
@@ -21,6 +22,7 @@ export const HubView: React.FC<HubViewProps> = ({
   userKey,
   userId,
   userEmail,
+  isActive = true,
   isDark,
   onToggleTheme,
   onNotify,
@@ -32,6 +34,7 @@ export const HubView: React.FC<HubViewProps> = ({
       userKey={userKey}
       userId={userId}
       userEmail={userEmail}
+      isActive={isActive}
       isDark={isDark}
       onToggleTheme={onToggleTheme}
       onNotify={onNotify}

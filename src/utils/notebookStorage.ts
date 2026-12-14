@@ -1112,9 +1112,14 @@ export function parseNotebookWorkspaceState(
   return null;
 }
 
+const memoryWorkspaceCache = new Map<string, NotebookWorkspaceState>();
+let cachedNotebookDbPromise: Promise<IDBDatabase | null> | null = null;
+
 function openNotebookDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (cachedNotebookDbPromise) return cachedNotebookDbPromise;
+
+  cachedNotebookDbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(IDB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -1123,12 +1128,59 @@ function openNotebookDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(IDB_STORE);
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          cachedNotebookDbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          cachedNotebookDbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        cachedNotebookDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      cachedNotebookDbPromise = null;
       resolve(null);
     }
   });
+
+  return cachedNotebookDbPromise;
+}
+
+export function getCachedNotebookWorkspaceForUser(
+  userKey: string
+): NotebookWorkspaceState | null {
+  return memoryWorkspaceCache.get(userKey) || null;
+}
+
+export function loadStoredNotebookWorkspaceSync(
+  userKey: string
+): NotebookWorkspaceState | null {
+  const cached = memoryWorkspaceCache.get(userKey);
+  if (cached) return cached;
+
+  const storageKey = `${LS_PREFIX}${userKey}`;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsedLs = parseNotebookWorkspaceState(JSON.parse(raw), Date.now());
+        if (parsedLs) {
+          memoryWorkspaceCache.set(userKey, parsedLs);
+          return parsedLs;
+        }
+      }
+    }
+  } catch {
+    // Ignore localStorage parse failures
+  }
+
+  return null;
 }
 
 export async function loadNotebookStateForUser(userKey: string): Promise<NotebookState> {
@@ -1172,12 +1224,24 @@ export async function saveNotebookStateForUser(
   });
 }
 
+function pickFresherWorkspace(
+  a: NotebookWorkspaceState | null,
+  b: NotebookWorkspaceState | null
+): NotebookWorkspaceState | null {
+  if (!a) return b;
+  if (!b) return a;
+  const aMs = Date.parse(a.updatedAt || '') || 0;
+  const bMs = Date.parse(b.updatedAt || '') || 0;
+  return bMs > aMs ? b : a;
+}
+
 export async function loadStoredNotebookWorkspaceForUser(
   userKey: string
 ): Promise<NotebookWorkspaceState | null> {
   const storageKey = `${LS_PREFIX}${userKey}`;
   const db = await openNotebookDb();
   const nowMs = Date.now();
+  let idbWorkspace: NotebookWorkspaceState | null = null;
 
   if (db) {
     try {
@@ -1188,26 +1252,33 @@ export async function loadStoredNotebookWorkspaceForUser(
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       });
-      const parsedIdb = parseNotebookWorkspaceState(idbData, nowMs);
-      if (parsedIdb) return parsedIdb;
+      idbWorkspace = parseNotebookWorkspaceState(idbData, nowMs);
     } catch {
       // Fall back to localStorage
     }
   }
 
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) {
-        const parsedLs = parseNotebookWorkspaceState(JSON.parse(raw), nowMs);
-        if (parsedLs) return parsedLs;
+  let lsWorkspace: NotebookWorkspaceState | null = null;
+  if (!idbWorkspace) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const raw = window.localStorage.getItem(storageKey);
+        if (raw) {
+          lsWorkspace = parseNotebookWorkspaceState(JSON.parse(raw), nowMs);
+        }
       }
+    } catch {
+      // Ignore localStorage parse failures
     }
-  } catch {
-    // Ignore localStorage parse failures
   }
 
-  return null;
+  const fromDisk = idbWorkspace || lsWorkspace;
+  const cached = memoryWorkspaceCache.get(userKey) || null;
+  const best = pickFresherWorkspace(fromDisk, cached);
+  if (best) {
+    memoryWorkspaceCache.set(userKey, best);
+  }
+  return best;
 }
 
 export async function loadNotebookWorkspaceForUser(
@@ -1221,6 +1292,7 @@ export async function saveNotebookWorkspaceForUser(
   userKey: string,
   state: NotebookWorkspaceState
 ): Promise<void> {
+  memoryWorkspaceCache.set(userKey, state);
   const storageKey = `${LS_PREFIX}${userKey}`;
   const db = await openNotebookDb();
 

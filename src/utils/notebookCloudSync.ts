@@ -1350,12 +1350,65 @@ export function subscribeNotebookLiveSync(
   };
 }
 
+export type MetadataFirstDecision =
+  | 'use-local-up-to-date'
+  | 'push-local'
+  | 'fetch-cloud';
+
+export function evaluateMetadataFirstSync(params: {
+  localUpdatedAt?: string;
+  localIsDefaultEmpty: boolean;
+  cloudRowUpdatedAt?: string | null;
+  hasPendingLocalChanges: boolean;
+}): MetadataFirstDecision {
+  const { localUpdatedAt, localIsDefaultEmpty, cloudRowUpdatedAt, hasPendingLocalChanges } = params;
+
+  if (localIsDefaultEmpty) {
+    return cloudRowUpdatedAt ? 'fetch-cloud' : 'use-local-up-to-date';
+  }
+
+  if (!cloudRowUpdatedAt) {
+    return 'push-local';
+  }
+
+  const localMs = Date.parse(localUpdatedAt || '');
+  const cloudMs = Date.parse(cloudRowUpdatedAt);
+
+  if (!Number.isFinite(localMs) || !Number.isFinite(cloudMs)) {
+    return 'fetch-cloud';
+  }
+
+  if (hasPendingLocalChanges) {
+    return localMs >= cloudMs ? 'push-local' : 'fetch-cloud';
+  }
+
+  if (localMs === cloudMs) {
+    return 'use-local-up-to-date';
+  }
+
+  if (localMs > cloudMs) {
+    return 'push-local';
+  }
+
+  return 'fetch-cloud';
+}
+
+export function prefetchNotebookWorkspaceLocal(
+  userKey: string
+): Promise<NotebookWorkspaceState | null> {
+  return loadStoredNotebookWorkspaceForUser(userKey).catch(() => null);
+}
+
 export async function loadNotebookWorkspaceWithCloud(
   userKey: string,
   userId?: string,
-  userEmail?: string
+  userEmail?: string,
+  options?: { localWorkspaceHint?: NotebookWorkspaceState | null }
 ): Promise<CloudLoadResult> {
-  const localStored = await loadStoredNotebookWorkspaceForUser(userKey);
+  const localStored =
+    options?.localWorkspaceHint !== undefined
+      ? options.localWorkspaceHint
+      : await loadStoredNotebookWorkspaceForUser(userKey);
   const pendingLocal = hasPendingCloudSync(userKey);
 
   if (!isSupabaseConfigured || !userId) {
@@ -1393,6 +1446,78 @@ export async function loadNotebookWorkspaceWithCloud(
           status: 'error',
           source: localStored ? 'local' : 'default',
           error: diag,
+        };
+      }
+    }
+
+    // Fast path: when a non-empty local cache exists, query only the tiny `updated_at` column
+    // first so we skip downloading megabytes of `workspace_data` when already synchronized.
+    const localIsDefaultEmpty = localStored ? isDefaultEmptyWorkspace(localStored) : true;
+    if (localStored && !localIsDefaultEmpty) {
+      let { data: meta, error: metaError } = await supabase
+        .from(BASISNOTE_CLOUD_TABLE)
+        .select('updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (metaError && classifySupabaseSyncError(metaError).kind === 'auth') {
+        const refreshed = await ensureActiveSessionForSync(true);
+        if (refreshed.ok) {
+          const retried = await supabase
+            .from(BASISNOTE_CLOUD_TABLE)
+            .select('updated_at')
+            .eq('user_id', userId)
+            .maybeSingle();
+          meta = retried.data;
+          metaError = retried.error;
+        }
+      }
+
+      if (metaError) {
+        const diag = classifySupabaseSyncError(metaError);
+        preservePendingIfLocalHasContent();
+        console.warn('[BasisNote CloudSync] Erro ao verificar versão na nuvem:', diag);
+        return {
+          workspace: localStored,
+          status: diagnosticsToCloudStatus(diag),
+          source: 'local',
+          error: diag,
+        };
+      }
+
+      const cloudMetaUpdatedAt = typeof meta?.updated_at === 'string' ? meta.updated_at : null;
+      const decision = evaluateMetadataFirstSync({
+        localUpdatedAt: localStored.updatedAt,
+        localIsDefaultEmpty: false,
+        cloudRowUpdatedAt: cloudMetaUpdatedAt,
+        hasPendingLocalChanges: pendingLocal,
+      });
+
+      if (cloudMetaUpdatedAt) {
+        setLastCloudUpdatedAt(userId, cloudMetaUpdatedAt);
+      }
+
+      if (decision === 'use-local-up-to-date') {
+        setPendingCloudSync(userKey, false);
+        return {
+          workspace: localStored,
+          status: 'cloud',
+          source: 'local',
+        };
+      }
+
+      if (decision === 'push-local') {
+        const pushRes = await saveNotebookWorkspaceToCloud(
+          userKey,
+          localStored,
+          userId,
+          userEmail
+        );
+        return {
+          workspace: localStored,
+          status: pushRes.status,
+          source: 'local',
+          error: pushRes.error,
         };
       }
     }

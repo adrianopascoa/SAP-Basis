@@ -41,6 +41,21 @@ export function getSupabaseDiagnosticHost(): string | null {
   }
 }
 
+if (isConfigured && rawUrl && typeof document !== 'undefined') {
+  try {
+    const origin = new URL(rawUrl).origin;
+    if (!document.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      link.crossOrigin = 'anonymous';
+      document.head.appendChild(link);
+    }
+  } catch {
+    // Ignore invalid URL in preconnect hint
+  }
+}
+
 if (!isConfigured) {
   console.warn(
     '[AI Studio] Supabase URL ou Anon Key não configuradas — usando autenticação local em memória/navegador.'

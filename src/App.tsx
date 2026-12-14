@@ -39,6 +39,7 @@ import {
 import { clearAllDrafts } from './utils/draftStorage';
 import { copyTextToClipboard } from './utils/clipboard';
 import { prefetchRoute } from './utils/routePrefetch';
+import { prefetchNotebookWorkspaceLocal } from './utils/notebookCloudSync';
 import { useTheme } from './hooks/useTheme';
 import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
 import {
@@ -336,6 +337,7 @@ export default function App() {
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
+  const [hasVisitedHub, setHasVisitedHub] = useState<boolean>(() => route === 'hub');
   const [hasVisitedExtrator, setHasVisitedExtrator] = useState<boolean>(
     () => route === 'extrator-su53'
   );
@@ -394,6 +396,9 @@ export default function App() {
       hashParams?.get('error') ||
       searchParams.get('error');
 
+    // Prefetch do chunk do BasisNote em paralelo à verificação de sessão para eliminar waterfall
+    prefetchRoute('hub');
+
     // 1. Obter sessão inicial do Supabase
     supabase.auth.getSession().then(({ data: { session: initialSession }, error }) => {
       if (!isMounted) return;
@@ -409,6 +414,12 @@ export default function App() {
         setRoute('login');
         publishToast('warning', 'Acesso restrito', ALLOWED_EMAIL_DOMAIN_ERROR);
         return;
+      }
+
+      if (initialSession) {
+        const initialUserKey =
+          initialSession.user?.email?.toLowerCase() || initialSession.user?.id || 'local-default';
+        void prefetchNotebookWorkspaceLocal(initialUserKey);
       }
 
       setSession(initialSession);
@@ -504,8 +515,12 @@ export default function App() {
 
   useEffect(() => {
     if (!session) {
+      setHasVisitedHub(false);
       setHasVisitedExtrator(false);
       return;
+    }
+    if (route === 'hub') {
+      setHasVisitedHub(true);
     }
     if (route === 'extrator-su53') {
       setHasVisitedExtrator(true);
@@ -1272,6 +1287,25 @@ export default function App() {
               </div>
             }
           >
+          {(hasVisitedHub || route === 'hub') && (
+            <div
+              className={route === 'hub' ? transitionClass : 'hidden'}
+              aria-hidden={route !== 'hub'}
+            >
+              <HubView
+                userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+                userId={session?.user?.id}
+                userEmail={session?.user?.email || undefined}
+                isActive={route === 'hub'}
+                isDark={theme === 'dark'}
+                onToggleTheme={toggleTheme}
+                onNotify={notify}
+                pendingReminderNav={pendingReminderNav}
+                onConsumePendingReminderNav={() => setPendingReminderNav(null)}
+              />
+            </div>
+          )}
+
           {(hasVisitedExtrator || route === 'extrator-su53') && (
             <div
               className={route === 'extrator-su53' ? transitionClass : 'hidden'}
@@ -1289,20 +1323,8 @@ export default function App() {
             </div>
           )}
 
-          {route !== 'extrator-su53' && (
+          {route !== 'extrator-su53' && route !== 'hub' && (
           <div key={route} className={transitionClass}>
-            {route === 'hub' && (
-              <HubView
-                userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
-                userId={session?.user?.id}
-                userEmail={session?.user?.email || undefined}
-                isDark={theme === 'dark'}
-                onToggleTheme={toggleTheme}
-                onNotify={notify}
-                pendingReminderNav={pendingReminderNav}
-                onConsumePendingReminderNav={() => setPendingReminderNav(null)}
-              />
-            )}
 
             {route === 'arm-grc' && (
               <ArmGrcView

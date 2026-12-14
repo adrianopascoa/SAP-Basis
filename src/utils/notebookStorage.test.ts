@@ -18,6 +18,7 @@ import {
   exportSectionBackupJson,
   exportWorkspaceBackupJson,
   formatPtBrPageTimestamp,
+  getCachedNotebookWorkspaceForUser,
   getDueReminders,
   getNotebookUserKey,
   getTrashDaysRemaining,
@@ -26,10 +27,12 @@ import {
   importBackupToWorkspace,
   importNotebookBackupJson,
   isLegacySectionPasswordHash,
+  loadStoredNotebookWorkspaceSync,
   moveNotebookToTrash,
   parseNotebookState,
   parseNotebookWorkspaceState,
   restoreNotebookFromTrash,
+  saveNotebookWorkspaceForUser,
   upsertAutoPageVersion,
   verifySectionPassword,
 } from './notebookStorage';
@@ -516,6 +519,38 @@ test('createSectionPasswordHash uses salted PBKDF2-SHA256 and verifySectionPassw
   assert.equal(isLegacySectionPasswordHash(legacyHash), true);
   assert.equal(await verifySectionPassword('segredo-antigo', legacyHash), true);
   assert.equal(await verifySectionPassword('incorreta', legacyHash), false);
+});
+
+test('fast stripHtmlToPlainText removes scripts, styles, and large base64 images while decoding entities cleanly', () => {
+  const hugeImg = `<img src="data:image/png;base64,${'A'.repeat(20000)}" alt="print" />`;
+  const html = `
+    <style>.x { color: red; }</style>
+    <script>alert('xss')</script>
+    <h2>Chamado&nbsp;INC0136481</h2>
+    <p>Transa&#231;&#227;o ZFI457 &amp; &quot;garantia&quot; &#x2014; OK</p>
+    ${hugeImg}
+  `;
+  const plain = stripHtmlToPlainText(html);
+  assert.equal(plain.includes('alert'), false);
+  assert.equal(plain.includes('color: red'), false);
+  assert.equal(plain.includes('AAAA'), false);
+  assert.equal(plain.includes('Chamado INC0136481'), true);
+  assert.equal(plain.includes('Transação ZFI457 & "garantia" — OK'), true);
+});
+
+test('saveNotebookWorkspaceForUser populates instant synchronous memory cache for zero-latency reloads', async () => {
+  const userKey = 'fast-cache-user@empresa.com';
+  const ws = createDefaultWorkspaceState('2026-12-14T10:00:00.000Z');
+  ws.notebooks[0].tabs[0].pages[0].title = 'Nota Instantânea';
+
+  await saveNotebookWorkspaceForUser(userKey, ws);
+  const fromMemory = getCachedNotebookWorkspaceForUser(userKey);
+  const fromSync = loadStoredNotebookWorkspaceSync(userKey);
+
+  assert.ok(fromMemory);
+  assert.ok(fromSync);
+  assert.equal(fromMemory.notebooks[0].tabs[0].pages[0].title, 'Nota Instantânea');
+  assert.equal(fromSync.notebooks[0].tabs[0].pages[0].title, 'Nota Instantânea');
 });
 
 

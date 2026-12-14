@@ -62,12 +62,21 @@ function ensureHooks(): void {
   });
 }
 
+const MAX_SANITIZE_CACHE = 120;
+const sanitizeHtmlCache = new Map<string, string>();
+
 export function sanitizeRichNoteHtml(rawHtml: string): string {
   if (!rawHtml || !rawHtml.trim()) return '';
   if (typeof window === 'undefined') return rawHtml;
+
+  const cached = sanitizeHtmlCache.get(rawHtml);
+  if (cached !== undefined) {
+    return cached;
+  }
+
   ensureHooks();
 
-  return DOMPurify.sanitize(rawHtml, {
+  const sanitized = DOMPurify.sanitize(rawHtml, {
     USE_PROFILES: { html: true },
     ADD_TAGS: ['input'],
     ADD_ATTR: [
@@ -86,6 +95,15 @@ export function sanitizeRichNoteHtml(rawHtml: string): string {
     FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'oninput', 'onchange'],
     ALLOWED_URI_REGEXP: /^(?:https?:\/\/|mailto:|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i,
   });
+
+  if (sanitizeHtmlCache.size >= MAX_SANITIZE_CACHE) {
+    const firstKey = sanitizeHtmlCache.keys().next().value;
+    if (firstKey !== undefined) {
+      sanitizeHtmlCache.delete(firstKey);
+    }
+  }
+  sanitizeHtmlCache.set(rawHtml, sanitized);
+  return sanitized;
 }
 
 export function escapeHtmlText(text: string): string {
@@ -97,14 +115,49 @@ export function escapeHtmlText(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+let cachedEntityTextarea: HTMLTextAreaElement | null = null;
+
+function decodeHtmlEntitiesFast(text: string): string {
+  if (!text.includes('&')) return text;
+  const basic = text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
+      const cp = Number.parseInt(hex, 16);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec: string) => {
+      const cp = Number.parseInt(dec, 10);
+      return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+    });
+
+  if (typeof document !== 'undefined' && /&[a-zA-Z]{2,12};/.test(basic)) {
+    if (!cachedEntityTextarea) {
+      cachedEntityTextarea = document.createElement('textarea');
+    }
+    cachedEntityTextarea.innerHTML = basic;
+    return cachedEntityTextarea.value;
+  }
+
+  return basic;
+}
+
 export function stripHtmlToPlainText(html: string): string {
   if (!html) return '';
-  if (typeof document !== 'undefined') {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = sanitizeRichNoteHtml(html);
-    return (tmp.innerText || tmp.textContent || '').trim();
-  }
-  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const withoutDangerousBlocks = html
+    .replace(/<(script|style|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<img\b[^>]*>/gi, ' ')
+    .replace(/<\/?(?:p|div|br|li|tr|td|th|h[1-6]|blockquote|pre|hr)\b[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '');
+
+  return decodeHtmlEntitiesFast(withoutDangerousBlocks)
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function getCombinedPageHtml(page?: {

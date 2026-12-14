@@ -4,6 +4,7 @@ import {
   buildCloudWorkspacePayload,
   classifySupabaseSyncError,
   diagnosticsToCloudStatus,
+  evaluateMetadataFirstSync,
   isDefaultEmptyWorkspace,
   mergeIncomingRemoteWorkspace,
   resolveInitialWorkspaceSync,
@@ -273,3 +274,76 @@ test('buildCloudWorkspacePayload compacts or strips page version history without
   assert.equal(stripped.notebooks[0].tabs[0].pages[0].versions, undefined);
   assert.equal(ws.notebooks[0].tabs[0].pages[0].versions?.length, 4);
 });
+
+test('evaluateMetadataFirstSync skips full cloud JSONB download when local workspace is already up-to-date or pending push', () => {
+  const localWithNotes = createDefaultWorkspaceState('2026-12-12T10:00:00.000Z');
+  localWithNotes.notebooks[0].tabs[0].pages[0].htmlContent = '<p>Anotação já sincronizada</p>';
+
+  // Exact same timestamp (even with Postgres +00:00 format) -> skip download!
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: localWithNotes.updatedAt,
+      localIsDefaultEmpty: isDefaultEmptyWorkspace(localWithNotes),
+      cloudRowUpdatedAt: '2026-12-12T10:00:00.000+00:00',
+      hasPendingLocalChanges: false,
+    }),
+    'use-local-up-to-date'
+  );
+
+  // Cloud row doesn't exist yet -> push local without downloading
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: localWithNotes.updatedAt,
+      localIsDefaultEmpty: isDefaultEmptyWorkspace(localWithNotes),
+      cloudRowUpdatedAt: null,
+      hasPendingLocalChanges: false,
+    }),
+    'push-local'
+  );
+
+  // Local has pending offline edits newer than cloud -> push local without downloading
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: localWithNotes.updatedAt,
+      localIsDefaultEmpty: isDefaultEmptyWorkspace(localWithNotes),
+      cloudRowUpdatedAt: '2026-12-12T09:50:00.000Z',
+      hasPendingLocalChanges: true,
+    }),
+    'push-local'
+  );
+
+  // Cloud is newer than local -> fetch full workspace_data
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: localWithNotes.updatedAt,
+      localIsDefaultEmpty: isDefaultEmptyWorkspace(localWithNotes),
+      cloudRowUpdatedAt: '2026-12-12T10:05:00.000Z',
+      hasPendingLocalChanges: false,
+    }),
+    'fetch-cloud'
+  );
+
+  // Local is empty default and cloud exists -> fetch cloud even if local timestamp is newer
+  const localEmpty = createDefaultWorkspaceState('2026-12-12T12:00:00.000Z');
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: localEmpty.updatedAt,
+      localIsDefaultEmpty: isDefaultEmptyWorkspace(localEmpty),
+      cloudRowUpdatedAt: '2026-12-10T08:00:00.000Z',
+      hasPendingLocalChanges: false,
+    }),
+    'fetch-cloud'
+  );
+
+  // No local workspace -> fetch cloud
+  assert.equal(
+    evaluateMetadataFirstSync({
+      localUpdatedAt: undefined,
+      localIsDefaultEmpty: true,
+      cloudRowUpdatedAt: '2026-12-10T08:00:00.000Z',
+      hasPendingLocalChanges: false,
+    }),
+    'fetch-cloud'
+  );
+});
+

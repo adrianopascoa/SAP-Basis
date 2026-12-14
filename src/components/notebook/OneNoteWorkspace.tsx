@@ -77,6 +77,8 @@ import {
   hasPageSnapshotContent,
   importBackupToWorkspace,
   isLegacySectionPasswordHash,
+  loadStoredNotebookWorkspaceForUser,
+  loadStoredNotebookWorkspaceSync,
   moveNotebookToTrash,
   restoreNotebookFromTrash,
   restoreTrashedPageInNotebook,
@@ -197,6 +199,7 @@ interface OneNoteWorkspaceProps {
   userKey: string;
   userId?: string;
   userEmail?: string;
+  isActive?: boolean;
   isDark?: boolean;
   onToggleTheme?: () => void;
   onNotify?: (
@@ -435,22 +438,100 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function applyDeepLinkToWorkspace(loaded: NotebookWorkspaceState): NotebookWorkspaceState {
+  if (typeof window === 'undefined') return loaded;
+
+  const params = new URLSearchParams(window.location.search);
+  const hashTabMatch = window.location.hash.match(/nb-tab=([^&]+)/);
+  const hashPageMatch = window.location.hash.match(/nb-page=([^&]+)/);
+  const linkedTabId =
+    params.get('nbTab') || (hashTabMatch ? decodeURIComponent(hashTabMatch[1]) : null);
+  const linkedPageId =
+    params.get('nbPage') || (hashPageMatch ? decodeURIComponent(hashPageMatch[1]) : null);
+
+  if (linkedTabId) {
+    const matchingNotebook = loaded.notebooks.find((nb) =>
+      nb.tabs.some((t) => t.id === linkedTabId)
+    );
+    if (matchingNotebook) {
+      return {
+        ...loaded,
+        activeNotebookId: matchingNotebook.id,
+        notebooks: loaded.notebooks.map((nb) =>
+          nb.id === matchingNotebook.id
+            ? {
+                ...nb,
+                activeTabId: linkedTabId,
+                tabs: nb.tabs.map((t) => {
+                  if (t.id !== linkedTabId || !linkedPageId) return t;
+                  return t.pages.some((p) => p.id === linkedPageId)
+                    ? { ...t, activePageId: linkedPageId }
+                    : t;
+                }),
+              }
+            : nb
+        ),
+      };
+    }
+  } else if (linkedPageId) {
+    for (const nb of loaded.notebooks) {
+      const matchingTab = nb.tabs.find((t) => t.pages.some((p) => p.id === linkedPageId));
+      if (matchingTab) {
+        return {
+          ...loaded,
+          activeNotebookId: nb.id,
+          notebooks: loaded.notebooks.map((n) =>
+            n.id === nb.id
+              ? {
+                  ...n,
+                  activeTabId: matchingTab.id,
+                  tabs: n.tabs.map((t) =>
+                    t.id === matchingTab.id ? { ...t, activePageId: linkedPageId } : t
+                  ),
+                }
+              : n
+          ),
+        };
+      }
+    }
+  }
+
+  return loaded;
+}
+
 export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   userKey,
   userId,
   userEmail,
+  isActive = true,
   isDark,
   onToggleTheme,
   onNotify,
   pendingReminderNav,
   onConsumePendingReminderNav,
 }) => {
-  const [workspace, setWorkspace] = useState<NotebookWorkspaceState>(() =>
-    createDefaultWorkspaceState()
+  const initialBootRef = useRef<{
+    userKey: string;
+    workspace: NotebookWorkspaceState | null;
+  } | null>(null);
+  if (initialBootRef.current === null) {
+    const syncSnapshot = loadStoredNotebookWorkspaceSync(userKey);
+    initialBootRef.current = {
+      userKey,
+      workspace: syncSnapshot ? applyDeepLinkToWorkspace(syncSnapshot) : null,
+    };
+  }
+
+  const [workspace, setWorkspace] = useState<NotebookWorkspaceState>(
+    () => initialBootRef.current?.workspace ?? createDefaultWorkspaceState()
   );
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isLoaded, setIsLoaded] = useState<boolean>(() =>
+    Boolean(initialBootRef.current?.workspace)
+  );
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
-  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('unconfigured');
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>(() =>
+    userId ? 'syncing' : 'unconfigured'
+  );
   const [cloudError, setCloudError] = useState<CloudSyncDiagnostics | null>(null);
   const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<string | null>(null);
   const [emptyCreateTitle, setEmptyCreateTitle] = useState('');
@@ -645,8 +726,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }>(null);
   const workspaceRef = useRef<NotebookWorkspaceState>(workspace);
   workspaceRef.current = workspace;
-  const loadedUserKeyRef = useRef<string | null>(null);
-  const skipNextAutoSaveRef = useRef<boolean>(false);
+  const loadedUserKeyRef = useRef<string | null>(
+    initialBootRef.current?.workspace ? initialBootRef.current.userKey : null
+  );
+  const skipNextAutoSaveRef = useRef<boolean>(Boolean(initialBootRef.current?.workspace));
   const skipNextCloudSaveRef = useRef<boolean>(false);
   const skipNextAutoVersionRef = useRef<boolean>(false);
   const containerInteractionActiveRef = useRef<boolean>(false);
@@ -671,110 +754,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   } | null>(null);
   const isApplyingUndoRedoRef = useRef(false);
   const forceDiscreteUndoNextRef = useRef(false);
-
-  // Load user-scoped notebooks from local cache + Supabase cloud whenever logged-in user changes
-  useEffect(() => {
-    let cancelled = false;
-    setIsLoaded(false);
-    setCloudStatus('syncing');
-    setCloudError(null);
-    initialCloudSyncedRef.current = false;
-    pageUndoBucketsRef.current = {};
-    lastRecordedPageHistoryRef.current = null;
-    loadNotebookWorkspaceWithCloud(userKey, userId, userEmail).then((result) => {
-      if (cancelled) return;
-      const loaded = result.workspace;
-      loadedUserKeyRef.current = userKey;
-      setCloudStatus(result.status);
-      setCloudError(result.error ?? null);
-      if (result.status === 'cloud') {
-        initialCloudSyncedRef.current = true;
-        setLastCloudSyncedAt(loaded.updatedAt || new Date().toISOString());
-      }
-
-      // Support deep-link (?nbTab=<id>&nbPage=<id> or #nb-tab=<id>) across all user notebooks
-      let initialWorkspace = loaded;
-      if (typeof window !== 'undefined') {
-        const params = new URLSearchParams(window.location.search);
-        const hashTabMatch = window.location.hash.match(/nb-tab=([^&]+)/);
-        const hashPageMatch = window.location.hash.match(/nb-page=([^&]+)/);
-        const linkedTabId =
-          params.get('nbTab') || (hashTabMatch ? decodeURIComponent(hashTabMatch[1]) : null);
-        const linkedPageId =
-          params.get('nbPage') || (hashPageMatch ? decodeURIComponent(hashPageMatch[1]) : null);
-
-        if (linkedTabId) {
-          const matchingNotebook = loaded.notebooks.find((nb) =>
-            nb.tabs.some((t) => t.id === linkedTabId)
-          );
-          if (matchingNotebook) {
-            initialWorkspace = {
-              ...loaded,
-              activeNotebookId: matchingNotebook.id,
-              notebooks: loaded.notebooks.map((nb) =>
-                nb.id === matchingNotebook.id
-                  ? {
-                      ...nb,
-                      activeTabId: linkedTabId,
-                      tabs: nb.tabs.map((t) => {
-                        if (t.id !== linkedTabId || !linkedPageId) return t;
-                        return t.pages.some((p) => p.id === linkedPageId)
-                          ? { ...t, activePageId: linkedPageId }
-                          : t;
-                      }),
-                    }
-                  : nb
-              ),
-            };
-          }
-        } else if (linkedPageId) {
-          for (const nb of loaded.notebooks) {
-            const matchingTab = nb.tabs.find((t) => t.pages.some((p) => p.id === linkedPageId));
-            if (matchingTab) {
-              initialWorkspace = {
-                ...loaded,
-                activeNotebookId: nb.id,
-                notebooks: loaded.notebooks.map((n) =>
-                  n.id === nb.id
-                    ? {
-                        ...n,
-                        activeTabId: matchingTab.id,
-                        tabs: n.tabs.map((t) =>
-                          t.id === matchingTab.id ? { ...t, activePageId: linkedPageId } : t
-                        ),
-                      }
-                    : n
-                ),
-              };
-              break;
-            }
-          }
-        }
-      }
-
-      skipNextAutoSaveRef.current = true;
-      setWorkspace(initialWorkspace);
-      setUnlockedTabIds({});
-      setTabMenuAnchor(null);
-      setPageMenuAnchor(null);
-      setIsLoaded(true);
-      externalSyncCounterRef.current += 1;
-      setEditorSyncKey(`load-${userKey}-${externalSyncCounterRef.current}`);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [userKey, userId, userEmail]);
-
-  // Persist pages sidebar width preference
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(pagesPanelWidth));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [pagesPanelWidth]);
 
   const applyIncomingRemoteWorkspace = useCallback(
     (remoteWorkspace: NotebookWorkspaceState, options?: { force?: boolean }) => {
@@ -826,6 +805,123 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     },
     [userId]
   );
+
+  // Instant Stale-While-Revalidate load:
+  // 1) Render immediately from synchronous memory/localStorage cache (0ms)
+  // 2) Hydrate from cached IndexedDB (~2-5ms) if fresher or localStorage missed
+  // 3) Reconcile with Supabase cloud in the background using metadata-first checks
+  useEffect(() => {
+    let cancelled = false;
+    setCloudStatus(userId ? 'syncing' : 'unconfigured');
+    setCloudError(null);
+    initialCloudSyncedRef.current = false;
+
+    let showingLocal = loadedUserKeyRef.current === userKey;
+    let localBest: NotebookWorkspaceState | null = showingLocal ? workspaceRef.current : null;
+
+    if (!showingLocal) {
+      pageUndoBucketsRef.current = {};
+      lastRecordedPageHistoryRef.current = null;
+      const syncSnapshot = loadStoredNotebookWorkspaceSync(userKey);
+      if (syncSnapshot) {
+        const hydrated = applyDeepLinkToWorkspace(syncSnapshot);
+        showingLocal = true;
+        localBest = syncSnapshot;
+        loadedUserKeyRef.current = userKey;
+        skipNextAutoSaveRef.current = true;
+        setWorkspace(hydrated);
+        setUnlockedTabIds({});
+        setTabMenuAnchor(null);
+        setPageMenuAnchor(null);
+        setIsLoaded(true);
+        externalSyncCounterRef.current += 1;
+        setEditorSyncKey(`load-sync-${userKey}-${externalSyncCounterRef.current}`);
+      } else {
+        loadedUserKeyRef.current = null;
+        setIsLoaded(false);
+      }
+    }
+
+    const loadSequence = async () => {
+      // Fast local IndexedDB read (reuses cached DB connection)
+      const idbWorkspace = await loadStoredNotebookWorkspaceForUser(userKey);
+      if (cancelled) return;
+
+      if (idbWorkspace) {
+        const userAlreadyEditing =
+          saveTimerRef.current !== null || cloudSaveTimerRef.current !== null;
+        const shouldAdoptIdb =
+          !showingLocal ||
+          (!userAlreadyEditing &&
+            idbWorkspace.updatedAt !== workspaceRef.current.updatedAt &&
+            shouldAdoptRemoteWorkspace(workspaceRef.current.updatedAt, idbWorkspace.updatedAt));
+
+        if (shouldAdoptIdb) {
+          const hydrated = applyDeepLinkToWorkspace(idbWorkspace);
+          showingLocal = true;
+          localBest = idbWorkspace;
+          loadedUserKeyRef.current = userKey;
+          skipNextAutoSaveRef.current = true;
+          setWorkspace(hydrated);
+          setUnlockedTabIds({});
+          setTabMenuAnchor(null);
+          setPageMenuAnchor(null);
+          setIsLoaded(true);
+          externalSyncCounterRef.current += 1;
+          setEditorSyncKey(`load-idb-${userKey}-${externalSyncCounterRef.current}`);
+        } else if (!localBest) {
+          localBest = idbWorkspace;
+        }
+      }
+
+      // Background metadata-first cloud sync (never blocks local rendering)
+      const result = await loadNotebookWorkspaceWithCloud(userKey, userId, userEmail, {
+        localWorkspaceHint: localBest,
+      });
+      if (cancelled) return;
+
+      const loaded = result.workspace;
+      setCloudStatus(result.status);
+      setCloudError(result.error ?? null);
+      if (result.status === 'cloud') {
+        initialCloudSyncedRef.current = true;
+        setLastCloudSyncedAt(loaded.updatedAt || new Date().toISOString());
+      }
+
+      if (!showingLocal) {
+        loadedUserKeyRef.current = userKey;
+        skipNextAutoSaveRef.current = true;
+        setWorkspace(applyDeepLinkToWorkspace(loaded));
+        setUnlockedTabIds({});
+        setTabMenuAnchor(null);
+        setPageMenuAnchor(null);
+        setIsLoaded(true);
+        externalSyncCounterRef.current += 1;
+        setEditorSyncKey(`load-cloud-${userKey}-${externalSyncCounterRef.current}`);
+      } else if (
+        result.source === 'cloud' &&
+        loaded.updatedAt !== workspaceRef.current.updatedAt
+      ) {
+        applyIncomingRemoteWorkspace(loaded, { force: true });
+      }
+    };
+
+    void loadSequence();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userKey, userId, userEmail, applyIncomingRemoteWorkspace]);
+
+  // Persist pages sidebar width preference
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(pagesPanelWidth));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [pagesPanelWidth]);
 
   // Apply deferred remote update once drag/resize finishes
   useEffect(() => {
@@ -1495,7 +1591,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [viewPrefs]);
 
   useEffect(() => {
-    if (!formatPainter) return;
+    if (!isActive || !formatPainter) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -1504,10 +1600,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [Boolean(formatPainter)]);
+  }, [isActive, Boolean(formatPainter)]);
 
   useEffect(() => {
-    if (!isFullPageMode) return;
+    if (!isActive || !isFullPageMode) return;
     const onEsc = (e: KeyboardEvent) => {
       if (
         e.key === 'Escape' &&
@@ -1526,6 +1622,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
   }, [
+    isActive,
     isCustomizeTagsOpen,
     isFullPageMode,
     isImmersiveReaderOpen,
@@ -2283,7 +2380,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   // Global Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z handler for the active BasisNote page
   useEffect(() => {
-    if (!isLoaded || !activePage || isActiveTabLocked || activeRibbon === 'arquivo') return;
+    if (!isActive || !isLoaded || !activePage || isActiveTabLocked || activeRibbon === 'arquivo') return;
 
     const handleGlobalUndoRedoKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -2339,6 +2436,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [
     activePage,
     activeRibbon,
+    isActive,
     isActiveTabLocked,
     isCustomizeTagsOpen,
     isGlobalSearchOpen,
@@ -3715,6 +3813,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   useEffect(() => {
     if (
+      !isActive ||
       (selectedContainerIds.length === 0 && selectedAttachmentIds.length === 0) ||
       !isLoaded ||
       isActiveTabLocked ||
@@ -3766,6 +3865,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   }, [
     activeRibbon,
     handleDeleteSelectedCanvasItems,
+    isActive,
     isActiveTabLocked,
     isCustomizeTagsOpen,
     isGlobalSearchOpen,
@@ -5434,27 +5534,34 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const livePagePlainText = useMemo(
     () =>
-      activePage
+      isActive && isLoaded && activePage
         ? `${activePage.title}\n${stripHtmlToPlainText(getCombinedPageHtml(activePage))}`
         : '',
-    [activePage]
+    [activePage, isActive, isLoaded]
   );
 
-  // Live background spellcheck so misspelled words (e.g. "Apilido") receive red wavy underlines immediately
+  // Live background spellcheck deferred slightly so first paint and page switches are instant
   useEffect(() => {
-    if (reviewPanel?.mode === 'spell') return;
+    if (!isActive || !isLoaded || reviewPanel?.mode === 'spell') return;
 
-    const instant = scanTextForSpellIssues(
-      livePagePlainText,
-      viewPrefs.spellLanguage,
-      viewPrefs.customDictionary
-    );
-    setBgSpellIssues(instant);
-
-    if (!livePagePlainText.trim()) return;
+    if (!livePagePlainText.trim()) {
+      setBgSpellIssues([]);
+      return;
+    }
 
     const controller = new AbortController();
     let active = true;
+
+    const instantTimer = window.setTimeout(() => {
+      if (!active) return;
+      const instant = scanTextForSpellIssues(
+        livePagePlainText,
+        viewPrefs.spellLanguage,
+        viewPrefs.customDictionary
+      );
+      setBgSpellIssues(instant);
+    }, 180);
+
     const timer = window.setTimeout(() => {
       void checkSpellingWithFallback(
         livePagePlainText,
@@ -5473,10 +5580,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
     return () => {
       active = false;
+      window.clearTimeout(instantTimer);
       window.clearTimeout(timer);
       controller.abort();
     };
   }, [
+    isActive,
+    isLoaded,
     livePagePlainText,
     viewPrefs.spellLanguage,
     viewPrefs.customDictionary,
@@ -5966,7 +6076,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // OneNote page & format painter keyboard shortcuts (Ctrl+Alt+M, Ctrl+Alt+C, Ctrl+Alt+V, Ctrl+O, Ctrl+Q)
   const shortcutsRef = useRef({
     activePageId: activePage?.id,
-    canRun: Boolean(isLoaded && activeNotebook && activeTab && activePage && !isActiveTabLocked),
+    canRun: Boolean(isActive && isLoaded && activeNotebook && activeTab && activePage && !isActiveTabLocked),
     onMoveCopy: openMoveCopyPageModal,
     onNewPage: handleAddPageBelow,
     onToggleUnread: handleToggleUnreadPage,
@@ -5975,7 +6085,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   });
   shortcutsRef.current = {
     activePageId: activePage?.id,
-    canRun: Boolean(isLoaded && activeNotebook && activeTab && activePage && !isActiveTabLocked),
+    canRun: Boolean(isActive && isLoaded && activeNotebook && activeTab && activePage && !isActiveTabLocked),
     onMoveCopy: openMoveCopyPageModal,
     onNewPage: handleAddPageBelow,
     onToggleUnread: handleToggleUnreadPage,
@@ -6056,10 +6166,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   );
 
   const pagePlainStats = useMemo(() => {
+    if (!showPageDetails || !activePage) return { words: 0, chars: 0 };
     const txt = stripHtmlToPlainText(getCombinedPageHtml(activePage));
     const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
     return { words, chars: txt.length };
-  }, [activePage]);
+  }, [activePage, showPageDetails]);
 
   const unreadCount = useMemo(
     () => countUnreadPages(activeNotebook, unlockedTabIds),
@@ -6386,6 +6497,33 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               onNotify={onNotify}
             />
           </React.Suspense>
+        </div>
+      ) : !isLoaded ? (
+        <div
+          className="min-h-[460px] bg-white dark:bg-[#111927] flex flex-col"
+          aria-busy="true"
+          aria-label="Carregando anotações do BasisNote"
+        >
+          <div className="px-3 pt-2 pb-1.5 bg-[#F1F5F9] dark:bg-[#0D1524] border-b border-[#E0E4EC] dark:border-[#233046] flex items-center gap-2">
+            <div className="h-7 w-28 rounded-t-md bg-slate-200 dark:bg-[#1C283C] animate-pulse" />
+            <div className="h-7 w-24 rounded-t-md bg-slate-200/70 dark:bg-[#1C283C]/70 animate-pulse" />
+          </div>
+          <div className="flex-1 flex">
+            <div className="flex-1 p-6 space-y-4">
+              <div className="h-8 w-64 rounded bg-slate-200/80 dark:bg-[#1C283C] animate-pulse" />
+              <div className="h-3 w-44 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+              <div className="space-y-2.5 pt-3 max-w-2xl">
+                <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+                <div className="h-3.5 w-5/6 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+                <div className="h-3.5 w-2/3 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+              </div>
+            </div>
+            <div className="hidden md:block w-[260px] border-l border-[#E0E4EC] dark:border-[#233046] p-3 space-y-2 bg-[#F8FAFC] dark:bg-[#0F172A]">
+              <div className="h-7 w-full rounded bg-slate-200/70 dark:bg-[#1C283C] animate-pulse" />
+              <div className="h-9 w-full rounded bg-slate-200/50 dark:bg-[#1C283C]/60 animate-pulse" />
+              <div className="h-9 w-full rounded bg-slate-200/40 dark:bg-[#1C283C]/40 animate-pulse" />
+            </div>
+          </div>
         </div>
       ) : !activeNotebook || !activeTab || !activePage ? (
         <div className="p-8 min-h-[420px] bg-[#F8FAFC] dark:bg-[#111927] flex items-center justify-center">
