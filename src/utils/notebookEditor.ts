@@ -33,6 +33,32 @@ function ensureHooks(): void {
         node.parentNode?.removeChild(node);
       }
     }
+
+    if (node instanceof HTMLElement && node.tagName !== 'IMG' && node.tagName !== 'INPUT') {
+      if (node.hasAttribute('width')) {
+        node.removeAttribute('width');
+      }
+      if (node.hasAttribute('nowrap')) {
+        node.removeAttribute('nowrap');
+      }
+      if (node.style && node.style.length > 0) {
+        node.style.removeProperty('width');
+        node.style.removeProperty('min-width');
+        node.style.removeProperty('position');
+        node.style.removeProperty('left');
+        node.style.removeProperty('right');
+        if (
+          node.tagName !== 'PRE' &&
+          node.tagName !== 'CODE' &&
+          (node.style.whiteSpace === 'nowrap' || node.style.whiteSpace === 'pre')
+        ) {
+          node.style.removeProperty('white-space');
+        }
+        if (node.style.length === 0) {
+          node.removeAttribute('style');
+        }
+      }
+    }
   });
 }
 

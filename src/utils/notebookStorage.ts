@@ -469,7 +469,7 @@ function normalizeNoteContainer(raw: unknown): NoteContainer | null {
   const y = typeof item.y === 'number' && Number.isFinite(item.y) ? Math.max(0, Math.round(item.y)) : 0;
   const width =
     typeof item.width === 'number' && Number.isFinite(item.width)
-      ? Math.max(140, Math.min(1200, Math.round(item.width)))
+      ? Math.max(140, Math.round(item.width))
       : 320;
   return {
     id: typeof item.id === 'string' && item.id ? item.id : generateNotebookId('nc'),

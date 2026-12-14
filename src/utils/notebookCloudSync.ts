@@ -9,6 +9,165 @@ import {
 
 export const BASISNOTE_CLOUD_TABLE = 'basisnote_workspaces';
 const PENDING_SYNC_PREFIX = 'sap_basis_notebook_pending_v1:';
+const LOCAL_BROADCAST_CHANNEL_NAME = 'basisnote_live_sync_v1';
+
+let cachedClientId: string | null = null;
+
+export function getNotebookSyncClientId(): string {
+  if (cachedClientId) return cachedClientId;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    cachedClientId = crypto.randomUUID();
+  } else {
+    cachedClientId = `client-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return cachedClientId;
+}
+
+export function shouldAdoptRemoteWorkspace(
+  localUpdatedAt: string | undefined,
+  remoteUpdatedAt: string | undefined
+): boolean {
+  const remoteMs = Date.parse(remoteUpdatedAt || '');
+  if (!Number.isFinite(remoteMs) || remoteMs <= 0) return false;
+  const localMs = Date.parse(localUpdatedAt || '');
+  if (!Number.isFinite(localMs) || localMs <= 0) return true;
+  return remoteMs > localMs;
+}
+
+export function shouldAdoptCloudRevision(params: {
+  localUpdatedAt?: string;
+  lastCloudUpdatedAt?: string;
+  remoteUpdatedAt?: string;
+  hasPendingLocalChanges: boolean;
+}): boolean {
+  const { localUpdatedAt, lastCloudUpdatedAt, remoteUpdatedAt, hasPendingLocalChanges } = params;
+  const remoteMs = Date.parse(remoteUpdatedAt || '');
+  if (!Number.isFinite(remoteMs) || remoteMs <= 0) return false;
+
+  if (hasPendingLocalChanges) {
+    return shouldAdoptRemoteWorkspace(localUpdatedAt, remoteUpdatedAt);
+  }
+
+  if (lastCloudUpdatedAt) {
+    if (remoteUpdatedAt === lastCloudUpdatedAt) return false;
+    const lastCloudMs = Date.parse(lastCloudUpdatedAt);
+    if (Number.isFinite(lastCloudMs) && remoteMs === lastCloudMs) return false;
+    // No unsaved local edits and the cloud row moved to a different revision (even across slight clock skew)
+    return true;
+  }
+
+  return shouldAdoptRemoteWorkspace(localUpdatedAt, remoteUpdatedAt);
+}
+
+export function mergeIncomingRemoteWorkspace(
+  current: NotebookWorkspaceState,
+  remote: NotebookWorkspaceState
+): NotebookWorkspaceState {
+  const currentNotebookById = new Map(current.notebooks.map((nb) => [nb.id, nb]));
+
+  const mergedNotebooks = remote.notebooks.map((remoteNb) => {
+    const currentNb = currentNotebookById.get(remoteNb.id);
+    if (!currentNb) return remoteNb;
+
+    const currentTabById = new Map(currentNb.tabs.map((tab) => [tab.id, tab]));
+    const activeTabStillExists = remoteNb.tabs.some((tab) => tab.id === currentNb.activeTabId);
+
+    const mergedTabs = remoteNb.tabs.map((remoteTab) => {
+      const currentTab = currentTabById.get(remoteTab.id);
+      if (!currentTab) return remoteTab;
+      const activePageStillExists = remoteTab.pages.some(
+        (page) => page.id === currentTab.activePageId
+      );
+      return {
+        ...remoteTab,
+        activePageId: activePageStillExists ? currentTab.activePageId : remoteTab.activePageId,
+      };
+    });
+
+    return {
+      ...remoteNb,
+      activeTabId: activeTabStillExists ? currentNb.activeTabId : remoteNb.activeTabId,
+      tabs: mergedTabs,
+    };
+  });
+
+  const activeNotebookStillExists = mergedNotebooks.some(
+    (nb) => nb.id === current.activeNotebookId
+  );
+
+  return {
+    ...remote,
+    activeNotebookId: activeNotebookStillExists
+      ? current.activeNotebookId
+      : remote.activeNotebookId,
+    notebooks: mergedNotebooks,
+  };
+}
+
+interface LocalBroadcastMessage {
+  type: 'workspace-updated';
+  userKey: string;
+  clientId: string;
+  updatedAt: string;
+  workspace: NotebookWorkspaceState;
+}
+
+export function broadcastLocalWorkspaceUpdate(
+  userKey: string,
+  workspace: NotebookWorkspaceState
+): void {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  try {
+    const channel = new BroadcastChannel(LOCAL_BROADCAST_CHANNEL_NAME);
+    const message: LocalBroadcastMessage = {
+      type: 'workspace-updated',
+      userKey,
+      clientId: getNotebookSyncClientId(),
+      updatedAt: workspace.updatedAt || new Date().toISOString(),
+      workspace,
+    };
+    channel.postMessage(message);
+    channel.close();
+  } catch {
+    // Ignore BroadcastChannel errors in restricted contexts
+  }
+}
+
+type RealtimeChannelLike = ReturnType<typeof supabase.channel>;
+
+interface ActiveRealtimeEntry {
+  channel: RealtimeChannelLike;
+  isSubscribed: boolean;
+}
+
+const activeBroadcastChannels = new Map<string, ActiveRealtimeEntry>();
+const lastCloudUpdatedAtByUser = new Map<string, string>();
+
+function getLastCloudUpdatedAt(userId: string): string | undefined {
+  return lastCloudUpdatedAtByUser.get(userId);
+}
+
+function setLastCloudUpdatedAt(userId: string, updatedAt: string | undefined): void {
+  if (!userId || !updatedAt) return;
+  lastCloudUpdatedAtByUser.set(userId, updatedAt);
+}
+
+function notifyCloudRealtimePeers(userId: string, updatedAt: string): void {
+  const entry = activeBroadcastChannels.get(userId);
+  if (!entry || !entry.isSubscribed) return;
+  void entry.channel
+    .send({
+      type: 'broadcast',
+      event: 'workspace-updated',
+      payload: {
+        clientId: getNotebookSyncClientId(),
+        updatedAt,
+      },
+    })
+    .catch(() => {
+      // Best-effort real-time notification; database row + background sync remain source of truth
+    });
+}
 
 export type CloudSyncStatus =
   | 'cloud'
@@ -25,6 +184,7 @@ export interface CloudLoadResult {
 
 export interface CloudSaveResult {
   status: CloudSyncStatus;
+  updatedAt?: string;
 }
 
 function getPendingKey(userKey: string): string {
@@ -244,18 +404,22 @@ export async function saveNotebookWorkspaceToCloud(
     return { status: 'offline' };
   }
 
+  const updatedAt = workspace.updatedAt || new Date().toISOString();
+
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from(BASISNOTE_CLOUD_TABLE)
       .upsert(
         {
           user_id: userId,
           user_email: userEmail || null,
           workspace_data: workspace,
-          updated_at: workspace.updatedAt || new Date().toISOString(),
+          updated_at: updatedAt,
         },
         { onConflict: 'user_id' }
-      );
+      )
+      .select('updated_at')
+      .maybeSingle();
 
     if (error) {
       if (isMissingTableError(error)) {
@@ -266,12 +430,415 @@ export async function saveNotebookWorkspaceToCloud(
       return { status: 'offline' };
     }
 
+    const savedUpdatedAt =
+      typeof data?.updated_at === 'string' && data.updated_at ? data.updated_at : updatedAt;
+
     setPendingCloudSync(userKey, false);
-    return { status: 'cloud' };
+    setLastCloudUpdatedAt(userId, savedUpdatedAt);
+    notifyCloudRealtimePeers(userId, savedUpdatedAt);
+    return { status: 'cloud', updatedAt: savedUpdatedAt };
   } catch {
     setPendingCloudSync(userKey, true);
     return { status: 'offline' };
   }
+}
+
+export async function fetchLatestCloudWorkspaceIfNewer(params: {
+  userKey: string;
+  userId: string;
+  knownUpdatedAt?: string;
+  skipMetadataCheck?: boolean;
+}): Promise<{ workspace: NotebookWorkspaceState; updatedAt: string } | null> {
+  const { userKey, userId, knownUpdatedAt, skipMetadataCheck = false } = params;
+  if (!isSupabaseConfigured || !userId) return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+
+  const pendingLocal = hasPendingCloudSync(userKey);
+  const lastCloudUpdatedAt = getLastCloudUpdatedAt(userId);
+
+  try {
+    if (!skipMetadataCheck) {
+      const { data: meta, error: metaError } = await supabase
+        .from(BASISNOTE_CLOUD_TABLE)
+        .select('updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (metaError || !meta?.updated_at) return null;
+      if (
+        !shouldAdoptCloudRevision({
+          localUpdatedAt: knownUpdatedAt,
+          lastCloudUpdatedAt,
+          remoteUpdatedAt: meta.updated_at,
+          hasPendingLocalChanges: pendingLocal,
+        })
+      ) {
+        return null;
+      }
+    }
+
+    const { data, error } = await supabase
+      .from(BASISNOTE_CLOUD_TABLE)
+      .select('workspace_data, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error || !data?.workspace_data) return null;
+    const parsed = parseNotebookWorkspaceState(data.workspace_data, Date.now());
+    if (!parsed) return null;
+
+    const rowUpdatedAt =
+      typeof data.updated_at === 'string' && data.updated_at ? data.updated_at : parsed.updatedAt;
+    const effectiveUpdatedAt =
+      Date.parse(rowUpdatedAt) > (Date.parse(parsed.updatedAt || '') || 0)
+        ? rowUpdatedAt
+        : parsed.updatedAt || rowUpdatedAt;
+
+    const shouldAdoptRow = shouldAdoptCloudRevision({
+      localUpdatedAt: knownUpdatedAt,
+      lastCloudUpdatedAt,
+      remoteUpdatedAt: rowUpdatedAt,
+      hasPendingLocalChanges: pendingLocal,
+    });
+    const shouldAdoptEffective = shouldAdoptCloudRevision({
+      localUpdatedAt: knownUpdatedAt,
+      lastCloudUpdatedAt,
+      remoteUpdatedAt: effectiveUpdatedAt,
+      hasPendingLocalChanges: pendingLocal,
+    });
+
+    if (!shouldAdoptRow && !shouldAdoptEffective) {
+      return null;
+    }
+
+    const normalizedWorkspace: NotebookWorkspaceState = {
+      ...parsed,
+      updatedAt: effectiveUpdatedAt,
+    };
+
+    setLastCloudUpdatedAt(userId, rowUpdatedAt);
+    await saveNotebookWorkspaceForUser(userKey, normalizedWorkspace);
+    setPendingCloudSync(userKey, false);
+    return {
+      workspace: normalizedWorkspace,
+      updatedAt: effectiveUpdatedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface LiveSyncSubscriptionOptions {
+  userKey: string;
+  userId?: string;
+  getCurrentUpdatedAt: () => string | undefined;
+  shouldSkipCloudPull?: () => boolean;
+  onRemoteWorkspace: (
+    workspace: NotebookWorkspaceState,
+    source: 'tab' | 'cloud'
+  ) => void;
+}
+
+export function subscribeNotebookLiveSync(
+  options: LiveSyncSubscriptionOptions
+): () => void {
+  const {
+    userKey,
+    userId,
+    getCurrentUpdatedAt,
+    shouldSkipCloudPull,
+    onRemoteWorkspace,
+  } = options;
+  const selfClientId = getNotebookSyncClientId();
+  const cleanups: Array<() => void> = [];
+  let isDisposed = false;
+  let isFetchingCloud = false;
+  let queuedCloudFetch = false;
+  let broadcastEntry: ActiveRealtimeEntry | null = null;
+
+  const pullCloudIfNewer = async (skipMetadataCheck = false) => {
+    if (isDisposed || !userId || !isSupabaseConfigured) return;
+    if (shouldSkipCloudPull?.()) return;
+    if (isFetchingCloud) {
+      queuedCloudFetch = true;
+      return;
+    }
+    isFetchingCloud = true;
+    try {
+      const latest = await fetchLatestCloudWorkspaceIfNewer({
+        userKey,
+        userId,
+        knownUpdatedAt: getCurrentUpdatedAt(),
+        skipMetadataCheck,
+      });
+      if (!isDisposed && latest && !shouldSkipCloudPull?.()) {
+        onRemoteWorkspace(latest.workspace, 'cloud');
+      }
+    } finally {
+      isFetchingCloud = false;
+      if (queuedCloudFetch && !isDisposed) {
+        queuedCloudFetch = false;
+        void pullCloudIfNewer(false);
+      }
+    }
+  };
+
+  // 1. Same-browser multi-tab instant sync via BroadcastChannel
+  if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel(LOCAL_BROADCAST_CHANNEL_NAME);
+      bc.onmessage = (event: MessageEvent<LocalBroadcastMessage>) => {
+        if (isDisposed) return;
+        const msg = event.data;
+        if (
+          !msg ||
+          msg.type !== 'workspace-updated' ||
+          msg.userKey !== userKey ||
+          msg.clientId === selfClientId
+        ) {
+          return;
+        }
+        if (!shouldAdoptRemoteWorkspace(getCurrentUpdatedAt(), msg.updatedAt)) {
+          return;
+        }
+        const parsed = parseNotebookWorkspaceState(msg.workspace, Date.now());
+        if (parsed) {
+          onRemoteWorkspace(parsed, 'tab');
+        }
+      };
+      cleanups.push(() => {
+        try {
+          bc.close();
+        } catch {
+          // Ignore close errors
+        }
+      });
+    } catch {
+      // Ignore BroadcastChannel errors
+    }
+  }
+
+  // 2. Fallback same-browser cross-tab sync via localStorage 'storage' event
+  if (typeof window !== 'undefined') {
+    const lsKey = `sap_basis_notebook_v1:${userKey}`;
+    const handleStorage = (event: StorageEvent) => {
+      if (isDisposed || event.key !== lsKey || !event.newValue) return;
+      try {
+        const parsed = parseNotebookWorkspaceState(JSON.parse(event.newValue), Date.now());
+        if (parsed && shouldAdoptRemoteWorkspace(getCurrentUpdatedAt(), parsed.updatedAt)) {
+          onRemoteWorkspace(parsed, 'tab');
+        }
+      } catch {
+        // Ignore parse errors
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    cleanups.push(() => window.removeEventListener('storage', handleStorage));
+  }
+
+  // 3A. Cross-browser / cross-device real-time sync via dedicated Supabase Broadcast channel
+  // Kept strictly separate from postgres_changes so missing DB publication never breaks Broadcast.
+  if (isSupabaseConfigured && userId && typeof supabase.channel === 'function') {
+    let reconnectTimer: number | null = null;
+    let activeChannel: RealtimeChannelLike | null = null;
+
+    const teardownBroadcastChannel = () => {
+      if (reconnectTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const ch = activeChannel;
+      activeChannel = null;
+      if (ch) {
+        if (activeBroadcastChannels.get(userId)?.channel === ch) {
+          activeBroadcastChannels.delete(userId);
+        }
+        if (broadcastEntry?.channel === ch) {
+          broadcastEntry = null;
+        }
+        if (typeof supabase.removeChannel === 'function') {
+          void supabase.removeChannel(ch);
+        }
+      }
+    };
+
+    const connectBroadcastChannel = () => {
+      if (isDisposed) return;
+      teardownBroadcastChannel();
+
+      const channelName = `basisnote-broadcast:${userId}`;
+      const channel = supabase.channel(channelName, {
+        config: {
+          broadcast: { self: false, ack: false },
+        },
+      });
+      activeChannel = channel;
+
+      const entry: ActiveRealtimeEntry = {
+        channel,
+        isSubscribed: false,
+      };
+      broadcastEntry = entry;
+      activeBroadcastChannels.set(userId, entry);
+
+      channel
+        .on('broadcast', { event: 'workspace-updated' }, (message) => {
+          if (isDisposed) return;
+          const payload = message?.payload as
+            | { clientId?: string; updatedAt?: string }
+            | undefined;
+          if (!payload || payload.clientId === selfClientId) return;
+          void pullCloudIfNewer(true);
+        })
+        .subscribe((status) => {
+          if (isDisposed || activeChannel !== channel) return;
+          entry.isSubscribed = status === 'SUBSCRIBED';
+          if (status === 'SUBSCRIBED') {
+            if (reconnectTimer !== null && typeof window !== 'undefined') {
+              window.clearTimeout(reconnectTimer);
+              reconnectTimer = null;
+            }
+            // Reconcile state upon initial connect and after any WebSocket reconnect
+            void pullCloudIfNewer(false);
+          } else if (
+            (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') &&
+            typeof window !== 'undefined' &&
+            reconnectTimer === null
+          ) {
+            reconnectTimer = window.setTimeout(() => {
+              reconnectTimer = null;
+              connectBroadcastChannel();
+            }, 5000);
+          }
+        });
+    };
+
+    connectBroadcastChannel();
+    cleanups.push(teardownBroadcastChannel);
+
+    // 3B. Optional Postgres Changes channel (adds instant DB push when Realtime publication is enabled)
+    const dbChannel = supabase.channel(`basisnote-db:${userId}`);
+    dbChannel
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: BASISNOTE_CLOUD_TABLE,
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          if (isDisposed || shouldSkipCloudPull?.()) return;
+          const record = payload.new as
+            | { workspace_data?: unknown; updated_at?: string }
+            | undefined;
+          if (!record) return;
+          const pendingLocal = hasPendingCloudSync(userKey);
+          const lastCloudUpdatedAt = getLastCloudUpdatedAt(userId);
+          if (
+            record.updated_at &&
+            !shouldAdoptCloudRevision({
+              localUpdatedAt: getCurrentUpdatedAt(),
+              lastCloudUpdatedAt,
+              remoteUpdatedAt: record.updated_at,
+              hasPendingLocalChanges: pendingLocal,
+            })
+          ) {
+            return;
+          }
+          if (record.workspace_data) {
+            const parsed = parseNotebookWorkspaceState(record.workspace_data, Date.now());
+            if (parsed) {
+              const rowUpdatedAt =
+                typeof record.updated_at === 'string' && record.updated_at
+                  ? record.updated_at
+                  : parsed.updatedAt;
+              const effectiveUpdatedAt =
+                Date.parse(rowUpdatedAt) > (Date.parse(parsed.updatedAt || '') || 0)
+                  ? rowUpdatedAt
+                  : parsed.updatedAt || rowUpdatedAt;
+              const normalized: NotebookWorkspaceState = {
+                ...parsed,
+                updatedAt: effectiveUpdatedAt,
+              };
+              setLastCloudUpdatedAt(userId, rowUpdatedAt);
+              void saveNotebookWorkspaceForUser(userKey, normalized);
+              setPendingCloudSync(userKey, false);
+              onRemoteWorkspace(normalized, 'cloud');
+              return;
+            }
+          }
+          void pullCloudIfNewer(true);
+        }
+      )
+      .subscribe();
+
+    cleanups.push(() => {
+      if (typeof supabase.removeChannel === 'function') {
+        void supabase.removeChannel(dbChannel);
+      }
+    });
+  }
+
+  // 4. Reconcile on window focus, visibility restore, network reconnect, and lightweight background check
+  // Ensures automatic cross-browser sync even when WebSockets are blocked by proxies or a window stays unfocused.
+  if (typeof window !== 'undefined' && userId && isSupabaseConfigured) {
+    let pollTimer: number | null = null;
+
+    const scheduleNextPoll = () => {
+      if (isDisposed) return;
+      if (pollTimer !== null) {
+        window.clearTimeout(pollTimer);
+      }
+      const intervalMs = broadcastEntry?.isSubscribed ? 4000 : 2500;
+      pollTimer = window.setTimeout(() => {
+        pollTimer = null;
+        if (isDisposed) return;
+        if (
+          document.visibilityState === 'visible' &&
+          navigator.onLine !== false &&
+          !shouldSkipCloudPull?.()
+        ) {
+          void pullCloudIfNewer(false).finally(() => {
+            scheduleNextPoll();
+          });
+        } else {
+          scheduleNextPoll();
+        }
+      }, intervalMs);
+    };
+
+    scheduleNextPoll();
+
+    const handleFocusOrOnline = () => {
+      if (isDisposed) return;
+      void pullCloudIfNewer(false);
+    };
+    const handleVisibilityChange = () => {
+      if (!isDisposed && document.visibilityState === 'visible') {
+        void pullCloudIfNewer(false);
+      }
+    };
+    window.addEventListener('focus', handleFocusOrOnline);
+    window.addEventListener('online', handleFocusOrOnline);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    cleanups.push(() => {
+      if (pollTimer !== null) {
+        window.clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+      window.removeEventListener('focus', handleFocusOrOnline);
+      window.removeEventListener('online', handleFocusOrOnline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    });
+  }
+
+  return () => {
+    isDisposed = true;
+    for (const fn of cleanups) {
+      fn();
+    }
+  };
 }
 
 export async function loadNotebookWorkspaceWithCloud(
@@ -318,19 +885,32 @@ export async function loadNotebookWorkspaceWithCloud(
       ? parseNotebookWorkspaceState(data.workspace_data, Date.now())
       : null;
 
+    const cloudRowUpdatedAt = typeof data?.updated_at === 'string' ? data.updated_at : undefined;
+
     const resolution = resolveInitialWorkspaceSync({
       local: localStored,
       cloud: parsedCloud
         ? {
             workspace: parsedCloud,
-            updatedAt: typeof data?.updated_at === 'string' ? data.updated_at : undefined,
+            updatedAt: cloudRowUpdatedAt,
           }
         : null,
       hasPendingLocalChanges: pendingLocal,
     });
 
+    if (cloudRowUpdatedAt) {
+      setLastCloudUpdatedAt(userId, cloudRowUpdatedAt);
+    }
+
+    const resolvedWorkspace: NotebookWorkspaceState =
+      resolution.source === 'cloud' &&
+      cloudRowUpdatedAt &&
+      Date.parse(cloudRowUpdatedAt) > (Date.parse(resolution.workspace.updatedAt || '') || 0)
+        ? { ...resolution.workspace, updatedAt: cloudRowUpdatedAt }
+        : resolution.workspace;
+
     if (resolution.shouldSaveLocally) {
-      await saveNotebookWorkspaceForUser(userKey, resolution.workspace);
+      await saveNotebookWorkspaceForUser(userKey, resolvedWorkspace);
       setPendingCloudSync(userKey, false);
     }
 
@@ -338,7 +918,7 @@ export async function loadNotebookWorkspaceWithCloud(
     if (resolution.shouldPushToCloud) {
       const pushRes = await saveNotebookWorkspaceToCloud(
         userKey,
-        resolution.workspace,
+        resolvedWorkspace,
         userId,
         userEmail
       );
@@ -346,7 +926,7 @@ export async function loadNotebookWorkspaceWithCloud(
     }
 
     return {
-      workspace: resolution.workspace,
+      workspace: resolvedWorkspace,
       status: finalStatus,
       source: resolution.source,
     };

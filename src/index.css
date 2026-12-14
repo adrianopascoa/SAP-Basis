@@ -490,6 +490,55 @@ html.dark *::selection {
 .nb-editor {
   outline: none;
   word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Keep all text and pasted rich HTML (e.g. fixed-width OneNote/Word/Outlook wrappers) strictly inside Note Containers */
+.nb-notebox-editor {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.nb-notebox-editor :where(div, p, span, section, article, header, footer, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, a, font) {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.nb-notebox-editor :where(div, p, section, article, blockquote, ul, ol, li) {
+  width: auto !important;
+}
+
+.nb-notebox-editor :where(div, p, span, li, a, font, h1, h2, h3, h4, h5, h6, blockquote) {
+  white-space: normal !important;
+}
+
+.nb-notebox-editor pre,
+.nb-notebox-editor pre *,
+.nb-notebox-editor code {
+  max-width: 100% !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+}
+
+.nb-notebox-editor table {
+  width: 100% !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.nb-notebox-editor th,
+.nb-notebox-editor td {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .nb-format-painter-active,

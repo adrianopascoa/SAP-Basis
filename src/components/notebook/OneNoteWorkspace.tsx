@@ -73,10 +73,14 @@ import {
 } from '../../utils/notebookStorage';
 import { sanitizeHttpUrl } from '../../utils/storageValidation';
 import {
+  broadcastLocalWorkspaceUpdate,
   hasPendingCloudSync,
   loadNotebookWorkspaceWithCloud,
+  mergeIncomingRemoteWorkspace,
   saveNotebookWorkspaceToCloud,
   setPendingCloudSync,
+  shouldAdoptRemoteWorkspace,
+  subscribeNotebookLiveSync,
   type CloudSyncStatus,
 } from '../../utils/notebookCloudSync';
 import {
@@ -538,6 +542,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   // Editor refs
   const editorRef = useRef<HTMLDivElement>(null);
+  const canvasScrollRef = useRef<HTMLDivElement>(null);
   const canvasAreaRef = useRef<HTMLDivElement>(null);
   const containerElsRef = useRef<Record<string, HTMLDivElement | null>>({});
   const containerWrapperRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -555,6 +560,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     containerId: string;
     startClientX: number;
     startClientY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
     origX: number;
     origY: number;
     origWidth: number;
@@ -569,8 +576,17 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   workspaceRef.current = workspace;
   const loadedUserKeyRef = useRef<string | null>(null);
   const skipNextAutoSaveRef = useRef<boolean>(false);
+  const skipNextCloudSaveRef = useRef<boolean>(false);
+  const skipNextAutoVersionRef = useRef<boolean>(false);
+  const containerInteractionActiveRef = useRef<boolean>(false);
+  containerInteractionActiveRef.current = containerInteraction !== null;
+  const pendingRemoteWorkspaceRef = useRef<{
+    workspace: NotebookWorkspaceState;
+    force: boolean;
+  } | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const cloudSaveTimerRef = useRef<number | null>(null);
+  const cloudSaveInFlightRef = useRef<boolean>(false);
   const externalSyncCounterRef = useRef(0);
   const [editorSyncKey, setEditorSyncKey] = useState('init');
   const previousRibbonRef = useRef<RibbonSection>('inicio');
@@ -681,12 +697,76 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
   }, [pagesPanelWidth]);
 
-  // Debounced auto-save to IndexedDB + localStorage + Supabase Cloud per user
+  const applyIncomingRemoteWorkspace = useCallback(
+    (remoteWorkspace: NotebookWorkspaceState, options?: { force?: boolean }) => {
+      const force = Boolean(options?.force);
+      if (
+        !force &&
+        !shouldAdoptRemoteWorkspace(
+          workspaceRef.current.updatedAt,
+          remoteWorkspace.updatedAt
+        )
+      ) {
+        return;
+      }
+
+      if (
+        containerInteractionActiveRef.current ||
+        saveTimerRef.current !== null ||
+        cloudSaveTimerRef.current !== null ||
+        cloudSaveInFlightRef.current
+      ) {
+        const queued = pendingRemoteWorkspaceRef.current;
+        if (
+          !queued ||
+          force ||
+          shouldAdoptRemoteWorkspace(queued.workspace.updatedAt, remoteWorkspace.updatedAt)
+        ) {
+          pendingRemoteWorkspaceRef.current = {
+            workspace: remoteWorkspace,
+            force: force || Boolean(queued?.force),
+          };
+        }
+        return;
+      }
+
+      pendingRemoteWorkspaceRef.current = null;
+      const merged = mergeIncomingRemoteWorkspace(workspaceRef.current, remoteWorkspace);
+      skipNextAutoSaveRef.current = true;
+      skipNextAutoVersionRef.current = true;
+      setWorkspace(merged);
+      setSaveStatus('saved');
+      if (userId) {
+        setCloudStatus('cloud');
+      }
+      externalSyncCounterRef.current += 1;
+      setEditorSyncKey(`remote-${externalSyncCounterRef.current}`);
+    },
+    [userId]
+  );
+
+  // Apply deferred remote update once drag/resize finishes
+  useEffect(() => {
+    if (containerInteraction !== null) return;
+    const pending = pendingRemoteWorkspaceRef.current;
+    if (pending) {
+      applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
+    }
+  }, [containerInteraction, applyIncomingRemoteWorkspace]);
+
+  // Debounced auto-save to IndexedDB + localStorage + BroadcastChannel + Supabase Cloud per user
   useEffect(() => {
     if (!isLoaded || loadedUserKeyRef.current !== userKey) return;
     if (skipNextAutoSaveRef.current) {
       skipNextAutoSaveRef.current = false;
       setSaveStatus('saved');
+      return;
+    }
+
+    // Pure local navigation (switching notebook/tab/page): persist locally without overwriting cloud
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      void saveNotebookWorkspaceForUser(userKey, workspaceRef.current);
       return;
     }
 
@@ -703,26 +783,44 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
 
     saveTimerRef.current = window.setTimeout(() => {
-      void saveNotebookWorkspaceForUser(userKey, workspaceRef.current).then(() => {
-        setSaveStatus('saved');
-      });
+      const snapshot = workspaceRef.current;
       saveTimerRef.current = null;
-    }, 350);
+      void saveNotebookWorkspaceForUser(userKey, snapshot).then(() => {
+        setSaveStatus('saved');
+        broadcastLocalWorkspaceUpdate(userKey, snapshot);
+        const pending = pendingRemoteWorkspaceRef.current;
+        if (pending && cloudSaveTimerRef.current === null && !cloudSaveInFlightRef.current) {
+          applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
+        }
+      });
+    }, 250);
 
     cloudSaveTimerRef.current = window.setTimeout(() => {
+      cloudSaveTimerRef.current = null;
       if (userId) {
         setCloudStatus('syncing');
+        cloudSaveInFlightRef.current = true;
         void saveNotebookWorkspaceToCloud(
           userKey,
           workspaceRef.current,
           userId,
           userEmail
-        ).then((res) => {
-          setCloudStatus(res.status);
-        });
+        )
+          .then((res) => {
+            setCloudStatus(res.status);
+          })
+          .finally(() => {
+            cloudSaveInFlightRef.current = false;
+            const pending = pendingRemoteWorkspaceRef.current;
+            if (pending) {
+              applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
+            }
+          });
+      } else if (pendingRemoteWorkspaceRef.current) {
+        const pending = pendingRemoteWorkspaceRef.current;
+        applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
       }
-      cloudSaveTimerRef.current = null;
-    }, 1100);
+    }, 450);
 
     return () => {
       if (saveTimerRef.current !== null) {
@@ -735,36 +833,67 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         cloudSaveTimerRef.current = null;
       }
     };
-  }, [isLoaded, workspace, userKey, userId, userEmail]);
+  }, [isLoaded, workspace, userKey, userId, userEmail, applyIncomingRemoteWorkspace]);
 
-  // Flush pending cloud edits on reconnect, tab hide, or unmount
+  // Live real-time synchronization across multiple open tabs, browsers, and devices
+  useEffect(() => {
+    if (!isLoaded || loadedUserKeyRef.current !== userKey) return;
+    return subscribeNotebookLiveSync({
+      userKey,
+      userId,
+      getCurrentUpdatedAt: () => workspaceRef.current.updatedAt,
+      shouldSkipCloudPull: () =>
+        saveTimerRef.current !== null ||
+        cloudSaveTimerRef.current !== null ||
+        cloudSaveInFlightRef.current ||
+        containerInteractionActiveRef.current,
+      onRemoteWorkspace: (remoteWorkspace, source) => {
+        applyIncomingRemoteWorkspace(remoteWorkspace, { force: source === 'cloud' });
+      },
+    });
+  }, [isLoaded, userKey, userId, applyIncomingRemoteWorkspace]);
+
+  // Flush pending cloud edits on reconnect, window blur, tab hide, or unmount
   useEffect(() => {
     if (!isLoaded || !userId) return;
 
     const flushPendingCloud = () => {
-      if (!hasPendingCloudSync(userKey)) return;
+      if (cloudSaveTimerRef.current !== null) {
+        window.clearTimeout(cloudSaveTimerRef.current);
+        cloudSaveTimerRef.current = null;
+      }
+      if (!hasPendingCloudSync(userKey) || cloudSaveInFlightRef.current) return;
       setCloudStatus('syncing');
+      cloudSaveInFlightRef.current = true;
       void saveNotebookWorkspaceToCloud(
         userKey,
         workspaceRef.current,
         userId,
         userEmail
-      ).then((res) => {
-        setCloudStatus(res.status);
-      });
+      )
+        .then((res) => {
+          setCloudStatus(res.status);
+        })
+        .finally(() => {
+          cloudSaveInFlightRef.current = false;
+        });
     };
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
-        void saveNotebookWorkspaceForUser(userKey, workspaceRef.current);
+        const snapshot = workspaceRef.current;
+        void saveNotebookWorkspaceForUser(userKey, snapshot);
+        broadcastLocalWorkspaceUpdate(userKey, snapshot);
         flushPendingCloud();
       }
     };
 
+    window.addEventListener('blur', flushPendingCloud);
     window.addEventListener('online', flushPendingCloud);
     window.addEventListener('pagehide', flushPendingCloud);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
+      window.removeEventListener('blur', flushPendingCloud);
       window.removeEventListener('online', flushPendingCloud);
       window.removeEventListener('pagehide', flushPendingCloud);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -910,6 +1039,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       setOpenCreateReminder(false);
     } else if (pendingReminderNav.type === 'page') {
       const { notebookId, tabId, pageId } = pendingReminderNav;
+      skipNextCloudSaveRef.current = true;
       setWorkspace((prev) => {
         const targetNb = prev.notebooks.find((n) => n.id === notebookId);
         if (!targetNb) return prev;
@@ -1007,7 +1137,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
 
     const prevContent = prevPageContentRef.current;
-    if (!prevContent || prevContent.pageId !== activePage.id) {
+    if (skipNextAutoVersionRef.current || !prevContent || prevContent.pageId !== activePage.id) {
+      skipNextAutoVersionRef.current = false;
       prevPageContentRef.current = {
         pageId: activePage.id,
         title: activePage.title,
@@ -1083,11 +1214,12 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     };
   }, [flushPendingAutoPageVersion]);
 
-  // Sync contentEditable HTML ONLY when switching notebook/page/tab or external reload/template/unlock/undo/redo
+  // Sync contentEditable HTML ONLY when switching notebook/page/tab or external reload/template/unlock/undo/redo/remote
   useEffect(() => {
     if (!isLoaded || !activePage || !activeTab || isActiveTabLocked) return;
     const isUndoRedoSync =
       editorSyncKey.startsWith('undo-') || editorSyncKey.startsWith('redo-');
+    const isRemoteSync = editorSyncKey.startsWith('remote-');
     if (editorRef.current) {
       const clean = sanitizeRichNoteHtml(activePage.htmlContent || '');
       if (editorRef.current.innerHTML !== clean) {
@@ -1096,7 +1228,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     }
     for (const box of activePage.noteContainers || []) {
       const el = containerElsRef.current[box.id];
-      if (!el || (!isUndoRedoSync && document.activeElement === el)) continue;
+      if (!el || (!isUndoRedoSync && !isRemoteSync && document.activeElement === el)) continue;
       const cleanBox = sanitizeRichNoteHtml(box.htmlContent || '');
       if (el.innerHTML !== cleanBox) {
         el.innerHTML = cleanBox;
@@ -1159,10 +1291,12 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         const target =
           prev.notebooks.find((n) => n.id === prev.activeNotebookId) || prev.notebooks[0];
         if (!target) return prev;
+        const nextNb = updater(target);
+        if (nextNb === target) return prev;
         return {
           ...prev,
           notebooks: prev.notebooks.map((nb) =>
-            nb.id === target.id ? { ...updater(nb), updatedAt: nowIso } : nb
+            nb.id === target.id ? { ...nextNb, updatedAt: nowIso } : nb
           ),
           updatedAt: nowIso,
         };
@@ -1230,24 +1364,27 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const updateActivePage = useCallback(
     (updater: (page: NotebookPage) => NotebookPage) => {
       const nowIso = new Date().toISOString();
-      updateActiveNotebook((nb) => ({
-        ...nb,
-        tabs: nb.tabs.map((tab) => {
+      updateActiveNotebook((nb) => {
+        let didChange = false;
+        const nextTabs = nb.tabs.map((tab) => {
           if (tab.id !== nb.activeTabId) return tab;
-          return {
-            ...tab,
-            pages: tab.pages.map((pg) => {
-              if (pg.id !== tab.activePageId) return pg;
-              const nextPg = updater(pg);
-              return {
-                ...nextPg,
-                lastEditedBy: nb.historyDisabled ? nextPg.lastEditedBy : authorDisplayName,
-                updatedAt: nowIso,
-              };
-            }),
-          };
-        }),
-      }));
+          let tabChanged = false;
+          const nextPages = tab.pages.map((pg) => {
+            if (pg.id !== tab.activePageId) return pg;
+            const nextPg = updater(pg);
+            if (nextPg === pg) return pg;
+            tabChanged = true;
+            didChange = true;
+            return {
+              ...nextPg,
+              lastEditedBy: nb.historyDisabled ? nextPg.lastEditedBy : authorDisplayName,
+              updatedAt: nowIso,
+            };
+          });
+          return tabChanged ? { ...tab, pages: nextPages } : tab;
+        });
+        return didChange ? { ...nb, tabs: nextTabs } : nb;
+      });
     },
     [authorDisplayName, updateActiveNotebook]
   );
@@ -1255,6 +1392,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Multi-notebook management handlers
   const handleSelectNotebook = useCallback(
     (notebookId: string) => {
+      const hadPendingAutoVersion = Boolean(pendingAutoVersionPageIdRef.current);
       flushPendingAutoPageVersion(0);
       setTabMenuAnchor(null);
       setConfirmDeletePageId(null);
@@ -1262,13 +1400,18 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       setUnlockInput('');
       setUnlockError('');
       setWorkspace((prev) => {
-        if (!prev.notebooks.some((n) => n.id === notebookId)) return prev;
+        if (prev.activeNotebookId === notebookId || !prev.notebooks.some((n) => n.id === notebookId)) {
+          return prev;
+        }
+        if (!hadPendingAutoVersion && !hasPendingCloudSync(userKey)) {
+          skipNextCloudSaveRef.current = true;
+        }
         return { ...prev, activeNotebookId: notebookId };
       });
       externalSyncCounterRef.current += 1;
       setEditorSyncKey(`selnb-${externalSyncCounterRef.current}`);
     },
-    [flushPendingAutoPageVersion]
+    [flushPendingAutoPageVersion, userKey]
   );
 
   const handleCreateNotebook = useCallback(
@@ -1499,25 +1642,64 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   useEffect(() => {
     if (!containerInteraction) return;
     const scale = zoomPageWidth ? 1 : zoomPercent / 100;
-    const onPointerMove = (ev: PointerEvent) => {
-      const canvasRect = canvasAreaRef.current?.getBoundingClientRect();
-      const canvasW = canvasRect ? canvasRect.width / scale : 900;
-      const dx = (ev.clientX - containerInteraction.startClientX) / scale;
-      const dy = (ev.clientY - containerInteraction.startClientY) / scale;
+    let lastClientX = containerInteraction.startClientX;
+    let lastClientY = containerInteraction.startClientY;
+    let rafId = 0;
+
+    const updateFromPointer = (clientX: number, clientY: number) => {
+      const scrollEl = canvasScrollRef.current;
+      const scrollDx = scrollEl ? (scrollEl.scrollLeft - containerInteraction.startScrollLeft) / scale : 0;
+      const scrollDy = scrollEl ? (scrollEl.scrollTop - containerInteraction.startScrollTop) / scale : 0;
+      const dx = (clientX - containerInteraction.startClientX) / scale + scrollDx;
+      const dy = (clientY - containerInteraction.startClientY) / scale + scrollDy;
       setContainerInteraction((prev) => {
         if (!prev) return null;
         if (prev.mode === 'drag') {
-          const nextX = Math.max(
-            0,
-            Math.min(Math.round(prev.origX + dx), Math.max(0, Math.round(canvasW - prev.origWidth)))
-          );
+          const nextX = Math.max(0, Math.round(prev.origX + dx));
           const nextY = Math.max(0, Math.round(prev.origY + dy));
           return { ...prev, x: nextX, y: nextY };
         }
-        const maxW = Math.max(180, Math.round(canvasW - prev.origX));
-        const nextWidth = Math.max(140, Math.min(maxW, Math.round(prev.origWidth + dx)));
+        const nextWidth = Math.max(140, Math.round(prev.origWidth + dx));
         return { ...prev, width: nextWidth };
       });
+    };
+
+    const tickAutoScroll = () => {
+      const scrollEl = canvasScrollRef.current;
+      if (scrollEl) {
+        const rect = scrollEl.getBoundingClientRect();
+        let scrolled = false;
+        if (lastClientX > rect.right - 24) {
+          const step = Math.min(24, Math.max(6, Math.round((lastClientX - (rect.right - 24)) * 0.35)));
+          scrollEl.scrollLeft += step;
+          scrolled = true;
+        } else if (lastClientX < rect.left + 24 && scrollEl.scrollLeft > 0) {
+          const step = Math.min(24, Math.max(6, Math.round((rect.left + 24 - lastClientX) * 0.35)));
+          scrollEl.scrollLeft = Math.max(0, scrollEl.scrollLeft - step);
+          scrolled = true;
+        }
+        if (lastClientY > rect.bottom - 24) {
+          const step = Math.min(24, Math.max(6, Math.round((lastClientY - (rect.bottom - 24)) * 0.35)));
+          scrollEl.scrollTop += step;
+          scrolled = true;
+        } else if (lastClientY < rect.top + 24 && scrollEl.scrollTop > 0) {
+          const step = Math.min(24, Math.max(6, Math.round((rect.top + 24 - lastClientY) * 0.35)));
+          scrollEl.scrollTop = Math.max(0, scrollEl.scrollTop - step);
+          scrolled = true;
+        }
+        if (scrolled) {
+          updateFromPointer(lastClientX, lastClientY);
+        }
+      }
+      rafId = window.requestAnimationFrame(tickAutoScroll);
+    };
+
+    rafId = window.requestAnimationFrame(tickAutoScroll);
+
+    const onPointerMove = (ev: PointerEvent) => {
+      lastClientX = ev.clientX;
+      lastClientY = ev.clientY;
+      updateFromPointer(ev.clientX, ev.clientY);
     };
     const onPointerUp = () => {
       setContainerInteraction((current) => {
@@ -1554,6 +1736,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
     return () => {
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
@@ -1693,19 +1876,25 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       if (!el) return;
       if (el === editorRef.current) {
         const cleanHtml = sanitizeRichNoteHtml(el.innerHTML);
-        updateActivePage((pg) => ({ ...pg, htmlContent: cleanHtml }));
+        updateActivePage((pg) =>
+          (pg.htmlContent || '') === cleanHtml ? pg : { ...pg, htmlContent: cleanHtml }
+        );
         return;
       }
       for (const [id, boxEl] of Object.entries(containerElsRef.current)) {
         if (boxEl === el) {
           const cleanHtml = sanitizeRichNoteHtml(el.innerHTML);
           const nowIso = new Date().toISOString();
-          updateActivePage((pg) => ({
-            ...pg,
-            noteContainers: (pg.noteContainers || []).map((c) =>
-              c.id === id ? { ...c, htmlContent: cleanHtml, updatedAt: nowIso } : c
-            ),
-          }));
+          updateActivePage((pg) => {
+            const existing = (pg.noteContainers || []).find((c) => c.id === id);
+            if (!existing || (existing.htmlContent || '') === cleanHtml) return pg;
+            return {
+              ...pg,
+              noteContainers: (pg.noteContainers || []).map((c) =>
+                c.id === id ? { ...c, htmlContent: cleanHtml, updatedAt: nowIso } : c
+              ),
+            };
+          });
           return;
         }
       }
@@ -2548,8 +2737,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     (preferredWidth: number): { x: number; y: number; width: number; existingEmptyContainerId?: string } => {
       const canvasEl = canvasAreaRef.current;
       const scale = zoomPageWidth ? 1 : zoomPercent / 100;
-      const canvasW = canvasEl ? canvasEl.getBoundingClientRect().width / scale : 780;
-      const clampedWidth = Math.min(preferredWidth, Math.max(140, Math.round(canvasW - 16)));
+      const clampedWidth = Math.max(140, Math.round(preferredWidth));
 
       // Check if an active empty noteContainer is currently focused at the clicked cursor spot
       const target = activeEditorTargetRef.current;
@@ -2560,7 +2748,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           const isEmpty = !hasHtmlRenderableContent(domEl ? domEl.innerHTML : box.htmlContent);
           if (isEmpty) {
             return {
-              x: Math.max(0, Math.min(box.x, Math.max(0, Math.round(canvasW - clampedWidth)))),
+              x: Math.max(0, box.x),
               y: Math.max(0, box.y),
               width: clampedWidth,
               existingEmptyContainerId: box.id,
@@ -2598,7 +2786,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             const rawX = Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale));
             const rawY = Math.max(0, Math.round((caretRect.top - canvasRect.top) / scale));
             return {
-              x: Math.min(rawX, Math.max(0, Math.round(canvasW - clampedWidth))),
+              x: rawX,
               y: rawY,
               width: clampedWidth,
             };
@@ -2609,10 +2797,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       // Next: use last recorded canvas click/cursor position (survives OS file-picker blur)
       if (lastCanvasCursorPosRef.current) {
         return {
-          x: Math.max(
-            0,
-            Math.min(lastCanvasCursorPosRef.current.x, Math.max(0, Math.round(canvasW - clampedWidth)))
-          ),
+          x: Math.max(0, lastCanvasCursorPosRef.current.x),
           y: Math.max(0, lastCanvasCursorPosRef.current.y),
           width: clampedWidth,
         };
@@ -3146,6 +3331,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       containerId: box.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
+      startScrollLeft: canvasScrollRef.current?.scrollLeft ?? 0,
+      startScrollTop: canvasScrollRef.current?.scrollTop ?? 0,
       origX: box.x,
       origY: box.y,
       origWidth: box.width,
@@ -3174,6 +3361,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       containerId: att.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
+      startScrollLeft: canvasScrollRef.current?.scrollLeft ?? 0,
+      startScrollTop: canvasScrollRef.current?.scrollTop ?? 0,
       origX,
       origY,
       origWidth,
@@ -3198,12 +3387,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const scale = zoomPageWidth ? 1 : zoomPercent / 100;
     const relX = (e.clientX - rect.left) / scale;
     const relY = (e.clientY - rect.top) / scale;
-    const canvasWidth = rect.width / scale;
 
-    const desiredMinWidth = 180;
-    const rawX = Math.max(0, Math.round(relX - 10));
-    const x = Math.min(rawX, Math.max(0, Math.round(canvasWidth - desiredMinWidth)));
-    const width = Math.min(320, Math.max(desiredMinWidth, Math.round(canvasWidth - x - 12)));
+    const x = Math.max(0, Math.round(relX - 10));
+    const width = 320;
     const y = Math.max(0, Math.round(relY - 26));
 
     lastCanvasCursorPosRef.current = { x, y };
@@ -3286,12 +3472,26 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
   const handleSelectTab = (tabId: string) => {
     if (!activeNotebook || tabId === activeNotebook.activeTabId) return;
+    const hadPendingAutoVersion = Boolean(pendingAutoVersionPageIdRef.current);
     flushPendingAutoPageVersion(0);
     setTabMenuAnchor(null);
     setConfirmDeletePageId(null);
     setUnlockInput('');
     setUnlockError('');
-    updateActiveNotebook((nb) => ({ ...nb, activeTabId: tabId }));
+    setWorkspace((prev) => {
+      const target =
+        prev.notebooks.find((n) => n.id === prev.activeNotebookId) || prev.notebooks[0];
+      if (!target || target.activeTabId === tabId) return prev;
+      if (!hadPendingAutoVersion && !hasPendingCloudSync(userKey)) {
+        skipNextCloudSaveRef.current = true;
+      }
+      return {
+        ...prev,
+        notebooks: prev.notebooks.map((nb) =>
+          nb.id === target.id ? { ...nb, activeTabId: tabId } : nb
+        ),
+      };
+    });
   };
 
   const commitRenameTab = (tabId: string) => {
@@ -3703,34 +3903,74 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     pendingAutoVersionPageIdRef.current = null;
 
     const nowIso = new Date().toISOString();
-    updateActiveNotebook((nb) => ({
-      ...nb,
-      activeTabId: tabId,
-      tabs: nb.tabs.map((t) => {
+    setWorkspace((prev) => {
+      const target =
+        prev.notebooks.find((n) => n.id === prev.activeNotebookId) || prev.notebooks[0];
+      if (!target) return prev;
+
+      let didMutateContent = false;
+      let didChangeSelection = target.activeTabId !== tabId;
+
+      const nextTabs = target.tabs.map((t) => {
         // Auto-snapshot current active page before switching away if it was edited and history is active
         const withSnapshot =
-          t.id === nb.activeTabId && !nb.historyDisabled
+          t.id === target.activeTabId && !target.historyDisabled
             ? t.pages.map((p) => {
                 if (p.id !== t.activePageId || p.id === pageId) return p;
                 if (hadPendingEditPageId !== p.id) return p;
                 if (!hasPageSnapshotContent(p)) return p;
                 const nextVersions = createPageVersionSnapshot(p, nowIso, authorDisplayName);
-                return nextVersions === p.versions ? p : { ...p, versions: nextVersions };
+                if (nextVersions === p.versions) return p;
+                didMutateContent = true;
+                return { ...p, versions: nextVersions };
               })
             : t.pages;
 
         if (t.id !== tabId) {
           return withSnapshot === t.pages ? t : { ...t, pages: withSnapshot };
         }
+
+        if (t.activePageId !== pageId) {
+          didChangeSelection = true;
+        }
+        const nextPages = withSnapshot.map((p) => {
+          if (p.id === pageId && p.isUnread) {
+            didMutateContent = true;
+            return { ...p, isUnread: false };
+          }
+          return p;
+        });
         return {
           ...t,
           activePageId: pageId,
-          pages: withSnapshot.map((p) =>
-            p.id === pageId && p.isUnread ? { ...p, isUnread: false } : p
+          pages: nextPages,
+        };
+      });
+
+      if (!didMutateContent && !didChangeSelection) return prev;
+
+      if (!didMutateContent) {
+        if (!hasPendingCloudSync(userKey)) {
+          skipNextCloudSaveRef.current = true;
+        }
+        return {
+          ...prev,
+          notebooks: prev.notebooks.map((nb) =>
+            nb.id === target.id ? { ...nb, activeTabId: tabId, tabs: nextTabs } : nb
           ),
         };
-      }),
-    }));
+      }
+
+      return {
+        ...prev,
+        notebooks: prev.notebooks.map((nb) =>
+          nb.id === target.id
+            ? { ...nb, activeTabId: tabId, tabs: nextTabs, updatedAt: nowIso }
+            : nb
+        ),
+        updatedAt: nowIso,
+      };
+    });
   };
 
   const commitRenamePage = (pageId: string) => {
@@ -5701,6 +5941,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
         {/* Left/Center: Page Canvas */}
         <div
+          ref={canvasScrollRef}
           className="flex-1 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto"
           style={{
             backgroundColor: activePageSurfaceBg,
@@ -5780,12 +6021,33 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               }, 0);
               const maxBoxBottom = Math.max(maxContainerBottom, maxAttachmentBottom);
 
+              const maxContainerRight = containers.reduce((maxR, box) => {
+                const isInteracting =
+                  containerInteraction?.kind === 'container' &&
+                  containerInteraction.containerId === box.id;
+                const x = isInteracting ? containerInteraction.x : box.x;
+                const width = isInteracting ? containerInteraction.width : box.width;
+                return Math.max(maxR, x + width + 40);
+              }, 0);
+              const maxAttachmentRight = positionedAttachments.reduce((maxR, att) => {
+                const isInteracting =
+                  containerInteraction?.kind === 'attachment' &&
+                  containerInteraction.containerId === att.id;
+                const x = isInteracting ? containerInteraction.x : att.x ?? 24;
+                const width = isInteracting ? containerInteraction.width : att.width ?? 148;
+                return Math.max(maxR, x + width + 40);
+              }, 0);
+              const maxBoxRight = Math.max(maxContainerRight, maxAttachmentRight);
+
               return (
                 <div
                   ref={canvasAreaRef}
                   onClick={handleCanvasClick}
                   className="relative flex-1 cursor-text select-text"
-                  style={{ minHeight: `${Math.max(420, maxBoxBottom + 120)}px` }}
+                  style={{
+                    minHeight: `${Math.max(420, maxBoxBottom + 120)}px`,
+                    minWidth: maxBoxRight > 0 ? `${maxBoxRight + 160}px` : undefined,
+                  }}
                 >
                   {/* Horizontal rule / grid lines starting below Title & Date */}
                   {Object.keys(activeRuleBodyStyle).length > 0 && (
@@ -6068,7 +6330,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           }}
                           onBlur={(e) => handleContainerBlur(box.id, e)}
                           onPaste={(e) => void handleEditorPaste(e)}
-                          className={`nb-editor px-2.5 py-1.5 min-h-[30px] text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed ${
+                          className={`nb-editor nb-notebox-editor w-full max-w-full min-w-0 box-border overflow-x-hidden px-2.5 py-1.5 min-h-[30px] text-sm text-[#1E293B] dark:text-[#F1F5F9] leading-relaxed ${
                             formatPainter ? 'nb-format-painter-active ' : ''
                           }${
                             containsImage ? '[&_img]:cursor-grab [&_img:active]:cursor-grabbing [&_img]:select-none' : ''
@@ -6306,7 +6568,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           if (e.key === 'Escape') setRenamingPageId(null);
                         }}
                         aria-label="Renomear página"
-                        className="flex-1 h-7 px-2 text-xs bg-[#002849] dark:bg-[#FFFFFF] border border-[#7CC4FF] dark:border-[#0F62FE] rounded focus:outline-none text-white dark:text-[#0F172A]"
+                        className="flex-1 h-7 px-2 text-xs bg-[#002849] dark:bg-[#FFFFFF] border border-[#7CC4FF] dark:border-[#0F62FE] rounded focus:outline-none text-white dark:text-[#0F172A] selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]"
                       />
                       <button
                         type="button"
@@ -6351,9 +6613,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           setRenamingPageId(pg.id);
                           setPageNameDraft(pg.title);
                         }}
-                        className="flex-1 text-left min-w-0 !opacity-100"
+                        className="flex-1 text-left min-w-0 !opacity-100 selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]"
                       >
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0 selection:bg-[#0F62FE] selection:text-white dark:selection:bg-[#0F62FE]/25 dark:selection:text-[#002B52]">
                           {indentLevel > 0 && (
                             <span
                               aria-hidden="true"

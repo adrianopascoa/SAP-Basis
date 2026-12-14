@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isDefaultEmptyWorkspace,
+  mergeIncomingRemoteWorkspace,
   resolveInitialWorkspaceSync,
+  shouldAdoptCloudRevision,
+  shouldAdoptRemoteWorkspace,
 } from './notebookCloudSync';
 import { createDefaultWorkspaceState } from './notebookStorage';
 
@@ -111,4 +114,94 @@ test('resolveInitialWorkspaceSync adopts newer cloud edits from another device',
   assert.equal(res.source, 'cloud');
   assert.equal(res.shouldSaveLocally, true);
   assert.equal(res.shouldPushToCloud, false);
+});
+
+test('shouldAdoptRemoteWorkspace only accepts strictly newer valid timestamps', () => {
+  assert.equal(
+    shouldAdoptRemoteWorkspace('2026-12-12T10:00:00.000Z', '2026-12-12T10:00:01.000Z'),
+    true
+  );
+  assert.equal(
+    shouldAdoptRemoteWorkspace('2026-12-12T10:00:00.000Z', '2026-12-12T10:00:00.000Z'),
+    false
+  );
+  assert.equal(
+    shouldAdoptRemoteWorkspace('2026-12-12T10:05:00.000Z', '2026-12-12T10:00:00.000Z'),
+    false
+  );
+  assert.equal(shouldAdoptRemoteWorkspace(undefined, '2026-12-12T10:00:00.000Z'), true);
+  assert.equal(shouldAdoptRemoteWorkspace('2026-12-12T10:00:00.000Z', ''), false);
+});
+
+test('shouldAdoptCloudRevision handles Postgres timestamp formatting and cross-device clock skew safely', () => {
+  // Exact same instant formatted as +00:00 vs Z must NOT trigger redundant adoption
+  assert.equal(
+    shouldAdoptCloudRevision({
+      localUpdatedAt: '2026-12-12T10:00:00.123Z',
+      lastCloudUpdatedAt: '2026-12-12T10:00:00.123Z',
+      remoteUpdatedAt: '2026-12-12T10:00:00.123+00:00',
+      hasPendingLocalChanges: false,
+    }),
+    false
+  );
+
+  // Another device wrote a different revision with a slightly behind system clock while local is clean -> adopt
+  assert.equal(
+    shouldAdoptCloudRevision({
+      localUpdatedAt: '2026-12-12T10:00:10.000Z',
+      lastCloudUpdatedAt: '2026-12-12T10:00:10.000Z',
+      remoteUpdatedAt: '2026-12-12T10:00:05.000Z',
+      hasPendingLocalChanges: false,
+    }),
+    true
+  );
+
+  // When local has unsaved pending edits, do NOT overwrite with an older cloud revision
+  assert.equal(
+    shouldAdoptCloudRevision({
+      localUpdatedAt: '2026-12-12T10:00:10.000Z',
+      lastCloudUpdatedAt: '2026-12-12T10:00:00.000Z',
+      remoteUpdatedAt: '2026-12-12T10:00:05.000Z',
+      hasPendingLocalChanges: true,
+    }),
+    false
+  );
+});
+
+test('mergeIncomingRemoteWorkspace updates content while preserving local active tab and page when still present', () => {
+  const base = createDefaultWorkspaceState('2026-12-12T10:00:00.000Z');
+  const nb = base.notebooks[0];
+  const tab0 = nb.tabs[0];
+  const tab1 = nb.tabs[1];
+
+  const current = structuredClone(base);
+  current.notebooks[0].activeTabId = tab1.id;
+  current.notebooks[0].tabs[1].activePageId = tab1.pages[0].id;
+
+  const remote = structuredClone(base);
+  remote.updatedAt = '2026-12-12T10:02:00.000Z';
+  remote.notebooks[0].activeTabId = tab0.id;
+  remote.notebooks[0].tabs[0].pages[0].htmlContent = '<p>Alterado no outro computador</p>';
+  remote.notebooks[0].tabs[1].pages[0].htmlContent = '<p>Atualização ao vivo na aba ARM</p>';
+
+  const merged = mergeIncomingRemoteWorkspace(current, remote);
+
+  assert.equal(merged.notebooks[0].activeTabId, tab1.id);
+  assert.equal(merged.notebooks[0].tabs[1].activePageId, tab1.pages[0].id);
+  assert.equal(
+    merged.notebooks[0].tabs[0].pages[0].htmlContent,
+    '<p>Alterado no outro computador</p>'
+  );
+  assert.equal(
+    merged.notebooks[0].tabs[1].pages[0].htmlContent,
+    '<p>Atualização ao vivo na aba ARM</p>'
+  );
+
+  // If the locally selected tab was deleted remotely, fall back to remote activeTabId
+  const remoteDeletedTab = structuredClone(remote);
+  remoteDeletedTab.notebooks[0].tabs = [remoteDeletedTab.notebooks[0].tabs[0]];
+  remoteDeletedTab.notebooks[0].activeTabId = tab0.id;
+
+  const mergedAfterDelete = mergeIncomingRemoteWorkspace(current, remoteDeletedTab);
+  assert.equal(mergedAfterDelete.notebooks[0].activeTabId, tab0.id);
 });
