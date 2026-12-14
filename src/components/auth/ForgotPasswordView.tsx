@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Info, Shield } from 'lucide-react';
 import { AuthRoute, ForgotPasswordFormData, ForgotPasswordFormErrors } from '../../types/auth';
-import { isValidEmail } from '../../utils/authValidation';
+import {
+  ALLOWED_EMAIL_DOMAIN_ERROR,
+  isAllowedCorporateEmail,
+  isValidEmail,
+} from '../../utils/authValidation';
 import { supabase } from '../../lib/supabase';
 
 interface ForgotPasswordViewProps {
@@ -36,6 +40,8 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
       newErrors.email = 'O e-mail corporativo é obrigatório.';
     } else if (!isValidEmail(formData.email)) {
       newErrors.email = 'Digite um e-mail válido para envio do link.';
+    } else if (!isAllowedCorporateEmail(formData.email)) {
+      newErrors.email = ALLOWED_EMAIL_DOMAIN_ERROR;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -125,7 +131,7 @@ export const ForgotPasswordView: React.FC<ForgotPasswordViewProps> = ({
             id="recovery-email"
             type="email"
             autoComplete="email"
-            placeholder="seu.email@empresa.com"
+            placeholder="seu.nome@softtek.com"
             value={formData.email}
             onChange={handleChange}
             disabled={isSubmitting}

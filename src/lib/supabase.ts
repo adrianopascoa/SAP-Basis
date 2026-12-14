@@ -6,6 +6,10 @@ import {
   type SupabaseClient,
   type User,
 } from '@supabase/supabase-js';
+import {
+  ALLOWED_EMAIL_DOMAIN_ERROR,
+  isAllowedCorporateEmail,
+} from '../utils/authValidation';
 
 const rawUrl = import.meta.env?.VITE_SUPABASE_URL?.trim();
 const rawAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY?.trim();
@@ -264,6 +268,16 @@ function createMockSupabaseClient(): SupabaseClient {
 
     async signInWithPassword({ email, password }: { email: string; password: string }) {
       const normalizedEmail = email.trim().toLowerCase();
+      if (!isAllowedCorporateEmail(normalizedEmail)) {
+        return {
+          data: { user: null, session: null },
+          error: {
+            name: 'AuthApiError',
+            message: ALLOWED_EMAIL_DOMAIN_ERROR,
+            status: 403,
+          } as unknown as AuthError,
+        };
+      }
       const users = readMockUsers();
       let record = users.find((u) => u.email.toLowerCase() === normalizedEmail);
 
@@ -326,6 +340,16 @@ function createMockSupabaseClient(): SupabaseClient {
       options?: { data?: { full_name?: string } };
     }) {
       const normalizedEmail = email.trim().toLowerCase();
+      if (!isAllowedCorporateEmail(normalizedEmail)) {
+        return {
+          data: { user: null, session: null },
+          error: {
+            name: 'AuthApiError',
+            message: ALLOWED_EMAIL_DOMAIN_ERROR,
+            status: 403,
+          } as unknown as AuthError,
+        };
+      }
       const users = readMockUsers();
       if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
         return {

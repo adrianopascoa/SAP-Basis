@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { AuthRoute, RegisterFormData, RegisterFormErrors } from '../../types/auth';
-import { evaluatePasswordStrength, isValidEmail } from '../../utils/authValidation';
+import {
+  ALLOWED_EMAIL_DOMAIN_ERROR,
+  evaluatePasswordStrength,
+  isAllowedCorporateEmail,
+  isValidEmail,
+} from '../../utils/authValidation';
 import { supabase } from '../../lib/supabase';
 
 interface RegisterViewProps {
@@ -47,6 +52,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       newErrors.email = 'O e-mail corporativo é obrigatório.';
     } else if (!isValidEmail(formData.email)) {
       newErrors.email = 'Digite um formato de e-mail corporativo válido.';
+    } else if (!isAllowedCorporateEmail(formData.email)) {
+      newErrors.email = ALLOWED_EMAIL_DOMAIN_ERROR;
     }
 
     const strengthEval = evaluatePasswordStrength(formData.password);
@@ -95,6 +102,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           message = 'Este e-mail já está cadastrado. Tente entrar ou recuperar sua senha.';
         } else if (error.message.includes('Password should be at least')) {
           message = 'A senha deve conter no mínimo 8 caracteres.';
+        } else if (
+          error.message.toLowerCase().includes('@softtek.com') ||
+          error.status === 403
+        ) {
+          message = ALLOWED_EMAIL_DOMAIN_ERROR;
         } else if (error.message.includes('Too many requests') || error.status === 429) {
           message = 'Muitas tentativas consecutivas. Aguarde alguns instantes.';
         } else if (error.message) {
@@ -199,7 +211,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             id="reg-email"
             type="email"
             autoComplete="email"
-            placeholder="seu.email@empresa.com"
+            placeholder="seu.nome@softtek.com"
             value={formData.email}
             onChange={handleChange('email')}
             disabled={isSubmitting}

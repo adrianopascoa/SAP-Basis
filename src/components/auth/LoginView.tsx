@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { AuthRoute, LoginFormData, LoginFormErrors } from '../../types/auth';
-import { isValidEmail } from '../../utils/authValidation';
+import {
+  ALLOWED_EMAIL_DOMAIN_ERROR,
+  isAllowedCorporateEmail,
+  isValidEmail,
+} from '../../utils/authValidation';
 import { supabase } from '../../lib/supabase';
 
 interface LoginViewProps {
@@ -35,6 +39,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
       newErrors.email = 'O e-mail é obrigatório.';
     } else if (!isValidEmail(formData.email)) {
       newErrors.email = 'Digite um formato de e-mail corporativo válido.';
+    } else if (!isAllowedCorporateEmail(formData.email)) {
+      newErrors.email = ALLOWED_EMAIL_DOMAIN_ERROR;
     }
 
     if (!formData.password) {
@@ -76,7 +82,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
       }
 
       if (data.user) {
-        onLoginSuccess(data.user.email || formData.email.trim());
+        const userEmail = data.user.email || formData.email.trim();
+        if (!isAllowedCorporateEmail(userEmail)) {
+          await supabase.auth.signOut();
+          setErrors({ general: ALLOWED_EMAIL_DOMAIN_ERROR });
+          return;
+        }
+        onLoginSuccess(userEmail);
       }
     } catch (err: unknown) {
       const errorMessage =
@@ -145,7 +157,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
               id="login-email"
               type="email"
               autoComplete="email"
-              placeholder="seu.email@empresa.com"
+              placeholder="seu.nome@softtek.com"
               value={formData.email}
               onChange={handleChange('email')}
               disabled={isSubmitting}

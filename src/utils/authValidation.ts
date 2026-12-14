@@ -1,9 +1,20 @@
 import { PasswordRulesEvaluation, PasswordStrengthLevel } from '../types/auth';
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const ALLOWED_EMAIL_DOMAIN = 'softtek.com';
+export const ALLOWED_EMAIL_DOMAIN_ERROR =
+  'Apenas e-mails corporativos @softtek.com são permitidos.';
 
 export function isValidEmail(email: string): boolean {
   return EMAIL_REGEX.test(email.trim());
+}
+
+export function isAllowedCorporateEmail(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!EMAIL_REGEX.test(normalized)) return false;
+  const atIndex = normalized.lastIndexOf('@');
+  if (atIndex === -1) return false;
+  return normalized.slice(atIndex + 1) === ALLOWED_EMAIL_DOMAIN;
 }
 
 export function evaluatePasswordStrength(password: string): PasswordRulesEvaluation {

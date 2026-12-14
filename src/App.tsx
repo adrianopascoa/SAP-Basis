@@ -24,6 +24,10 @@ import {
 } from './types/sapLogs';
 import { DEFAULT_SIGNATURE } from './utils/logGenerators';
 import {
+  ALLOWED_EMAIL_DOMAIN_ERROR,
+  isAllowedCorporateEmail,
+} from './utils/authValidation';
+import {
   MAX_HISTORY_ENTRIES,
   mergeHistoryEntries,
   parseStoredCustomTemplates,
@@ -385,6 +389,17 @@ export default function App() {
       if (error) {
         console.error('Erro ao verificar sessão inicial:', error);
       }
+
+      const initialEmail = initialSession?.user?.email;
+      if (initialSession && (!initialEmail || !isAllowedCorporateEmail(initialEmail))) {
+        void supabase.auth.signOut();
+        setSession(null);
+        setAuthLoading(false);
+        setRoute('login');
+        publishToast('warning', 'Acesso restrito', ALLOWED_EMAIL_DOMAIN_ERROR);
+        return;
+      }
+
       setSession(initialSession);
       setAuthLoading(false);
 
@@ -398,6 +413,16 @@ export default function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, currentSession) => {
       if (!isMounted) return;
+
+      const sessionEmail = currentSession?.user?.email;
+      if (currentSession && (!sessionEmail || !isAllowedCorporateEmail(sessionEmail))) {
+        void supabase.auth.signOut();
+        setSession(null);
+        setRoute('login');
+        publishToast('warning', 'Acesso restrito', ALLOWED_EMAIL_DOMAIN_ERROR);
+        return;
+      }
+
       setSession(currentSession);
 
       // Tratamento do evento PASSWORD_RECOVERY enviado por e-mail
