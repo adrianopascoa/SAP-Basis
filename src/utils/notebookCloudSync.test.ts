@@ -214,9 +214,16 @@ test('classifySupabaseSyncError distinguishes offline network failures from auth
   assert.equal(offlineDiag.kind, 'network');
   assert.equal(diagnosticsToCloudStatus(offlineDiag), 'offline');
 
-  const fetchDiag = classifySupabaseSyncError(new TypeError('Failed to fetch'), true);
+  const fetchDiag = classifySupabaseSyncError(
+    {
+      message: 'TypeError: Failed to fetch',
+      details: 'TypeError: Failed to fetch at https://sap-basis.vercel.app/assets/index-DC1wGpNc.js:12:51169',
+    },
+    true
+  );
   assert.equal(fetchDiag.kind, 'network');
   assert.equal(diagnosticsToCloudStatus(fetchDiag), 'offline');
+  assert.equal(fetchDiag.message.includes('sap-basis.vercel.app'), false);
 
   const tableDiag = classifySupabaseSyncError(
     { code: 'PGRST205', message: "Could not find the table 'public.basisnote_workspaces' in the schema cache" },

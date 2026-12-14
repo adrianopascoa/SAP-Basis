@@ -11,13 +11,35 @@ import {
   isAllowedCorporateEmail,
 } from '../utils/authValidation';
 
-const rawUrl = import.meta.env?.VITE_SUPABASE_URL?.trim();
-const rawAnonKey = import.meta.env?.VITE_SUPABASE_ANON_KEY?.trim();
+function normalizeSupabaseEnvValue(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/^['"]+|['"]+$/g, '').trim();
+  return cleaned || undefined;
+}
+
+function normalizeSupabaseUrl(raw: string | undefined): string | undefined {
+  const cleaned = normalizeSupabaseEnvValue(raw);
+  if (!cleaned) return undefined;
+  const withProtocol = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  return withProtocol.replace(/\/+$/, '');
+}
+
+const rawUrl = normalizeSupabaseUrl(import.meta.env?.VITE_SUPABASE_URL);
+const rawAnonKey = normalizeSupabaseEnvValue(import.meta.env?.VITE_SUPABASE_ANON_KEY);
 
 const isConfigured =
   Boolean(rawUrl) &&
   Boolean(rawAnonKey) &&
   !rawUrl?.includes('placeholder.supabase.co');
+
+export function getSupabaseDiagnosticHost(): string | null {
+  if (!rawUrl) return null;
+  try {
+    return new URL(rawUrl).host;
+  } catch {
+    return rawUrl;
+  }
+}
 
 if (!isConfigured) {
   console.warn(
@@ -449,7 +471,45 @@ function createMockSupabaseClient(): SupabaseClient {
   return { auth: mockAuth } as unknown as SupabaseClient;
 }
 
+async function resilientSupabaseFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const maxAttempts = 2;
+  const canRetry = !init?.signal?.aborted;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller =
+      typeof AbortController !== 'undefined' && !init?.signal ? new AbortController() : null;
+    const timeoutId =
+      controller && typeof globalThis.setTimeout === 'function'
+        ? globalThis.setTimeout(() => controller.abort(), 25_000)
+        : null;
+
+    try {
+      const response = await fetch(input, {
+        ...init,
+        cache: init?.cache ?? 'no-store',
+        signal: init?.signal ?? controller?.signal,
+      });
+      if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
+      return response;
+    } catch (err) {
+      if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+      if (attempt < maxAttempts && canRetry && !isAbort) {
+        await new Promise((resolve) => globalThis.setTimeout(resolve, 350));
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  return fetch(input, init);
+}
+
 let client: SupabaseClient;
+let effectiveConfigured = isConfigured;
 if (isConfigured && rawUrl && rawAnonKey) {
   try {
     client = createClient(rawUrl, rawAnonKey, {
@@ -458,14 +518,18 @@ if (isConfigured && rawUrl && rawAnonKey) {
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
+      global: {
+        fetch: resilientSupabaseFetch,
+      },
     });
   } catch (e) {
     console.error('Erro ao inicializar cliente Supabase:', e);
+    effectiveConfigured = false;
     client = createMockSupabaseClient();
   }
 } else {
   client = createMockSupabaseClient();
 }
 
-export const isSupabaseConfigured = isConfigured;
+export const isSupabaseConfigured = effectiveConfigured;
 export const supabase = client;

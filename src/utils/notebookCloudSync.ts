@@ -1,5 +1,5 @@
 import type { NotebookWorkspaceState } from '../types/notebook';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getSupabaseDiagnosticHost, isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   createDefaultWorkspaceState,
   loadStoredNotebookWorkspaceForUser,
@@ -495,6 +495,48 @@ function isMissingConflictConstraintError(error: SupabaseErrorLike | null): bool
   );
 }
 
+function stripStackTraceFrames(text: string): string {
+  return text
+    .replace(/\bat\s+(?:async\s+)?[^\s]*https?:\/\/\S+/gi, '')
+    .replace(/\bhttps?:\/\/\S+\/assets\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeDiagnosticParts(parts: Array<string | undefined>): string {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    const stripped = stripStackTraceFrames(part);
+    if (!stripped) continue;
+    const key = stripped.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(stripped);
+  }
+  return cleaned.join(' — ');
+}
+
+function formatByteSizeLabel(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function estimateWorkspacePayloadBytes(workspace: NotebookWorkspaceState): number {
+  try {
+    const json = JSON.stringify(workspace);
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(json).length;
+    }
+    return json.length;
+  } catch {
+    return 0;
+  }
+}
+
 export function classifySupabaseSyncError(
   err: unknown,
   isOnline: boolean = typeof navigator === 'undefined' ? true : navigator.onLine !== false
@@ -509,8 +551,10 @@ export function classifySupabaseSyncError(
 
   const parsed = extractErrorLike(err);
   const code = (parsed.code || '').toUpperCase();
-  const rawMsg = [parsed.message, parsed.details, parsed.hint].filter(Boolean).join(' — ');
+  const rawMsg = sanitizeDiagnosticParts([parsed.message, parsed.details, parsed.hint]);
   const msg = rawMsg.toLowerCase();
+  const supabaseHost = getSupabaseDiagnosticHost();
+  const hostSuffix = supabaseHost ? ` (${supabaseHost})` : '';
 
   if (isMissingTableError(parsed)) {
     return {
@@ -597,14 +641,16 @@ export function classifySupabaseSyncError(
     msg.includes('load failed') ||
     msg.includes('err_internet_disconnected') ||
     msg.includes('timeout') ||
+    msg.includes('aborted') ||
     msg.includes('econnrefused') ||
     msg.includes('enotfound')
   ) {
     return {
       kind: 'network',
       code: code || undefined,
-      message: rawMsg || 'Falha de rede ao conectar ao Supabase.',
-      userActionHint: 'Verifique sua internet/VPN/firewall e clique em "Sincronizar agora".',
+      message: `Não foi possível conectar ao servidor Supabase${hostSuffix}.`,
+      userActionHint:
+        'Verifique se o projeto Supabase está ativo (não pausado), se a URL na Vercel está correta e se a rede/VPN/firewall libera acesso.',
     };
   }
 
@@ -746,6 +792,20 @@ async function writeWorkspaceRow(params: {
   };
 }
 
+async function probeSupabaseConnectivity(userId: string): Promise<boolean> {
+  try {
+    const res = await supabase
+      .from(BASISNOTE_CLOUD_TABLE)
+      .select('updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!res.error) return true;
+    return classifySupabaseSyncError(res.error).kind !== 'network';
+  } catch {
+    return false;
+  }
+}
+
 export async function saveNotebookWorkspaceToCloud(
   userKey: string,
   workspace: NotebookWorkspaceState,
@@ -765,6 +825,7 @@ export async function saveNotebookWorkspaceToCloud(
   }
 
   const updatedAt = workspace.updatedAt || new Date().toISOString();
+  const payloadBytes = estimateWorkspacePayloadBytes(workspace);
 
   const attemptSave = async (
     payloadWorkspace: NotebookWorkspaceState,
@@ -835,17 +896,38 @@ export async function saveNotebookWorkspaceToCloud(
     let result = await attemptSave(workspace);
 
     if (result.error) {
-      const diag = classifySupabaseSyncError(result.error);
-      if (diag.kind === 'payload_too_large') {
-        result = await attemptSave(buildCloudWorkspacePayload(workspace, 'compact-versions'));
-        if (result.error && classifySupabaseSyncError(result.error).kind === 'payload_too_large') {
-          result = await attemptSave(buildCloudWorkspacePayload(workspace, 'no-versions'));
+      const firstDiag = classifySupabaseSyncError(result.error);
+      const shouldTryCompact =
+        firstDiag.kind === 'payload_too_large' ||
+        (firstDiag.kind === 'network' && payloadBytes > 150_000);
+
+      if (shouldTryCompact) {
+        const compactPayload = buildCloudWorkspacePayload(workspace, 'compact-versions');
+        result = await attemptSave(compactPayload);
+        if (result.error) {
+          const secondKind = classifySupabaseSyncError(result.error).kind;
+          if (secondKind === 'payload_too_large' || secondKind === 'network') {
+            result = await attemptSave(buildCloudWorkspacePayload(workspace, 'no-versions'));
+          }
         }
       }
     }
 
     if (result.error) {
-      const diag = classifySupabaseSyncError(result.error);
+      let diag = classifySupabaseSyncError(result.error);
+      if (diag.kind === 'network' && payloadBytes > 150_000) {
+        const serverReachable = await probeSupabaseConnectivity(userId);
+        if (serverReachable) {
+          const sizeLabel = formatByteSizeLabel(payloadBytes);
+          diag = {
+            kind: 'payload_too_large',
+            code: diag.code,
+            message: `A conexão com a nuvem está ativa, mas o envio dos dados (${sizeLabel}) foi recusado pelo limite da rede ou do Supabase.`,
+            userActionHint:
+              'Remova anexos ou imagens muito grandes das páginas e clique em "Sincronizar agora".',
+          };
+        }
+      }
       setPendingCloudSync(userKey, true);
       console.warn('[BasisNote CloudSync] Falha ao salvar na nuvem:', diag);
       return {

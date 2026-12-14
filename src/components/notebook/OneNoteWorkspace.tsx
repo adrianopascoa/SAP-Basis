@@ -6197,7 +6197,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           lastCloudSyncedAt={lastCloudSyncedAt}
           onRetryCloudSync={() => {
             syncEditorToState();
-            void syncWithCloudNow({ forcePush: true, notifyOnResult: true });
+            void syncWithCloudNow({
+              forcePush: initialCloudSyncedRef.current || hasPendingCloudSync(userKey),
+              notifyOnResult: true,
+            });
           }}
           onExecCommand={handleExecCommand}
           formatPainterMode={formatPainter?.mode ?? 'off'}

@@ -935,7 +935,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   <div
                     role="dialog"
                     aria-label="Status da sincronização na nuvem"
-                    className="absolute right-0 top-full mt-1.5 z-[90] w-80 max-w-[calc(100vw-24px)] rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-3 text-left space-y-2.5"
+                    className="absolute right-0 top-full mt-1.5 z-[90] w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-3 text-left space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -959,12 +959,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </div>
 
                     {cloudError ? (
-                      <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2 space-y-1">
-                        <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 break-words">
+                      <div className="overflow-hidden rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2 space-y-1">
+                        <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 break-words [overflow-wrap:anywhere]">
                           {cloudError.message}
                           {cloudError.code ? ` (Código: ${cloudError.code})` : ''}
                         </p>
-                        <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+                        <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 break-words [overflow-wrap:anywhere]">
                           {cloudError.userActionHint}
                         </p>
                       </div>
