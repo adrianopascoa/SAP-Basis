@@ -274,7 +274,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
       )}
 
       {/* Filter tabs */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 select-none">
         {(
           [
             { id: 'pendentes', label: 'Pendentes' },
@@ -286,10 +286,11 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
             key={tab.id}
             type="button"
             data-list-row-btn="true"
+            aria-pressed={filterTab === tab.id}
             onClick={() => setFilterTab(tab.id)}
-            className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors !opacity-100 ${
+            className={`px-3 py-1 text-xs font-semibold rounded-full transition-colors select-none !opacity-100 ${
               filterTab === tab.id
-                ? 'bg-[#003865] text-white'
+                ? 'bg-[#003865] dark:bg-[#0F62FE] !text-white hover:!text-white border border-[#003865] dark:border-[#0F62FE] selection:bg-white/25 selection:!text-white'
                 : 'bg-white text-slate-600 border border-[#CBD5E1] hover:text-[#003865]'
             }`}
           >

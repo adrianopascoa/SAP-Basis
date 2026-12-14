@@ -83,10 +83,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     setErrors({});
 
     try {
+      const emailRedirectTo = `${window.location.origin}/login`;
       const { data, error } = await supabase.auth.signUp({
         email: formData.email.trim(),
         password: formData.password,
         options: {
+          emailRedirectTo,
           data: {
             full_name: formData.fullName.trim(),
           },

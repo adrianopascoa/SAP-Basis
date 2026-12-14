@@ -383,6 +383,17 @@ export default function App() {
   useEffect(() => {
     let isMounted = true;
 
+    const searchParams = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash.replace(/^#/, '');
+    const hashParams =
+      rawHash && !rawHash.startsWith('/') ? new URLSearchParams(rawHash) : null;
+    const authCallbackType = hashParams?.get('type') || searchParams.get('type');
+    const authCallbackError =
+      hashParams?.get('error_description') ||
+      searchParams.get('error_description') ||
+      hashParams?.get('error') ||
+      searchParams.get('error');
+
     // 1. Obter sessão inicial do Supabase
     supabase.auth.getSession().then(({ data: { session: initialSession }, error }) => {
       if (!isMounted) return;
@@ -406,6 +417,20 @@ export default function App() {
       const hasSession = !!initialSession;
       const target = parseRouteFromLocation(window.location, hasSession);
       setRoute(target);
+
+      if (authCallbackError) {
+        publishToast(
+          'warning',
+          'Link inválido ou expirado',
+          'Caso já tenha confirmado seu cadastro, tente entrar com seu e-mail e senha.'
+        );
+      } else if (hasSession && authCallbackType === 'signup') {
+        publishToast(
+          'success',
+          'Cadastro confirmado!',
+          'Seu e-mail foi validado com sucesso.'
+        );
+      }
     });
 
     // 2. Ouvir alterações de sessão em tempo real

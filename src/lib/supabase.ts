@@ -337,7 +337,7 @@ function createMockSupabaseClient(): SupabaseClient {
     }: {
       email: string;
       password: string;
-      options?: { data?: { full_name?: string } };
+      options?: { emailRedirectTo?: string; data?: { full_name?: string } };
     }) {
       const normalizedEmail = email.trim().toLowerCase();
       if (!isAllowedCorporateEmail(normalizedEmail)) {
