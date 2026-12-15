@@ -199,6 +199,26 @@ export interface EncerramentoStandaloneState {
   textoBase: string;
 }
 
+export type LogHistoryFormSnapshot =
+  | {
+      area: 'ARM';
+      mode: 'log' | 'anexo' | 'servnow' | 'encerramento' | 'snc';
+      form: ArmFormState;
+    }
+  | {
+      area: 'BRM';
+      mode: 'manutencao' | 'legados';
+      action: 'tecnico' | 'cobranca';
+      form: BrmFormState;
+    }
+  | {
+      area: 'GERAIS';
+      templateId: GeneralLogId;
+      greetingMode: 'auto' | 'Bom dia' | 'Boa tarde' | 'Boa noite';
+      values?: GeneralLogValues;
+      customFieldValues?: Record<string, string>;
+    };
+
 export interface LogHistoryEntry {
   id: string;
   createdAt: string;
@@ -208,4 +228,5 @@ export interface LogHistoryEntry {
   chamado: string;
   solicitante: string;
   content: string;
+  formSnapshot?: LogHistoryFormSnapshot;
 }

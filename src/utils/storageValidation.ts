@@ -1,13 +1,217 @@
-import { CustomGeneralLogTemplate, ImportantLinkItem, LogHistoryEntry } from '../types/sapLogs';
+import {
+  ArmFormState,
+  ArmRequestType,
+  BrmFormState,
+  BrmMaintenanceType,
+  CustomGeneralLogTemplate,
+  GeneralLogValues,
+  ImportantLinkItem,
+  LogHistoryEntry,
+  LogHistoryFormSnapshot,
+} from '../types/sapLogs';
 
 export const MAX_HISTORY_ENTRIES = 100;
 const MAX_FAVORITE_IDS = 200;
 const MAX_CUSTOM_TEMPLATES = 100;
 const MAX_CUSTOM_LINKS = 100;
 const VALID_AREAS = new Set(['ARM', 'BRM', 'GERAIS']);
+const VALID_ARM_MODES = new Set(['log', 'anexo', 'servnow', 'encerramento', 'snc']);
+const VALID_ARM_REQUEST_TYPES = new Set<ArmRequestType>([
+  'Criação de usuário',
+  'Troca de perfil',
+  'Delegação de aprovações',
+  'Prorrogação de acesso',
+  'Atribuição de perfil',
+  'Remoção de perfil',
+]);
+const VALID_BRM_MODES = new Set(['manutencao', 'legados']);
+const VALID_BRM_ACTIONS = new Set(['tecnico', 'cobranca']);
+const VALID_BRM_TYPES = new Set<BrmMaintenanceType>([
+  'Modificar função Mestre',
+  'Modificar função derivada',
+  'Remediação CI',
+  'Remediação Keyuser',
+]);
+const VALID_GREETING_MODES = new Set(['auto', 'Bom dia', 'Boa tarde', 'Boa noite']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readStr(obj: Record<string, unknown>, key: string, maxLen = 4000, fallback = ''): string {
+  const val = obj[key];
+  return typeof val === 'string' ? val.slice(0, maxLen) : fallback;
+}
+
+function readBool(obj: Record<string, unknown>, key: string, fallback = false): boolean {
+  const val = obj[key];
+  return typeof val === 'boolean' ? val : fallback;
+}
+
+function sanitizeArmFormSnapshot(raw: Record<string, unknown>): ArmFormState | null {
+  const reqType = raw.requestType;
+  if (typeof reqType !== 'string' || !VALID_ARM_REQUEST_TYPES.has(reqType as ArmRequestType)) {
+    return null;
+  }
+  return {
+    requestType: reqType as ArmRequestType,
+    terceiro: readBool(raw, 'terceiro'),
+    temporario: readBool(raw, 'temporario'),
+    porData: readBool(raw, 'porData'),
+    emDias: readBool(raw, 'emDias'),
+    dataDe: readStr(raw, 'dataDe', 40),
+    dataAte: readStr(raw, 'dataAte', 40),
+    dias: readStr(raw, 'dias', 20),
+    abertoPor: readStr(raw, 'abertoPor', 300),
+    cargoSolicitante: readStr(raw, 'cargoSolicitante', 300),
+    deptSolicitante: readStr(raw, 'deptSolicitante', 300),
+    chamado: readStr(raw, 'chamado', 200),
+    grcRequestNumber: readStr(raw, 'grcRequestNumber', 200),
+    aprovador1: readStr(raw, 'aprovador1', 300),
+    aprovador2: readStr(raw, 'aprovador2', 300),
+    usuarioCopiaSap: readStr(raw, 'usuarioCopiaSap', 200),
+    usuarioSap: readStr(raw, 'usuarioSap', 200),
+    nomeCompleto: readStr(raw, 'nomeCompleto', 300),
+    cargo: readStr(raw, 'cargo', 300),
+    departamento: readStr(raw, 'departamento', 300),
+    perfil: readStr(raw, 'perfil', 8000),
+    dePerfil: readStr(raw, 'dePerfil', 8000),
+    paraPerfil: readStr(raw, 'paraPerfil', 8000),
+    prorrogarPerfil: readStr(raw, 'prorrogarPerfil', 8000),
+    usuarioAtualAprovador: readStr(raw, 'usuarioAtualAprovador', 200),
+    usuarioNovoAprovador: readStr(raw, 'usuarioNovoAprovador', 200),
+    nomeAtualAprovadorCargo: readStr(raw, 'nomeAtualAprovadorCargo', 300),
+    nomeNovoAprovadorCargo: readStr(raw, 'nomeNovoAprovadorCargo', 300),
+    delegarPerfil: readStr(raw, 'delegarPerfil', 8000),
+    ambiente: readStr(raw, 'ambiente', 300),
+    questionario: readStr(raw, 'questionario', 8000),
+    usuarioAd: readStr(raw, 'usuarioAd', 200),
+    adDomain: readStr(raw, 'adDomain', 200),
+    textoEmailEncerramento: readStr(raw, 'textoEmailEncerramento', 8000),
+    reprovado: readBool(raw, 'reprovado'),
+    expirado: readBool(raw, 'expirado'),
+    portal: readBool(raw, 'portal'),
+  };
+}
+
+function sanitizeBrmFormSnapshot(raw: Record<string, unknown>): BrmFormState | null {
+  const tipoRaw = raw.tipo;
+  const tipo: BrmMaintenanceType =
+    typeof tipoRaw === 'string' && VALID_BRM_TYPES.has(tipoRaw as BrmMaintenanceType)
+      ? (tipoRaw as BrmMaintenanceType)
+      : 'Modificar função Mestre';
+
+  return {
+    nomeSolicitante: readStr(raw, 'nomeSolicitante', 300),
+    numeroChamado: readStr(raw, 'numeroChamado', 200),
+    usuarioSap: readStr(raw, 'usuarioSap', 200),
+    tipo,
+    transacoesUtilizadas: readStr(raw, 'transacoesUtilizadas', 4000),
+    transacoes: readStr(raw, 'transacoes', 8000),
+    alteracaoSomenteNivelOrg: readBool(raw, 'alteracaoSomenteNivelOrg'),
+    objetoNivelOrg: readStr(raw, 'objetoNivelOrg', 12000),
+    perfilMestre: readStr(raw, 'perfilMestre', 1000),
+    perfilDerivado: readStr(raw, 'perfilDerivado', 1000),
+    ambiente: readStr(raw, 'ambiente', 300),
+    detalhesServiceNow: readStr(raw, 'detalhesServiceNow', 8000),
+  };
+}
+
+function sanitizeGeneralValuesSnapshot(raw: Record<string, unknown>): GeneralLogValues {
+  return {
+    solicitante: readStr(raw, 'solicitante', 300),
+    donoPerfil: readStr(raw, 'donoPerfil', 300),
+    donosRisco: readStr(raw, 'donosRisco', 2000),
+    perfil: readStr(raw, 'perfil', 2000),
+    data: readStr(raw, 'data', 40),
+    usuario: readStr(raw, 'usuario', 200),
+    senha: readStr(raw, 'senha', 200),
+    solicitacao: readStr(raw, 'solicitacao', 200),
+    colaborador: readStr(raw, 'colaborador', 300),
+    novoPerfil: readStr(raw, 'novoPerfil', 2000),
+    perfilAprovador: readStr(raw, 'perfilAprovador', 2000),
+    perfis: readStr(raw, 'perfis', 4000),
+    donoAnterior: readStr(raw, 'donoAnterior', 300),
+    aprovador1: readStr(raw, 'aprovador1', 300),
+    aprovador2: readStr(raw, 'aprovador2', 1000),
+    dataLimiteAprovacao: readStr(raw, 'dataLimiteAprovacao', 40),
+  };
+}
+
+function sanitizeHistoryFormSnapshot(raw: unknown): LogHistoryFormSnapshot | undefined {
+  if (!isRecord(raw) || typeof raw.area !== 'string') return undefined;
+
+  if (raw.area === 'ARM') {
+    if (
+      typeof raw.mode !== 'string' ||
+      !VALID_ARM_MODES.has(raw.mode) ||
+      !isRecord(raw.form)
+    ) {
+      return undefined;
+    }
+    const form = sanitizeArmFormSnapshot(raw.form);
+    if (!form) return undefined;
+    return {
+      area: 'ARM',
+      mode: raw.mode as Extract<LogHistoryFormSnapshot, { area: 'ARM' }>['mode'],
+      form,
+    };
+  }
+
+  if (raw.area === 'BRM') {
+    if (
+      typeof raw.mode !== 'string' ||
+      !VALID_BRM_MODES.has(raw.mode) ||
+      typeof raw.action !== 'string' ||
+      !VALID_BRM_ACTIONS.has(raw.action) ||
+      !isRecord(raw.form)
+    ) {
+      return undefined;
+    }
+    const form = sanitizeBrmFormSnapshot(raw.form);
+    if (!form) return undefined;
+    return {
+      area: 'BRM',
+      mode: raw.mode as Extract<LogHistoryFormSnapshot, { area: 'BRM' }>['mode'],
+      action: raw.action as Extract<LogHistoryFormSnapshot, { area: 'BRM' }>['action'],
+      form,
+    };
+  }
+
+  if (raw.area === 'GERAIS') {
+    if (typeof raw.templateId !== 'string' || !raw.templateId.trim()) {
+      return undefined;
+    }
+    const greetingMode =
+      typeof raw.greetingMode === 'string' && VALID_GREETING_MODES.has(raw.greetingMode)
+        ? (raw.greetingMode as Extract<LogHistoryFormSnapshot, { area: 'GERAIS' }>['greetingMode'])
+        : 'auto';
+
+    let customFieldValues: Record<string, string> | undefined;
+    if (isRecord(raw.customFieldValues)) {
+      const cleaned: Record<string, string> = Object.create(null);
+      let count = 0;
+      for (const [k, v] of Object.entries(raw.customFieldValues)) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+        if (typeof v === 'string') {
+          cleaned[k.slice(0, 100)] = v.slice(0, 4000);
+          count += 1;
+          if (count >= 40) break;
+        }
+      }
+      customFieldValues = { ...cleaned };
+    }
+
+    return {
+      area: 'GERAIS',
+      templateId: raw.templateId.slice(0, 120),
+      greetingMode,
+      values: isRecord(raw.values) ? sanitizeGeneralValuesSnapshot(raw.values) : undefined,
+      customFieldValues,
+    };
+  }
+
+  return undefined;
 }
 
 export function sanitizeHttpUrl(rawUrl: string): string | null {
@@ -31,7 +235,7 @@ export function sanitizeHttpUrl(rawUrl: string): string | null {
   }
 }
 
-function sanitizeHistoryEntry(item: unknown): LogHistoryEntry | null {
+export function sanitizeHistoryEntry(item: unknown): LogHistoryEntry | null {
   if (!isRecord(item)) return null;
   if (
     typeof item.id !== 'string' ||
@@ -49,6 +253,8 @@ function sanitizeHistoryEntry(item: unknown): LogHistoryEntry | null {
     return null;
   }
 
+  const formSnapshot = sanitizeHistoryFormSnapshot(item.formSnapshot);
+
   return {
     id: item.id.slice(0, 128),
     createdAt: item.createdAt,
@@ -58,24 +264,29 @@ function sanitizeHistoryEntry(item: unknown): LogHistoryEntry | null {
     chamado: item.chamado.slice(0, 200),
     solicitante: item.solicitante.slice(0, 200),
     content: item.content.slice(0, 50000),
+    ...(formSnapshot ? { formSnapshot } : {}),
   };
+}
+
+export function sanitizeHistoryEntries(items: unknown, limit = MAX_HISTORY_ENTRIES): LogHistoryEntry[] {
+  if (!Array.isArray(items)) return [];
+  const valid: LogHistoryEntry[] = [];
+  const seenIds = new Set<string>();
+  for (const item of items) {
+    const sanitized = sanitizeHistoryEntry(item);
+    if (!sanitized || seenIds.has(sanitized.id)) continue;
+    seenIds.add(sanitized.id);
+    valid.push(sanitized);
+    if (valid.length >= limit) break;
+  }
+  return valid;
 }
 
 export function parseStoredHistory(raw: string | null): LogHistoryEntry[] {
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    const valid: LogHistoryEntry[] = [];
-    for (const item of parsed) {
-      const sanitized = sanitizeHistoryEntry(item);
-      if (!sanitized) continue;
-      valid.push(sanitized);
-      if (valid.length >= MAX_HISTORY_ENTRIES) break;
-    }
-
-    return valid;
+    return sanitizeHistoryEntries(parsed, MAX_HISTORY_ENTRIES);
   } catch {
     return [];
   }

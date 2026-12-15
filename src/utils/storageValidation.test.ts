@@ -27,6 +27,15 @@ test('parseStoredHistory accepts valid entries and rejects corrupted/non-array p
       chamado: 'RITM0001',
       solicitante: 'Maria',
       content: 'Conteúdo seguro',
+      formSnapshot: {
+        area: 'GERAIS',
+        templateId: 'custom-1',
+        greetingMode: 'auto',
+        customFieldValues: {
+          Nome: 'Maria',
+          __proto__: 'evil',
+        },
+      },
     },
     {
       id: '2',
@@ -45,6 +54,17 @@ test('parseStoredHistory accepts valid entries and rejects corrupted/non-array p
   const parsed = parseStoredHistory(payload);
   assert.equal(parsed.length, 1);
   assert.equal(parsed[0].id, '1');
+  assert.equal(parsed[0].formSnapshot?.area, 'GERAIS');
+  if (parsed[0].formSnapshot?.area === 'GERAIS') {
+    assert.equal(parsed[0].formSnapshot.customFieldValues?.Nome, 'Maria');
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(
+        parsed[0].formSnapshot.customFieldValues || {},
+        '__proto__'
+      ),
+      false
+    );
+  }
 });
 
 test('MAX_HISTORY_ENTRIES supports 100 entries and parseImportedHistoryBackup + mergeHistoryEntries handle backups safely', () => {

@@ -10,7 +10,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
-import { ArmFormState, ArmRequestType } from '../types/sapLogs';
+import { ArmFormState, ArmRequestType, LogHistoryFormSnapshot } from '../types/sapLogs';
 import {
   ARM_EXAMPLE_STATE,
   DEFAULT_ARM_STATE,
@@ -33,6 +33,8 @@ import {
 
 interface ArmGrcViewProps {
   signature: string;
+  pendingHistoryRestore?: { form: ArmFormState; fromSnapshot: boolean } | null;
+  onConsumePendingHistoryRestore?: () => void;
   onLogGenerated: (payload: {
     area: 'ARM';
     moduleLabel: string;
@@ -40,6 +42,7 @@ interface ArmGrcViewProps {
     chamado: string;
     solicitante: string;
     content: string;
+    formSnapshot?: LogHistoryFormSnapshot;
   }) => void;
   onNotify: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
   onCloseToHub: () => void;
@@ -70,6 +73,8 @@ function parseArmBrDate(raw: string): Date | null {
 
 export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   signature,
+  pendingHistoryRestore,
+  onConsumePendingHistoryRestore,
   onLogGenerated,
   onNotify,
 }) => {
@@ -145,6 +150,24 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   useEffect(() => {
     saveDraftDebounced(DRAFT_KEYS.ARM_GRC, form);
   }, [form]);
+
+  useEffect(() => {
+    if (!pendingHistoryRestore) return;
+    clearDraft(DRAFT_KEYS.ARM_GRC);
+    setForm({ ...DEFAULT_ARM_STATE, ...pendingHistoryRestore.form });
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
+    onNotify(
+      'info',
+      'Chamado carregado no formulário',
+      pendingHistoryRestore.fromSnapshot
+        ? 'Dados do histórico preenchidos no ARM. Ajuste o que precisar e gere o log.'
+        : 'Campos extraídos do log salvo no histórico. Confira antes de gerar.'
+    );
+    onConsumePendingHistoryRestore?.();
+  }, [pendingHistoryRestore, onConsumePendingHistoryRestore, onNotify]);
 
   const updateField = <K extends keyof ArmFormState>(key: K, value: ArmFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -263,6 +286,11 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       chamado: form.chamado || form.usuarioAd || '-',
       solicitante: form.abertoPor || form.nomeCompleto || form.usuarioAd || '-',
       content: generated,
+      formSnapshot: {
+        area: 'ARM',
+        mode,
+        form: { ...form },
+      },
     });
 
     const immediateCheck = detectUnfilledPlaceholders(

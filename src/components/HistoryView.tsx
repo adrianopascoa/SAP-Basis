@@ -1,6 +1,16 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, Search, Trash2, Upload } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  FileInput,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { LogHistoryEntry } from '../types/sapLogs';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { MAX_HISTORY_ENTRIES, parseImportedHistoryBackup } from '../utils/storageValidation';
 
 const ITEMS_PER_PAGE = 25;
@@ -13,6 +23,7 @@ const HISTORY_DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
 interface HistoryViewProps {
   entries: LogHistoryEntry[];
   onCopyEntry: (entry: LogHistoryEntry) => void;
+  onReopenEntry: (entry: LogHistoryEntry) => void;
   onDeleteEntry: (id: string) => void;
   onImportHistory: (entries: LogHistoryEntry[], skippedCount: number) => void;
   onClearAll: () => void;
@@ -38,6 +49,7 @@ export function buildHistoryBackupJson(
 export const HistoryView: React.FC<HistoryViewProps> = ({
   entries,
   onCopyEntry,
+  onReopenEntry,
   onDeleteEntry,
   onImportHistory,
   onClearAll,
@@ -314,17 +326,28 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
+                        onClick={() => onReopenEntry(entry)}
+                        title="Carregar no formulário"
+                        aria-label={`Carregar log ${entry.chamado || entry.actionLabel} no formulário`}
+                        className="p-1.5 text-slate-500 hover:text-[#0F62FE] rounded transition-colors cursor-pointer"
+                      >
+                        <FileInput className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => onCopyEntry(entry)}
+                        title="Copiar log"
                         aria-label={`Copiar log ${entry.chamado}`}
-                        className="p-1.5 text-slate-500 hover:text-[#0F62FE] rounded transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-[#0F62FE] rounded transition-colors cursor-pointer"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteEntry(entry.id)}
+                        title="Remover do histórico"
                         aria-label={`Remover log ${entry.chamado}`}
-                        className="p-1.5 text-slate-400 hover:text-[#DA1E28] rounded transition-colors"
+                        className="p-1.5 text-slate-400 hover:text-[#DA1E28] rounded transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -374,14 +397,24 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       Chamado: {activeEntry.chamado || '-'} · Solicitante: {activeEntry.solicitante || '-'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onCopyEntry(activeEntry)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copiar</span>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onReopenEntry(activeEntry)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <FileInput className="w-3.5 h-3.5 text-[#60A5FA]" />
+                      <span>Carregar no formulário</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCopyEntry(activeEntry)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copiar</span>
+                    </button>
+                  </div>
                 </div>
                 <pre className="p-4 text-[12.5px] font-mono leading-[1.6] text-slate-100 whitespace-pre-wrap break-words max-h-[440px] overflow-auto">
                   {activeEntry.content}

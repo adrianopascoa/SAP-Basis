@@ -1,6 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
-import { BrmFormState } from '../types/sapLogs';
+import { BrmFormState, LogHistoryFormSnapshot } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
   BRM_QUALITY_ENVIRONMENTS,
@@ -26,6 +26,8 @@ interface BrmViewProps {
   signature: string;
   pendingSu53Import?: Su53ToBrmPayload | null;
   onConsumePendingSu53Import?: () => void;
+  pendingHistoryRestore?: { form: BrmFormState; fromSnapshot: boolean } | null;
+  onConsumePendingHistoryRestore?: () => void;
   onLogGenerated: (payload: {
     area: 'BRM';
     moduleLabel: string;
@@ -33,6 +35,7 @@ interface BrmViewProps {
     chamado: string;
     solicitante: string;
     content: string;
+    formSnapshot?: LogHistoryFormSnapshot;
   }) => void;
   onNotify: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
   onCloseToHub: () => void;
@@ -44,6 +47,8 @@ export const BrmView: React.FC<BrmViewProps> = ({
   signature,
   pendingSu53Import,
   onConsumePendingSu53Import,
+  pendingHistoryRestore,
+  onConsumePendingHistoryRestore,
   onLogGenerated,
   onNotify,
 }) => {
@@ -164,6 +169,24 @@ export const BrmView: React.FC<BrmViewProps> = ({
     onConsumePendingSu53Import?.();
   }, [pendingSu53Import, draftKey, mode, onConsumePendingSu53Import, onNotify]);
 
+  useEffect(() => {
+    if (!pendingHistoryRestore) return;
+    clearDraft(draftKey);
+    setForm({ ...baseDefaultState, ...pendingHistoryRestore.form });
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
+    onNotify(
+      'info',
+      'Chamado carregado no formulário',
+      pendingHistoryRestore.fromSnapshot
+        ? 'Dados do histórico preenchidos no BRM. Ajuste o que precisar e gere o log.'
+        : 'Campos extraídos do log salvo no histórico. Confira antes de gerar.'
+    );
+    onConsumePendingHistoryRestore?.();
+  }, [pendingHistoryRestore, draftKey, onConsumePendingHistoryRestore, onNotify]);
+
   const updateField = <K extends keyof BrmFormState>(key: K, value: BrmFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     if (missingFields.includes(key)) {
@@ -210,6 +233,12 @@ export const BrmView: React.FC<BrmViewProps> = ({
       chamado: form.numeroChamado,
       solicitante: form.nomeSolicitante,
       content: generated,
+      formSnapshot: {
+        area: 'BRM',
+        mode,
+        action,
+        form: { ...form },
+      },
     });
 
     const immediateCheck = detectUnfilledPlaceholders(

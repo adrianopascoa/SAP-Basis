@@ -14,7 +14,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CustomGeneralLogTemplate, GeneralLogId, GeneralLogValues } from '../types/sapLogs';
+import {
+  CustomGeneralLogTemplate,
+  GeneralLogId,
+  GeneralLogValues,
+  LogHistoryFormSnapshot,
+} from '../types/sapLogs';
 import {
   DEFAULT_GENERAL_LOG_VALUES,
   EXAMPLE_GENERAL_LOG_VALUES,
@@ -49,6 +54,14 @@ interface LogsGeraisViewProps {
   favoriteGeneralIds: string[];
   pendingOpenCreateCustom?: boolean;
   onConsumePendingOpenCreateCustom?: () => void;
+  pendingHistoryRestore?: {
+    templateId: GeneralLogId;
+    greetingMode: 'auto' | GreetingShift;
+    values?: GeneralLogValues;
+    customFieldValues?: Record<string, string>;
+    fromSnapshot: boolean;
+  } | null;
+  onConsumePendingHistoryRestore?: () => void;
   onToggleFavoriteGeneralLog: (templateId: GeneralLogId) => void;
   onSaveCustomGeneralLog: (draft: {
     id?: string;
@@ -65,6 +78,7 @@ interface LogsGeraisViewProps {
     chamado: string;
     solicitante: string;
     content: string;
+    formSnapshot?: LogHistoryFormSnapshot;
   }) => void;
   onNotify: (type: 'success' | 'warning' | 'error' | 'info', title: string, description?: string) => void;
   onCloseToHub: () => void;
@@ -77,6 +91,8 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
   favoriteGeneralIds,
   pendingOpenCreateCustom = false,
   onConsumePendingOpenCreateCustom,
+  pendingHistoryRestore,
+  onConsumePendingHistoryRestore,
   onToggleFavoriteGeneralLog,
   onSaveCustomGeneralLog,
   onDeleteCustomGeneralLog,
@@ -162,6 +178,31 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       onConsumePendingOpenCreateCustom?.();
     }
   }, [pendingOpenCreateCustom, onConsumePendingOpenCreateCustom]);
+
+  useEffect(() => {
+    if (!pendingHistoryRestore) return;
+    setTemplateId(pendingHistoryRestore.templateId);
+    setGreetingMode(pendingHistoryRestore.greetingMode);
+    if (pendingHistoryRestore.values) {
+      setValues({ ...buildDefaultValues(), ...pendingHistoryRestore.values });
+    }
+    if (pendingHistoryRestore.customFieldValues) {
+      setCustomFieldValues((prev) => ({
+        ...prev,
+        [pendingHistoryRestore.templateId]: { ...pendingHistoryRestore.customFieldValues },
+      }));
+    }
+    setManualOutput(null);
+    setConfirmDeleteId(null);
+    onNotify(
+      'info',
+      'Modelo carregado do histórico',
+      pendingHistoryRestore.fromSnapshot
+        ? 'Campos e modelo restaurados em Logs Gerais.'
+        : 'Modelo selecionado. Preencha ou ajuste os campos antes de copiar.'
+    );
+    onConsumePendingHistoryRestore?.();
+  }, [pendingHistoryRestore, onConsumePendingHistoryRestore, onNotify]);
 
   const allTemplateItems = useMemo(
     () => [
@@ -307,6 +348,14 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
           values.aprovador1 ||
           '-',
       content: finalOutput,
+      formSnapshot: {
+        area: 'GERAIS',
+        templateId: activeCustom ? activeCustom.id : activeBuiltIn!.id,
+        greetingMode,
+        ...(activeCustom
+          ? { customFieldValues: { ...activeCustomMap } }
+          : { values: { ...values } }),
+      },
     });
 
     const copied = await copyTextToClipboard(finalOutput);
