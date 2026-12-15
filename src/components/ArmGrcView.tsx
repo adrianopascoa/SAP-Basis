@@ -955,13 +955,17 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     >
                       Delegar perfil
                     </label>
-                    <input
+                    <textarea
                       id="arm-delegar-perfil"
-                      type="text"
+                      rows={3}
                       placeholder="Perfil / função de aprovação"
                       value={form.delegarPerfil}
                       onChange={(e) => updateField('delegarPerfil', e.target.value)}
-                      className={`${inputClass('delegarPerfil')} font-mono`}
+                      className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
+                        hasError('delegarPerfil')
+                          ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                          : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                      }`}
                     />
                   </div>
                 </>
@@ -1098,13 +1102,17 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         >
                           De perfil:
                         </label>
-                        <input
+                        <textarea
                           id="arm-de-perfil"
-                          type="text"
+                          rows={3}
                           placeholder="Perfil atual a remover"
                           value={form.dePerfil}
                           onChange={(e) => updateField('dePerfil', e.target.value)}
-                          className={`${inputClass('dePerfil')} font-mono`}
+                          className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
+                            hasError('dePerfil')
+                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                          }`}
                         />
                       </div>
                       <div>
@@ -1114,13 +1122,17 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         >
                           Para perfil:
                         </label>
-                        <input
+                        <textarea
                           id="arm-para-perfil"
-                          type="text"
+                          rows={3}
                           placeholder="Novo perfil a atribuir"
                           value={form.paraPerfil}
                           onChange={(e) => updateField('paraPerfil', e.target.value)}
-                          className={`${inputClass('paraPerfil')} font-mono`}
+                          className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
+                            hasError('paraPerfil')
+                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                          }`}
                         />
                       </div>
                     </div>
@@ -1132,13 +1144,17 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       >
                         Prorrogar perfil
                       </label>
-                      <input
+                      <textarea
                         id="arm-prorrogar-perfil"
-                        type="text"
+                        rows={3}
                         placeholder="Perfil(is) a prorrogar"
                         value={form.prorrogarPerfil}
                         onChange={(e) => updateField('prorrogarPerfil', e.target.value)}
-                        className={`${inputClass('prorrogarPerfil')} font-mono`}
+                        className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
+                          hasError('prorrogarPerfil')
+                            ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                            : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                        }`}
                       />
                     </div>
                   ) : (
