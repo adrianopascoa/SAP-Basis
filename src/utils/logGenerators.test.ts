@@ -66,14 +66,17 @@ test('ARM Questionário is appended after a blank line only in Gerar Log Anexo',
 
   const anexoOutput = generateArmLogAnexo(stateWithQuestionario);
   assert.ok(
-    anexoOutput.endsWith('Usuário cópia: \n\na) Ambiente ECP\nb) Processo financeiro')
+    anexoOutput.endsWith('Tipo do colaborador: Funcionário\n\na) Ambiente ECP\nb) Processo financeiro')
   );
+  assert.doesNotMatch(anexoOutput, /Usuário cópia:/);
 
   const armOutput = generateArmLog(stateWithQuestionario);
   assert.ok(!armOutput.includes('Processo financeiro'));
+  assert.doesNotMatch(armOutput, /Usuário cópia:/);
 
   const servNowOutput = generateArmLogServNow(stateWithQuestionario, DEFAULT_SIGNATURE);
   assert.ok(!servNowOutput.includes('Processo financeiro'));
+  assert.doesNotMatch(servNowOutput, /Usuário copia:/);
 });
 
 test('ARM Gerar Log matches prompt compact specification', () => {

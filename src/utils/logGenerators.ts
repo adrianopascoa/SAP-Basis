@@ -191,15 +191,16 @@ function formatArmDetailsBlock(
     lines.push(`Perfil: ${clean(state.perfil)}`);
   }
 
+  const usuarioCopia = clean(state.usuarioCopiaSap);
   if (variant === 'servnow') {
     lines.push(`Tipo do colaborador: ${state.terceiro ? 'Terceiro' : 'Funcionário'}`);
-    if (state.requestType !== 'Delegação de aprovações') {
-      lines.push(`Usuário copia: ${clean(state.usuarioCopiaSap)}`);
+    if (state.requestType !== 'Delegação de aprovações' && usuarioCopia) {
+      lines.push(`Usuário copia: ${usuarioCopia}`);
     }
   } else {
     lines.push(`Tipo do colaborador: ${state.terceiro ? 'Terceiro' : 'Funcionário'}`);
-    if (state.requestType !== 'Delegação de aprovações') {
-      lines.push(`Usuário cópia: ${clean(state.usuarioCopiaSap)}`);
+    if (state.requestType !== 'Delegação de aprovações' && usuarioCopia) {
+      lines.push(`Usuário cópia: ${usuarioCopia}`);
     }
   }
 
@@ -306,7 +307,10 @@ export function generateArmLog(state: ArmFormState, now: Date = new Date()): str
     lines.push(`${clean(state.cargo)} , ${clean(state.departamento)}`);
     lines.push(`Tipo do colaborador: ${colaborador}`);
     lines.push('');
-    lines.push(`Usuário cópia: ${clean(state.usuarioCopiaSap)}`);
+    const usuarioCopia = clean(state.usuarioCopiaSap);
+    if (usuarioCopia) {
+      lines.push(`Usuário cópia: ${usuarioCopia}`);
+    }
 
     if (state.requestType === 'Troca de perfil') {
       lines.push(`De perfil: ${clean(state.dePerfil)}`);
