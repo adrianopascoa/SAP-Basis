@@ -131,20 +131,20 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   };
 
   return (
-    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1]">
+    <div className="w-full bg-white rounded-2xl p-4 sm:p-5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1]">
       {/* Header Titles */}
-      <div className="text-center mb-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+      <div className="text-center mb-3">
+        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
           Crie sua conta
         </h2>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
           Crie seu acesso corporativo para o BasisNote e ferramentas SAP
         </p>
       </div>
 
       {/* Segmented Tab Switcher */}
       <div
-        className="bg-slate-100 p-1 rounded-xl flex items-center mb-6 select-none"
+        className="bg-slate-100 p-1 rounded-xl flex items-center mb-3 select-none"
         role="tablist"
         aria-label="Opções de acesso"
       >
@@ -154,7 +154,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           aria-selected="false"
           onClick={() => onNavigate('login')}
           disabled={isSubmitting}
-          className="flex-1 py-2 text-center text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 transition duration-150 cursor-pointer disabled:opacity-50"
+          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 transition duration-150 cursor-pointer disabled:opacity-50"
         >
           Entrar
         </button>
@@ -162,25 +162,25 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           type="button"
           role="tab"
           aria-selected="true"
-          className="flex-1 py-2 text-center text-xs sm:text-sm font-semibold rounded-lg bg-white text-slate-800 shadow-sm border border-black/5 transition duration-150"
+          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-semibold rounded-lg bg-white text-slate-800 shadow-sm border border-black/5 transition duration-150"
         >
           Cadastrar
         </button>
       </div>
 
       {errors.general && (
-        <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
+        <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
           {errors.general}
         </div>
       )}
 
       {/* Registration Form */}
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-2" noValidate>
         {/* Full Name */}
         <div>
           <label
             htmlFor="reg-fullname"
-            className="block text-xs font-semibold text-slate-700 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 mb-0.5 ml-0.5"
           >
             Nome completo
           </label>
@@ -192,12 +192,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             value={formData.fullName}
             onChange={handleChange('fullName')}
             disabled={isSubmitting}
-            className={`w-full px-3.5 py-2.5 sm:py-3 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+            className={`w-full px-3 py-1.5 sm:py-2 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
               errors.fullName ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
             }`}
           />
           {errors.fullName && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.fullName}</p>
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">{errors.fullName}</p>
           )}
         </div>
 
@@ -205,7 +205,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <div>
           <label
             htmlFor="reg-email"
-            className="block text-xs font-semibold text-slate-700 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 mb-0.5 ml-0.5"
           >
             Email corporativo
           </label>
@@ -217,12 +217,12 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             value={formData.email}
             onChange={handleChange('email')}
             disabled={isSubmitting}
-            className={`w-full px-3.5 py-2.5 sm:py-3 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+            className={`w-full px-3 py-1.5 sm:py-2 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
               errors.email ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
             }`}
           />
           {errors.email && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.email}</p>
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">{errors.email}</p>
           )}
         </div>
 
@@ -230,7 +230,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <div>
           <label
             htmlFor="reg-password"
-            className="block text-xs font-semibold text-slate-700 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 mb-0.5 ml-0.5"
           >
             Senha
           </label>
@@ -242,8 +242,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               placeholder="Mínimo 8 caracteres"
               value={formData.password}
               onChange={handleChange('password')}
-            disabled={isSubmitting}
-            className={`w-full px-3.5 py-2.5 sm:py-3 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              disabled={isSubmitting}
+              className={`w-full px-3 py-1.5 sm:py-2 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.password ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
               }`}
             />
@@ -258,7 +258,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </button>
           </div>
           {errors.password && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.password}</p>
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">{errors.password}</p>
           )}
         </div>
 
@@ -266,7 +266,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         <div>
           <label
             htmlFor="reg-confirm-password"
-            className="block text-xs font-semibold text-slate-700 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 mb-0.5 ml-0.5"
           >
             Confirmar senha
           </label>
@@ -278,8 +278,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               placeholder="Repita sua senha"
               value={formData.confirmPassword}
               onChange={handleChange('confirmPassword')}
-            disabled={isSubmitting}
-            className={`w-full px-3.5 py-2.5 sm:py-3 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              disabled={isSubmitting}
+              className={`w-full px-3 py-1.5 sm:py-2 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.confirmPassword
                   ? 'border-red-400 focus:ring-red-400'
                   : 'border-transparent'
@@ -296,14 +296,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </button>
           </div>
           {errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">
               {errors.confirmPassword}
             </p>
           )}
         </div>
 
         {/* Terms Checkbox */}
-        <div className="pt-1">
+        <div className="pt-0.5">
           <div className="flex items-start">
             <div className="flex items-center h-5">
               <input
@@ -328,16 +328,16 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </div>
           </div>
           {errors.acceptTerms && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.acceptTerms}</p>
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">{errors.acceptTerms}</p>
           )}
         </div>
 
         {/* Submit Button */}
-        <div className="pt-2">
+        <div className="pt-1">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>
@@ -352,7 +352,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       </form>
 
       {/* Footer Link */}
-      <div className="mt-6 text-center">
+      <div className="mt-3 text-center">
         <p className="text-xs text-slate-500">
           Já tem uma conta?{' '}
           <button

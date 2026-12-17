@@ -127,48 +127,48 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
   }, [evaluation.strength]);
 
   return (
-    <div className="w-full bg-white rounded-2xl p-6 sm:p-8 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1] flex flex-col relative">
+    <div className="w-full bg-white rounded-2xl p-4 sm:p-5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1] flex flex-col relative">
       {/* Navigation & Security Badge Header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between mb-3">
         <button
           type="button"
           aria-label="Voltar para login"
           onClick={() => onNavigate('login')}
           disabled={isSubmitting}
-          className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition-colors cursor-pointer disabled:opacity-50"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#2563EB] bg-blue-50">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#2563EB] bg-blue-50">
           <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB]" />
           Segurança
         </span>
       </div>
 
       {/* Title & Instructional Text */}
-      <div className="text-center mb-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-1.5">
+      <div className="text-center mb-3.5">
+        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mb-0.5">
           Criar nova senha
         </h2>
-        <p className="text-slate-500 text-xs sm:text-sm leading-relaxed max-w-xs mx-auto font-normal">
+        <p className="text-slate-500 text-xs leading-snug max-w-xs mx-auto font-normal">
           Crie uma senha forte e segura com no mínimo 8 caracteres para acessar sua conta.
         </p>
       </div>
 
       {errors.general && (
-        <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
+        <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
           {errors.general}
         </div>
       )}
 
       {/* Form Container */}
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-2.5" noValidate>
         {/* Field 1: New Password */}
         <div>
           <label
             htmlFor="reset-new-password"
-            className="block text-xs font-semibold text-slate-800 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-800 mb-1 ml-0.5"
           >
             Nova senha
           </label>
@@ -181,7 +181,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
               value={formData.password}
               onChange={handleChange('password')}
               disabled={isSubmitting}
-              className={`w-full px-3.5 py-2.5 sm:py-3 pr-10 bg-[#EFF5FE] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              className={`w-full px-3 py-1.5 sm:py-2 pr-10 bg-[#EFF5FE] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.password ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
               }`}
             />
@@ -196,12 +196,12 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
             </button>
           </div>
           {errors.password && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.password}</p>
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">{errors.password}</p>
           )}
         </div>
 
         {/* Password Strength & Rules Assessment Widget */}
-        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-3.5 space-y-2.5">
+        <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-slate-600">Força da senha:</span>
             <span className={`text-[11px] font-bold ${strengthInfo.color}`}>
@@ -218,7 +218,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
           </div>
 
           {/* Criteria Checklist */}
-          <ul className="text-[11.5px] text-slate-500 space-y-1.5 pt-1">
+          <ul className="text-[11px] text-slate-500 space-y-1 pt-0.5">
             <li
               className={`flex items-center gap-2 font-medium ${
                 evaluation.hasMinLength ? 'text-emerald-600' : 'text-slate-400 font-normal'
@@ -270,7 +270,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
         <div>
           <label
             htmlFor="reset-confirm-password"
-            className="block text-xs font-semibold text-slate-800 mb-1.5 ml-0.5"
+            className="block text-xs font-semibold text-slate-800 mb-1 ml-0.5"
           >
             Confirmar nova senha
           </label>
@@ -283,7 +283,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
               value={formData.confirmPassword}
               onChange={handleChange('confirmPassword')}
               disabled={isSubmitting}
-              className={`w-full px-3.5 py-2.5 sm:py-3 pr-10 bg-[#EFF5FE] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              className={`w-full px-3 py-1.5 sm:py-2 pr-10 bg-[#EFF5FE] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.confirmPassword
                   ? 'border-red-400 focus:ring-red-400'
                   : 'border-transparent'
@@ -304,18 +304,18 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
             </button>
           </div>
           {errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">
+            <p className="mt-0.5 text-xs text-red-500 font-medium ml-1">
               {errors.confirmPassword}
             </p>
           )}
         </div>
 
         {/* Submit Button */}
-        <div className="pt-2">
+        <div className="pt-1">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-[15px] rounded-xl shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-2.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -333,7 +333,7 @@ export const ResetPasswordView: React.FC<ResetPasswordViewProps> = ({
       </form>
 
       {/* Bottom Card Navigation Link */}
-      <div className="mt-6 text-center text-xs text-slate-600 font-medium">
+      <div className="mt-3.5 text-center text-xs text-slate-600 font-medium">
         Lembrou sua senha?{' '}
         <button
           type="button"
