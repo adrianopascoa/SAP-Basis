@@ -21,8 +21,10 @@ import type {
   ImportantLinkItem,
   LogHistoryEntry,
 } from '../types/sapLogs';
+import type { MonitoringTestId } from '../types/monitoramentoGrc';
 import { GENERAL_LOG_TEMPLATES } from '../utils/generalLogs';
 import { DEFAULT_IMPORTANT_LINKS } from '../utils/importantLinks';
+import { MONITORING_TESTS } from '../utils/monitoramentoGrcCatalog';
 import { loadNotebookWorkspaceForUser } from '../utils/notebookStorage';
 import { sanitizeHttpUrl } from '../utils/storageValidation';
 import type { ReminderNavigationRequest } from './notebook/GlobalReminderWatcher';
@@ -36,6 +38,7 @@ interface GlobalSearchModalProps {
   history: LogHistoryEntry[];
   onNavigateRoute: (route: AppRoute) => void;
   onSelectGeneralLog: (id: GeneralLogId) => void;
+  onSelectMonitoringTest: (testId: MonitoringTestId) => void;
   onNavigateNotebookPage: (request: ReminderNavigationRequest) => void;
   onCopyHistoryEntry: (entry: LogHistoryEntry) => void;
 }
@@ -57,6 +60,15 @@ type SearchResultItem =
       subtitle: string;
       kind: 'route';
       route: AppRoute;
+      keywords: string;
+    }
+  | {
+      id: string;
+      group: 'Monitoramento GRC';
+      title: string;
+      subtitle: string;
+      kind: 'monitoring-test';
+      testId: MonitoringTestId;
       keywords: string;
     }
   | {
@@ -189,6 +201,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   history,
   onNavigateRoute,
   onSelectGeneralLog,
+  onSelectMonitoringTest,
   onNavigateNotebookPage,
   onCopyHistoryEntry,
 }) => {
@@ -235,6 +248,35 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   const allItems = useMemo<SearchResultItem[]>(() => {
     const items: SearchResultItem[] = [...ROUTE_ITEMS];
+
+    for (const test of MONITORING_TESTS) {
+      const sheetSummary =
+        test.requiredSheets.length > 0 ? `Abas: ${test.requiredSheets.join(' · ')}` : '';
+      const subtitle = !test.configured
+        ? 'Teste reservado (não configurado)'
+        : sheetSummary
+          ? `${sheetSummary} · ${test.description}`
+          : test.description;
+
+      items.push({
+        id: `mon-${test.id}`,
+        group: 'Monitoramento GRC',
+        title: `${test.code} — ${test.title}`,
+        subtitle,
+        kind: 'monitoring-test',
+        testId: test.id,
+        keywords: [
+          test.code,
+          test.id,
+          test.title,
+          test.fullTitle,
+          test.description,
+          test.rulesSummary ?? '',
+          ...test.requiredSheets,
+          'monitoramento grc auditoria',
+        ].join(' '),
+      });
+    }
 
     for (const tpl of GENERAL_LOG_TEMPLATES) {
       items.push({
@@ -337,6 +379,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       onClose();
       return;
     }
+    if (item.kind === 'monitoring-test') {
+      onSelectMonitoringTest(item.testId);
+      onClose();
+      return;
+    }
     if (item.kind === 'general-log') {
       onSelectGeneralLog(item.templateId);
       onClose();
@@ -413,6 +460,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       if (item.route === 'links') return <Link2 className="w-4 h-4 text-[#0F62FE]" />;
       return <History className="w-4 h-4 text-[#0F62FE]" />;
     }
+    if (item.kind === 'monitoring-test') return <ShieldCheck className="w-4 h-4 text-[#0F62FE]" />;
     if (item.kind === 'general-log') return <FileText className="w-4 h-4 text-[#0F62FE]" />;
     if (item.kind === 'notebook-page') return <NotebookPen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />;
     if (item.kind === 'link') return <Globe className="w-4 h-4 text-sky-600 dark:text-sky-400" />;
@@ -443,7 +491,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             aria-autocomplete="none"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar modelos de log, páginas do BasisNote, links ou chamados..."
+            placeholder="Buscar modelos, testes GRC, páginas do BasisNote, links ou chamados..."
             aria-label="Buscar em todo o sistema"
             className="flex-1 bg-transparent text-sm text-[#1E293B] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
           />
@@ -475,7 +523,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 Nenhum resultado encontrado para "{query}".
               </p>
               <p className="text-xs text-slate-400 dark:text-slate-500">
-                Tente buscar por SU53, senha, um número de chamado ou título de página.
+                Tente buscar por SU53, SAP_ALL, ZGERENTE, um chamado ou título de página.
               </p>
             </div>
           ) : (

@@ -27,6 +27,7 @@ import {
   LogHistoryEntry,
   LogHistoryFormSnapshot,
 } from './types/sapLogs';
+import type { MonitoringTestId } from './types/monitoramentoGrc';
 import type { GreetingShift } from './utils/generalLogs';
 import { buildHistoryRestoreTarget } from './utils/historyRestore';
 import { DEFAULT_SIGNATURE } from './utils/logGenerators';
@@ -300,6 +301,8 @@ export default function App() {
     useState<GeneralLogId>('envio-brm-grc');
   const [pendingReminderNav, setPendingReminderNav] =
     useState<ReminderNavigationRequest | null>(null);
+  const [pendingMonitoringTestId, setPendingMonitoringTestId] =
+    useState<MonitoringTestId | null>(null);
   const [signature, setSignature] = useState<string>(() => {
     try {
       const saved = window.localStorage.getItem(SIGNATURE_STORAGE_KEY);
@@ -1053,6 +1056,7 @@ export default function App() {
     setPendingBrmRestore(null);
     setPendingLogsGeraisRestore(null);
     setPendingReminderNav(null);
+    setPendingMonitoringTestId(null);
     void import('./utils/su53SessionStorage').then((m) => m.clearActiveWorkspaceAsync());
     setSession(null);
     setRoute('login');
@@ -1466,6 +1470,8 @@ export default function App() {
               aria-hidden={route !== 'monitoramento-grc'}
             >
               <MonitoramentoGrcView
+                pendingTestSelection={pendingMonitoringTestId}
+                onConsumePendingTestSelection={() => setPendingMonitoringTestId(null)}
                 onNotify={notify}
                 onCloseToHub={() => setRoute('hub')}
               />
@@ -1584,6 +1590,10 @@ export default function App() {
         onSelectGeneralLog={(templateId) => {
           setSelectedGeneralLogId(templateId);
           setRoute('logs-gerais');
+        }}
+        onSelectMonitoringTest={(testId) => {
+          setPendingMonitoringTestId(testId);
+          setRoute('monitoramento-grc');
         }}
         onNavigateNotebookPage={(request) => {
           setPendingReminderNav(request);
