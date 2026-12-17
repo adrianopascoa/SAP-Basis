@@ -34,6 +34,7 @@ import {
   List,
   ListOrdered,
   Lock,
+  NotebookPen,
   Outdent,
   PaintBucket,
   PanelLeft,
@@ -870,8 +871,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
         {/* Center: Program Title BasisNote always centered in column 2 */}
         <div className="col-start-2 row-start-1 justify-self-center shrink-0 px-1.5 sm:px-2 py-2 xl:py-0 flex items-center justify-center">
-          <h1 className="text-xs font-bold text-[#003865] dark:text-[#7CC4FF] tracking-tight whitespace-nowrap">
-            BasisNote
+          <h1 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003865] dark:text-[#7CC4FF] tracking-tight whitespace-nowrap">
+            <NotebookPen
+              className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+              aria-hidden="true"
+            />
+            <span>BasisNote</span>
           </h1>
         </div>
 

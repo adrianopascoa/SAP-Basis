@@ -11,6 +11,7 @@ import {
   Mail,
   NotebookPen,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
@@ -169,6 +170,9 @@ const LinksView = lazyWithRetry(() =>
 const ExtratorSu53View = lazyWithRetry(() =>
   import('./components/ExtratorSu53View').then((m) => ({ default: m.ExtratorSu53View }))
 );
+const MonitoramentoGrcView = lazyWithRetry(() =>
+  import('./components/MonitoramentoGrcView').then((m) => ({ default: m.MonitoramentoGrcView }))
+);
 
 const SIGNATURE_STORAGE_KEY = 'sap_basis_signature_v1';
 const HISTORY_STORAGE_KEY = 'sap_basis_log_history_v1';
@@ -216,8 +220,9 @@ function getRouteOrder(r: AppRoute): number {
   if (r === 'brm-manutencao') return 2;
   if (r === 'logs-gerais') return 3;
   if (r === 'extrator-su53') return 4;
-  if (r === 'links') return 5;
-  if (r === 'historico') return 6;
+  if (r === 'monitoramento-grc') return 5;
+  if (r === 'links') return 6;
+  if (r === 'historico') return 7;
   return -1;
 }
 
@@ -241,6 +246,8 @@ function parseRouteFromLocation(
       'historico',
       'links',
       'extrator-su53',
+      'monitoramento-grc',
+      'monitoramento',
     ].some((r) => rawHash.startsWith(r));
 
   const candidatePath =
@@ -276,6 +283,7 @@ function parseRouteFromLocation(
   if (clean === '/historico') return 'historico';
   if (clean === '/links') return 'links';
   if (clean === '/extrator-su53') return 'extrator-su53';
+  if (clean === '/monitoramento-grc' || clean === '/monitoramento') return 'monitoramento-grc';
   return 'hub';
 }
 
@@ -366,6 +374,9 @@ export default function App() {
   const [hasVisitedHub, setHasVisitedHub] = useState<boolean>(() => route === 'hub');
   const [hasVisitedExtrator, setHasVisitedExtrator] = useState<boolean>(
     () => route === 'extrator-su53'
+  );
+  const [hasVisitedMonitoramento, setHasVisitedMonitoramento] = useState<boolean>(
+    () => route === 'monitoramento-grc'
   );
   const { theme, toggleTheme } = useTheme();
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -543,6 +554,7 @@ export default function App() {
     if (!session) {
       setHasVisitedHub(false);
       setHasVisitedExtrator(false);
+      setHasVisitedMonitoramento(false);
       return;
     }
     if (route === 'hub') {
@@ -550,6 +562,9 @@ export default function App() {
     }
     if (route === 'extrator-su53') {
       setHasVisitedExtrator(true);
+    }
+    if (route === 'monitoramento-grc') {
+      setHasVisitedMonitoramento(true);
     }
   }, [route, session]);
 
@@ -1029,6 +1044,7 @@ export default function App() {
     }
     clearAllDrafts();
     setHasVisitedExtrator(false);
+    setHasVisitedMonitoramento(false);
     setIsGlobalSearchOpen(false);
     setIsSignatureModalOpen(false);
     setIsProfileMenuOpen(false);
@@ -1102,7 +1118,10 @@ export default function App() {
       className={
         route === 'hub' || route === 'extrator-su53'
           ? 'fixed inset-0 flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-hidden'
-          : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+          : route === 'arm-grc' ||
+              route === 'brm-manutencao' ||
+              route === 'logs-gerais' ||
+              route === 'monitoramento-grc'
             ? 'min-h-screen xl:h-screen xl:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-x-clip xl:overflow-hidden'
             : route === 'links' || route === 'historico'
               ? 'min-h-screen lg:h-screen lg:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-x-clip lg:overflow-hidden'
@@ -1162,6 +1181,13 @@ export default function App() {
                 label: 'Extrator SU53',
                 active: route === 'extrator-su53',
                 Icon: FileSearch,
+                prefetch: true,
+              },
+              {
+                id: 'monitoramento-grc' as AppRoute,
+                label: 'Monitoramento',
+                active: route === 'monitoramento-grc',
+                Icon: ShieldCheck,
                 prefetch: true,
               },
               {
@@ -1338,6 +1364,12 @@ export default function App() {
               active: route === 'extrator-su53',
               Icon: FileSearch,
             },
+            {
+              id: 'monitoramento-grc' as AppRoute,
+              label: 'Monitoramento',
+              active: route === 'monitoramento-grc',
+              Icon: ShieldCheck,
+            },
             { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2 },
             { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: History },
           ].map(({ id, label, active, Icon }) => (
@@ -1367,7 +1399,10 @@ export default function App() {
             ? 'pt-4 pb-0 min-h-0 flex flex-col overflow-hidden'
             : route === 'hub'
               ? 'py-4 min-h-0 flex flex-col overflow-hidden'
-              : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+              : route === 'arm-grc' ||
+                  route === 'brm-manutencao' ||
+                  route === 'logs-gerais' ||
+                  route === 'monitoramento-grc'
                 ? 'py-6 xl:py-4 xl:min-h-0 xl:flex xl:flex-col'
                 : route === 'links' || route === 'historico'
                   ? 'py-6 lg:py-4 lg:min-h-0 lg:flex lg:flex-col'
@@ -1421,7 +1456,23 @@ export default function App() {
             </div>
           )}
 
-          {route !== 'extrator-su53' && route !== 'hub' && (
+          {(hasVisitedMonitoramento || route === 'monitoramento-grc') && (
+            <div
+              className={
+                route === 'monitoramento-grc'
+                  ? `${transitionClass} xl:flex-1 xl:min-h-0 xl:flex xl:flex-col`
+                  : 'hidden'
+              }
+              aria-hidden={route !== 'monitoramento-grc'}
+            >
+              <MonitoramentoGrcView
+                onNotify={notify}
+                onCloseToHub={() => setRoute('hub')}
+              />
+            </div>
+          )}
+
+          {route !== 'extrator-su53' && route !== 'hub' && route !== 'monitoramento-grc' && (
           <div
             key={route}
             className={

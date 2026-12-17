@@ -11,6 +11,7 @@ import {
   Link2,
   NotebookPen,
   Search,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import type {
@@ -142,6 +143,15 @@ const ROUTE_ITEMS: SearchResultItem[] = [
     kind: 'route',
     route: 'extrator-su53',
     keywords: 'su53 extrator autorizacao objetos criticos ocr pdf html',
+  },
+  {
+    id: 'route-monitoramento',
+    group: 'Módulos',
+    title: 'Monitoramento GRC',
+    subtitle: 'Executar testes de auditoria em planilhas Excel (ZBO103, ZBO104, ZBO108, AGR_USERS, SAP_ALL)',
+    kind: 'route',
+    route: 'monitoramento-grc',
+    keywords: 'monitoramento grc auditoria planilha excel zbo103 zbo104 zbo108 agr_users usr05 agr_define suim sap_all zgerente terceiros',
   },
   {
     id: 'route-links',
@@ -399,6 +409,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       if (item.route === 'brm-manutencao') return <Briefcase className="w-4 h-4 text-[#0F62FE]" />;
       if (item.route === 'logs-gerais') return <FileText className="w-4 h-4 text-[#0F62FE]" />;
       if (item.route === 'extrator-su53') return <FileSearch className="w-4 h-4 text-[#0F62FE]" />;
+      if (item.route === 'monitoramento-grc') return <ShieldCheck className="w-4 h-4 text-[#0F62FE]" />;
       if (item.route === 'links') return <Link2 className="w-4 h-4 text-[#0F62FE]" />;
       return <History className="w-4 h-4 text-[#0F62FE]" />;
     }

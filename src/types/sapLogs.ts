@@ -13,6 +13,7 @@ export type AppRoute =
   | 'historico'
   | 'links'
   | 'extrator-su53'
+  | 'monitoramento-grc'
   | AuthRoute;
 
 export type BuiltInGeneralLogId =

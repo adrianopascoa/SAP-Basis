@@ -9,6 +9,7 @@ import {
   FileText,
   History,
   KeyRound,
+  Layers,
   Plus,
   Send,
   Server,
@@ -509,8 +510,12 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       {/* Sub-header */}
       <div className="xl:shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
-            Solicitação de Acesso (ARM — GRC AC)
+          <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <Layers
+              className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Solicitação de Acesso (ARM — GRC AC)</span>
           </h1>
         </div>
 
