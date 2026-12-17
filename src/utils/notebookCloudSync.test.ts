@@ -6,10 +6,12 @@ import {
   diagnosticsToCloudStatus,
   evaluateMetadataFirstSync,
   getLiveSyncPollIntervalMs,
+  inspectHeavyWorkspaceItems,
   isDefaultEmptyWorkspace,
   LIVE_SYNC_POLL_CONNECTED_MS,
   LIVE_SYNC_POLL_FALLBACK_MS,
   mergeIncomingRemoteWorkspace,
+  optimizeWorkspaceImagesForCloud,
   resolveInitialWorkspaceSync,
   shouldAdoptCloudRevision,
   shouldAdoptRemoteWorkspace,
@@ -257,6 +259,11 @@ test('classifySupabaseSyncError distinguishes offline network failures from auth
   const sizeDiag = classifySupabaseSyncError({ status: 413, message: 'Payload Too Large' }, true);
   assert.equal(sizeDiag.kind, 'payload_too_large');
   assert.equal(diagnosticsToCloudStatus(sizeDiag), 'error');
+
+  const pausedDiag = classifySupabaseSyncError({ status: 540, message: 'Project is paused' }, true);
+  assert.equal(pausedDiag.kind, 'network');
+  assert.equal(diagnosticsToCloudStatus(pausedDiag), 'offline');
+  assert.equal(pausedDiag.message.includes('pausado'), true);
 });
 
 test('buildCloudWorkspacePayload compacts or strips page version history without mutating the source workspace', () => {
@@ -358,4 +365,55 @@ test('getLiveSyncPollIntervalMs uses low-frequency intervals to minimize Supabas
   assert.ok(LIVE_SYNC_POLL_CONNECTED_MS > LIVE_SYNC_POLL_FALLBACK_MS);
 });
 
+test('inspectHeavyWorkspaceItems identifies the heaviest pages and attachments', () => {
+  const ws = createDefaultWorkspaceState('2026-12-12T10:00:00.000Z');
+  ws.notebooks[0].tabs[0].pages[0].title = 'Página Pesada';
+  ws.notebooks[0].tabs[0].pages[0].attachments = [
+    {
+      id: 'att-big',
+      name: 'evidencia_su53.pdf',
+      size: 250_000,
+      mimeType: 'application/pdf',
+      dataUrl: `data:application/pdf;base64,${'A'.repeat(240_000)}`,
+      addedAt: '2026-12-12T10:00:00.000Z',
+    },
+  ];
 
+  const heavy = inspectHeavyWorkspaceItems(ws, 3);
+  assert.equal(heavy.length, 1);
+  assert.ok(heavy[0].label.includes('Página Pesada'));
+  assert.ok(heavy[0].label.includes('evidencia_su53.pdf'));
+});
+
+test('optimizeWorkspaceImagesForCloud replaces oversized data images when compressed output is smaller', async () => {
+  const ws = createDefaultWorkspaceState('2026-12-12T10:00:00.000Z');
+  const bigPng = `data:image/png;base64,${'A'.repeat(60_000)}`;
+  const smallWebp = `data:image/webp;base64,${'B'.repeat(8_000)}`;
+
+  ws.notebooks[0].tabs[0].pages[0].htmlContent = `<p><img src="${bigPng}" /></p>`;
+  ws.notebooks[0].tabs[0].pages[0].noteContainers = [
+    {
+      id: 'nc-img',
+      x: 10,
+      y: 10,
+      width: 400,
+      htmlContent: `<img src="${bigPng}" />`,
+      createdAt: '2026-12-12T10:00:00.000Z',
+      updatedAt: '2026-12-12T10:00:00.000Z',
+    },
+  ];
+
+  const optimized = await optimizeWorkspaceImagesForCloud(ws, {
+    compressDataUrl: async () => smallWebp,
+  });
+
+  assert.equal(
+    optimized.notebooks[0].tabs[0].pages[0].htmlContent,
+    `<p><img src="${smallWebp}" /></p>`
+  );
+  assert.equal(
+    optimized.notebooks[0].tabs[0].pages[0].noteContainers?.[0].htmlContent,
+    `<img src="${smallWebp}" />`
+  );
+  assert.equal(ws.notebooks[0].tabs[0].pages[0].htmlContent.includes(bigPng), true);
+});

@@ -193,11 +193,17 @@ export type CloudSyncErrorKind =
   | 'payload_too_large'
   | 'unknown';
 
+export interface CloudWorkspaceHeavyItem {
+  label: string;
+  sizeLabel: string;
+}
+
 export interface CloudSyncDiagnostics {
   kind: CloudSyncErrorKind;
   code?: string;
   message: string;
   userActionHint: string;
+  heavyItems?: CloudWorkspaceHeavyItem[];
 }
 
 export interface CloudLoadResult {
@@ -640,6 +646,11 @@ export function classifySupabaseSyncError(
   }
 
   if (
+    parsed.status === 540 ||
+    parsed.status === 502 ||
+    parsed.status === 503 ||
+    parsed.status === 504 ||
+    msg.includes('project is paused') ||
     parsed.name === 'TypeError' ||
     parsed.name === 'AbortError' ||
     msg.includes('failed to fetch') ||
@@ -652,12 +663,16 @@ export function classifySupabaseSyncError(
     msg.includes('econnrefused') ||
     msg.includes('enotfound')
   ) {
+    const isPaused = parsed.status === 540 || msg.includes('project is paused');
     return {
       kind: 'network',
-      code: code || undefined,
-      message: `Não foi possível conectar ao servidor Supabase${hostSuffix}.`,
-      userActionHint:
-        'Verifique se o projeto Supabase está ativo (não pausado), se a URL na Vercel está correta e se a rede/VPN/firewall libera acesso.',
+      code: code || (parsed.status ? String(parsed.status) : undefined),
+      message: isPaused
+        ? `O projeto Supabase${hostSuffix} está pausado ou temporariamente indisponível.`
+        : `Não foi possível conectar ao servidor Supabase${hostSuffix}.`,
+      userActionHint: isPaused
+        ? 'Acesse o painel do Supabase e clique em "Restore project" para reativar a sincronização na nuvem.'
+        : 'Verifique se o projeto Supabase está ativo (não pausado), se a URL na Vercel está correta e se a rede/VPN/firewall libera acesso.',
     };
   }
 
@@ -680,19 +695,273 @@ export function buildCloudWorkspacePayload(
   mode: 'full' | 'compact-versions' | 'no-versions'
 ): NotebookWorkspaceState {
   if (mode === 'full') return workspace;
+  const trimPageVersions = <T extends { versions?: unknown[] }>(pg: T): T => {
+    if (!pg.versions || pg.versions.length === 0) return pg;
+    if (mode === 'no-versions') {
+      return { ...pg, versions: undefined };
+    }
+    return pg.versions.length > 2 ? { ...pg, versions: pg.versions.slice(0, 2) } : pg;
+  };
   return {
     ...workspace,
     notebooks: workspace.notebooks.map((nb) => ({
       ...nb,
       tabs: nb.tabs.map((tab) => ({
         ...tab,
-        pages: tab.pages.map((pg) => {
-          if (!pg.versions || pg.versions.length === 0) return pg;
-          if (mode === 'no-versions') {
-            return { ...pg, versions: undefined };
+        pages: tab.pages.map(trimPageVersions),
+      })),
+      trashedPages: nb.trashedPages?.map((tp) => ({
+        ...tp,
+        page: trimPageVersions(tp.page),
+      })),
+    })),
+    trashedNotebooks: workspace.trashedNotebooks.map((tn) => ({
+      ...tn,
+      notebook: {
+        ...tn.notebook,
+        tabs: tn.notebook.tabs.map((tab) => ({
+          ...tab,
+          pages: tab.pages.map(trimPageVersions),
+        })),
+        trashedPages: tn.notebook.trashedPages?.map((tp) => ({
+          ...tp,
+          page: trimPageVersions(tp.page),
+        })),
+      },
+    })),
+  };
+}
+
+const EMBEDDED_DATA_IMAGE_RE =
+  /data:image\/(?:png|jpeg|jpg|webp|bmp);base64,[A-Za-z0-9+/=]+/gi;
+const CLOUD_IMAGE_CACHE_MAX = 80;
+const cloudImageRecompressCache = new Map<string, string>();
+let rejectedPayloadBytesThreshold: number | null = null;
+
+function estimateStringUtf8Bytes(str: string): number {
+  if (!str) return 0;
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str).length;
+  }
+  return str.length;
+}
+
+export function inspectHeavyWorkspaceItems(
+  workspace: NotebookWorkspaceState,
+  limit = 3
+): CloudWorkspaceHeavyItem[] {
+  const candidates: Array<{ label: string; bytes: number }> = [];
+
+  const analyzePage = (
+    contextPrefix: string,
+    pg: NotebookWorkspaceState['notebooks'][number]['tabs'][number]['pages'][number]
+  ) => {
+    const htmlBytes =
+      estimateStringUtf8Bytes(pg.htmlContent || '') +
+      (pg.noteContainers || []).reduce(
+        (sum, c) => sum + estimateStringUtf8Bytes(c.htmlContent || ''),
+        0
+      );
+    let attBytes = 0;
+    let heaviestAttName = '';
+    let heaviestAttBytes = 0;
+    for (const att of pg.attachments || []) {
+      const b = estimateStringUtf8Bytes(att.dataUrl || '');
+      attBytes += b;
+      if (b > heaviestAttBytes) {
+        heaviestAttBytes = b;
+        heaviestAttName = att.name || 'anexo';
+      }
+    }
+    const versionsBytes = (pg.versions || []).reduce(
+      (sum, v) =>
+        sum +
+        estimateStringUtf8Bytes(v.htmlContent || '') +
+        (v.noteContainers || []).reduce(
+          (s, c) => s + estimateStringUtf8Bytes(c.htmlContent || ''),
+          0
+        ),
+      0
+    );
+    const total = htmlBytes + attBytes + versionsBytes;
+    if (total < 80_000) return;
+
+    const pageName = (pg.title || 'Sem título').trim().slice(0, 42);
+    let detail = '';
+    if (heaviestAttBytes >= htmlBytes && heaviestAttName) {
+      detail = ` — anexo: ${heaviestAttName.slice(0, 32)}`;
+    } else if (htmlBytes > 120_000) {
+      const imgCount =
+        (pg.htmlContent?.match(/data:image\//gi)?.length || 0) +
+        (pg.noteContainers || []).reduce(
+          (n, c) => n + (c.htmlContent?.match(/data:image\//gi)?.length || 0),
+          0
+        );
+      if (imgCount > 0) {
+        detail = ` — ${imgCount} ${imgCount === 1 ? 'imagem' : 'imagens'}`;
+      }
+    }
+    candidates.push({
+      label: `${contextPrefix} / ${pageName}${detail}`,
+      bytes: total,
+    });
+  };
+
+  for (const nb of workspace.notebooks) {
+    const nbName = (nb.title || 'Caderno').trim().slice(0, 24);
+    for (const tab of nb.tabs) {
+      const tabName = (tab.name || 'Aba').trim().slice(0, 20);
+      for (const pg of tab.pages) {
+        analyzePage(`${nbName} › ${tabName}`, pg);
+      }
+    }
+    for (const tp of nb.trashedPages || []) {
+      analyzePage(`Lixeira (${nbName})`, tp.page);
+    }
+  }
+
+  for (const tn of workspace.trashedNotebooks) {
+    const tnBytes = estimateStringUtf8Bytes(JSON.stringify(tn));
+    if (tnBytes >= 80_000) {
+      candidates.push({
+        label: `Lixeira: ${(tn.notebook.title || 'Caderno excluído').trim().slice(0, 32)}`,
+        bytes: tnBytes,
+      });
+    }
+  }
+
+  return candidates
+    .sort((a, b) => b.bytes - a.bytes)
+    .slice(0, Math.max(1, limit))
+    .map((item) => ({
+      label: item.label,
+      sizeLabel: formatByteSizeLabel(item.bytes),
+    }));
+}
+
+async function recompressDataImageUrlInBrowser(
+  dataUrl: string,
+  maxWidth: number,
+  quality: number
+): Promise<string> {
+  if (typeof document === 'undefined' || dataUrl.length < 45_000) {
+    return dataUrl;
+  }
+  const cacheKey = `${maxWidth}:${quality}:${dataUrl}`;
+  const cached = cloudImageRecompressCache.get(cacheKey);
+  if (cached) return cached;
+
+  const compressed = await new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const webp = canvas.toDataURL('image/webp', quality);
+        resolve(webp && webp.length < dataUrl.length * 0.92 ? webp : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+
+  if (cloudImageRecompressCache.size >= CLOUD_IMAGE_CACHE_MAX) {
+    const oldestKey = cloudImageRecompressCache.keys().next().value;
+    if (oldestKey) cloudImageRecompressCache.delete(oldestKey);
+  }
+  cloudImageRecompressCache.set(cacheKey, compressed);
+  return compressed;
+}
+
+export async function optimizeWorkspaceImagesForCloud(
+  workspace: NotebookWorkspaceState,
+  options?: {
+    maxWidth?: number;
+    quality?: number;
+    compressDataUrl?: (dataUrl: string) => Promise<string>;
+  }
+): Promise<NotebookWorkspaceState> {
+  const maxWidth = options?.maxWidth ?? 1150;
+  const quality = options?.quality ?? 0.74;
+  const compressor =
+    options?.compressDataUrl ??
+    ((url: string) => recompressDataImageUrlInBrowser(url, maxWidth, quality));
+
+  if (typeof document === 'undefined' && !options?.compressDataUrl) {
+    return workspace;
+  }
+
+  const replacements = new Map<string, string>();
+  const collectMatches = (text: string | undefined) => {
+    if (!text) return;
+    EMBEDDED_DATA_IMAGE_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = EMBEDDED_DATA_IMAGE_RE.exec(text)) !== null) {
+      const url = m[0];
+      if (url.length >= 45_000 && !replacements.has(url)) {
+        replacements.set(url, url);
+      }
+    }
+  };
+
+  for (const nb of workspace.notebooks) {
+    for (const tab of nb.tabs) {
+      for (const pg of tab.pages) {
+        collectMatches(pg.htmlContent);
+        for (const c of pg.noteContainers || []) {
+          collectMatches(c.htmlContent);
+        }
+        for (const att of pg.attachments || []) {
+          if (att.dataUrl && att.dataUrl.length >= 45_000) {
+            collectMatches(att.dataUrl);
           }
-          return pg.versions.length > 2 ? { ...pg, versions: pg.versions.slice(0, 2) } : pg;
-        }),
+        }
+      }
+    }
+  }
+
+  if (replacements.size === 0) return workspace;
+
+  for (const original of Array.from(replacements.keys())) {
+    const next = await compressor(original);
+    if (next && next.length < original.length * 0.92) {
+      replacements.set(original, next);
+    }
+  }
+
+  const replaceInString = (text: string): string => {
+    if (!text || !text.includes('data:image/')) return text;
+    return text.replace(EMBEDDED_DATA_IMAGE_RE, (match) => replacements.get(match) || match);
+  };
+
+  return {
+    ...workspace,
+    notebooks: workspace.notebooks.map((nb) => ({
+      ...nb,
+      tabs: nb.tabs.map((tab) => ({
+        ...tab,
+        pages: tab.pages.map((pg) => ({
+          ...pg,
+          htmlContent: replaceInString(pg.htmlContent),
+          noteContainers: pg.noteContainers?.map((c) => ({
+            ...c,
+            htmlContent: replaceInString(c.htmlContent),
+          })),
+          attachments: pg.attachments.map((att) => {
+            const nextUrl = replaceInString(att.dataUrl);
+            return nextUrl === att.dataUrl ? att : { ...att, dataUrl: nextUrl };
+          }),
+        })),
       })),
     })),
   };
@@ -900,21 +1169,80 @@ export async function saveNotebookWorkspaceToCloud(
       }
     }
 
-    let result = await attemptSave(workspace);
+    let lastAttemptedPayload = workspace;
+    let lastAttemptedBytes = payloadBytes;
+    const skipHeavyFullAttempt =
+      rejectedPayloadBytesThreshold !== null && payloadBytes >= rejectedPayloadBytesThreshold;
+
+    let result: { savedUpdatedAt?: string; error?: unknown };
+
+    if (skipHeavyFullAttempt) {
+      const noVersionsWs = buildCloudWorkspacePayload(workspace, 'no-versions');
+      const optimizedWs = await optimizeWorkspaceImagesForCloud(noVersionsWs, {
+        maxWidth: 1150,
+        quality: 0.74,
+      });
+      const optimizedBytes = estimateWorkspacePayloadBytes(optimizedWs);
+      if (optimizedBytes < payloadBytes - 2048) {
+        lastAttemptedPayload = optimizedWs;
+        lastAttemptedBytes = optimizedBytes;
+      }
+      result = await attemptSave(lastAttemptedPayload);
+    } else {
+      result = await attemptSave(workspace);
+    }
 
     if (result.error) {
       const firstDiag = classifySupabaseSyncError(result.error);
       const shouldTryCompact =
         firstDiag.kind === 'payload_too_large' ||
-        (firstDiag.kind === 'network' && payloadBytes > 150_000);
+        (firstDiag.kind === 'network' && lastAttemptedBytes > 150_000);
 
       if (shouldTryCompact) {
         const compactPayload = buildCloudWorkspacePayload(workspace, 'compact-versions');
-        result = await attemptSave(compactPayload);
+        const compactBytes = estimateWorkspacePayloadBytes(compactPayload);
+        if (compactBytes <= lastAttemptedBytes - 2048) {
+          lastAttemptedPayload = compactPayload;
+          lastAttemptedBytes = compactBytes;
+          result = await attemptSave(compactPayload);
+        }
+
         if (result.error) {
-          const secondKind = classifySupabaseSyncError(result.error).kind;
-          if (secondKind === 'payload_too_large' || secondKind === 'network') {
-            result = await attemptSave(buildCloudWorkspacePayload(workspace, 'no-versions'));
+          const nextKind = classifySupabaseSyncError(result.error).kind;
+          if (nextKind === 'payload_too_large' || nextKind === 'network') {
+            const noVersionsPayload = buildCloudWorkspacePayload(workspace, 'no-versions');
+            const noVersionsBytes = estimateWorkspacePayloadBytes(noVersionsPayload);
+            if (noVersionsBytes <= lastAttemptedBytes - 2048) {
+              lastAttemptedPayload = noVersionsPayload;
+              lastAttemptedBytes = noVersionsBytes;
+              result = await attemptSave(noVersionsPayload);
+            }
+
+            if (result.error) {
+              const optPass1 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
+                maxWidth: 1150,
+                quality: 0.74,
+              });
+              const optPass1Bytes = estimateWorkspacePayloadBytes(optPass1);
+              if (optPass1Bytes <= lastAttemptedBytes - 2048) {
+                lastAttemptedPayload = optPass1;
+                lastAttemptedBytes = optPass1Bytes;
+                result = await attemptSave(optPass1);
+              }
+
+              if (result.error && lastAttemptedBytes > 750_000) {
+                const optPass2 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
+                  maxWidth: 860,
+                  quality: 0.58,
+                });
+                const optPass2Bytes = estimateWorkspacePayloadBytes(optPass2);
+                if (optPass2Bytes <= lastAttemptedBytes - 2048) {
+                  lastAttemptedPayload = optPass2;
+                  lastAttemptedBytes = optPass2Bytes;
+                  result = await attemptSave(optPass2);
+                }
+              }
+            }
           }
         }
       }
@@ -922,16 +1250,30 @@ export async function saveNotebookWorkspaceToCloud(
 
     if (result.error) {
       let diag = classifySupabaseSyncError(result.error);
-      if (diag.kind === 'network' && payloadBytes > 150_000) {
+      if (diag.kind === 'payload_too_large') {
+        rejectedPayloadBytesThreshold = Math.min(
+          rejectedPayloadBytesThreshold ?? Number.POSITIVE_INFINITY,
+          lastAttemptedBytes
+        );
+        diag = {
+          ...diag,
+          heavyItems: inspectHeavyWorkspaceItems(workspace, 3),
+        };
+      } else if (diag.kind === 'network' && lastAttemptedBytes > 150_000) {
         const serverReachable = await probeSupabaseConnectivity(userId);
         if (serverReachable) {
-          const sizeLabel = formatByteSizeLabel(payloadBytes);
+          rejectedPayloadBytesThreshold = Math.min(
+            rejectedPayloadBytesThreshold ?? Number.POSITIVE_INFINITY,
+            lastAttemptedBytes
+          );
+          const sizeLabel = formatByteSizeLabel(lastAttemptedBytes);
           diag = {
             kind: 'payload_too_large',
             code: diag.code,
             message: `A conexão com a nuvem está ativa, mas o envio dos dados (${sizeLabel}) foi recusado pelo limite da rede ou do Supabase.`,
             userActionHint:
-              'Remova anexos ou imagens muito grandes das páginas e clique em "Sincronizar agora".',
+              'Remova ou reduza os itens mais pesados abaixo (incluindo anexos ou itens na Lixeira) e clique em "Sincronizar agora".',
+            heavyItems: inspectHeavyWorkspaceItems(workspace, 3),
           };
         }
       }
@@ -941,6 +1283,13 @@ export async function saveNotebookWorkspaceToCloud(
         status: diagnosticsToCloudStatus(diag),
         error: diag,
       };
+    }
+
+    if (
+      rejectedPayloadBytesThreshold !== null &&
+      lastAttemptedBytes >= rejectedPayloadBytesThreshold
+    ) {
+      rejectedPayloadBytesThreshold = null;
     }
 
     const savedUpdatedAt = result.savedUpdatedAt || updatedAt;

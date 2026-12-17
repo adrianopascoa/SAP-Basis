@@ -71,8 +71,8 @@ async function generatePdfPrintout(file: File): Promise<FilePrintoutResult> {
 
         // Render page to crisp printout image
         const baseViewport = page.getViewport({ scale: 1 });
-        const targetWidth = 880;
-        const scale = Math.min(2.0, Math.max(1.0, targetWidth / Math.max(1, baseViewport.width)));
+        const targetWidth = 820;
+        const scale = Math.min(1.8, Math.max(1.0, targetWidth / Math.max(1, baseViewport.width)));
         const viewport = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(viewport.width));
@@ -83,7 +83,7 @@ async function generatePdfPrintout(file: File): Promise<FilePrintoutResult> {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           await page.render({ canvas, viewport }).promise;
-          const imgDataUrl = canvas.toDataURL('image/webp', 0.84);
+          const imgDataUrl = canvas.toDataURL('image/webp', 0.76);
           pageImagesHtml.push(
             `<p style="margin:8px 0;"><img src="${imgDataUrl}" alt="Cópia impressa: ${escapeHtmlText(
               file.name

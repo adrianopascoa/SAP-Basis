@@ -723,7 +723,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
       {/* Row 1: Responsive bar — 2 clean sub-rows below xl, single 3-column grid row on xl+ with BasisNote centered */}
       <div
-        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 bg-white dark:bg-[#161F30] relative z-20 whitespace-nowrap ${
+        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 bg-white dark:bg-[#161F30] relative z-20 ${
           isFullPageMode ? '' : 'rounded-t-[7px]'
         }`}
       >
@@ -783,7 +783,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }
                 }}
                 title="Gerenciar cadernos (trocar, criar, excluir ou recuperar)"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity min-w-0 max-w-full sm:max-w-[180px] xl:max-w-[120px] 2xl:max-w-[160px] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity whitespace-nowrap min-w-0 max-w-full sm:max-w-[180px] xl:max-w-[120px] 2xl:max-w-[160px] cursor-pointer"
               >
                 <span className="truncate">{hasActiveNotebook ? notebookTitle : 'Sem caderno ativo'}</span>
                 <ChevronDown
@@ -925,7 +925,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       ? 'Sincronizado com a nuvem (clique para detalhes)'
                       : 'Clique para ver status da sincronização')
                   }
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] tabular-nums transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
                     isSyncing
                       ? 'text-[#0F62FE] dark:text-[#7CC4FF]'
                       : cloudStatus === 'error' || cloudStatus === 'table_missing'
@@ -953,20 +953,22 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   <div
                     role="dialog"
                     aria-label="Status da sincronização na nuvem"
-                    className="absolute right-0 top-full mt-1.5 z-[90] w-80 max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-3 text-left space-y-2.5"
+                    className="absolute right-0 top-full mt-1.5 z-[90] w-[340px] max-w-[calc(100vw-68px)] sm:max-w-[calc(100vw-24px)] whitespace-normal select-text rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-3 text-left space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-bold text-[#003865] dark:text-slate-100">
-                          {cloudStatus === 'cloud'
-                            ? 'Sincronizado na nuvem'
-                            : cloudStatus === 'offline'
-                              ? 'Sem conexão com a nuvem'
-                              : cloudStatus === 'table_missing'
-                                ? 'Tabela na nuvem não encontrada'
-                                : cloudStatus === 'error'
-                                  ? 'Não foi possível sincronizar na nuvem'
-                                  : 'Armazenamento local'}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#003865] dark:text-slate-100 break-words">
+                          {isSyncing
+                            ? 'Sincronizando com a nuvem...'
+                            : cloudStatus === 'cloud'
+                              ? 'Sincronizado na nuvem'
+                              : cloudStatus === 'offline'
+                                ? 'Sem conexão com a nuvem'
+                                : cloudStatus === 'table_missing'
+                                  ? 'Tabela na nuvem não encontrada'
+                                  : cloudStatus === 'error'
+                                    ? 'Não foi possível sincronizar na nuvem'
+                                    : 'Armazenamento local'}
                         </p>
                         {formattedLastSync && cloudStatus === 'cloud' && (
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -977,17 +979,39 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </div>
 
                     {cloudError ? (
-                      <div className="overflow-hidden rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2 space-y-1">
-                        <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 break-words [overflow-wrap:anywhere]">
+                      <div className="rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-2.5 space-y-1.5">
+                        <p className="text-[11px] leading-relaxed font-medium text-amber-900 dark:text-amber-200 whitespace-normal break-words [overflow-wrap:anywhere]">
                           {cloudError.message}
                           {cloudError.code ? ` (Código: ${cloudError.code})` : ''}
                         </p>
-                        <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 break-words [overflow-wrap:anywhere]">
+                        <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-300/90 whitespace-normal break-words [overflow-wrap:anywhere]">
                           {cloudError.userActionHint}
                         </p>
+                        {cloudError.heavyItems && cloudError.heavyItems.length > 0 && (
+                          <div className="pt-1 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900/90 dark:text-amber-200/90">
+                              Maiores itens:
+                            </p>
+                            <ul className="space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200">
+                              {cloudError.heavyItems.map((item, idx) => (
+                                <li
+                                  key={`${item.label}-${idx}`}
+                                  className="flex items-start justify-between gap-2"
+                                >
+                                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                                    • {item.label}
+                                  </span>
+                                  <span className="shrink-0 font-semibold tabular-nums">
+                                    {item.sizeLabel}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300 whitespace-normal break-words [overflow-wrap:anywhere]">
                         {cloudStatus === 'cloud'
                           ? 'Suas anotações estão sincronizadas automaticamente entre navegadores e dispositivos.'
                           : cloudStatus === 'unconfigured'
@@ -998,7 +1022,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
                     {showSqlHelper && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                             SQL para Supabase (basisnote_workspaces)
                           </span>
@@ -1061,7 +1085,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               onToggleGlobalSearch();
             }}
             title="Buscar em todas as abas e páginas"
-            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium text-[#003865] dark:text-slate-200 bg-slate-100 dark:bg-[#1E293B] hover:bg-[#EFF5FF] dark:hover:bg-[#233046] hover:opacity-70 active:opacity-50 rounded transition-all cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium text-[#003865] dark:text-slate-200 bg-slate-100 dark:bg-[#1E293B] hover:bg-[#EFF5FF] dark:hover:bg-[#233046] hover:opacity-70 active:opacity-50 rounded whitespace-nowrap transition-all cursor-pointer"
           >
             <Search className="w-3.5 h-3.5 text-[#0F62FE]" />
             <span className="hidden sm:inline">Buscar</span>
