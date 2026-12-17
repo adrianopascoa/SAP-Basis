@@ -792,7 +792,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
         </aside>
 
         {/* Right Column: Runner & Results */}
-        <section className="xl:col-span-8 xl:min-h-0 xl:flex xl:flex-col gap-4 space-y-4 xl:space-y-0">
+        <section className="xl:col-span-8 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2 xl:flex xl:flex-col gap-4 space-y-4 xl:space-y-0">
           {!selectedTest || !selectedTestId ? (
             <div
               onDragOver={(e) => {
@@ -1156,7 +1156,11 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
               </div>
 
               {/* Result Area (Console + Table Switcher) */}
-              <div className="xl:flex-1 xl:min-h-0 flex flex-col gap-3">
+              <div
+                className={`flex flex-col gap-3 xl:flex-1 ${
+                  currentResult ? 'xl:min-h-[460px]' : 'xl:min-h-[300px]'
+                }`}
+              >
                 {currentResult && (
                   <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.06)] dark:shadow-none shrink-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0">
