@@ -2,12 +2,16 @@ import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'r
 import {
   AlertTriangle,
   Calendar,
+  Check,
   ChevronDown,
   Eraser,
   FileInput,
   FileText,
+  History,
   KeyRound,
+  Plus,
   Send,
+  Server,
   X,
 } from 'lucide-react';
 import { ArmFormState, ArmRequestType, LogHistoryFormSnapshot } from '../types/sapLogs';
@@ -24,6 +28,12 @@ import {
 import { detectUnfilledPlaceholders } from '../utils/generalLogs';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
+import {
+  clearAmbienteHistory,
+  loadAmbienteHistory,
+  removeAmbienteFromHistory,
+  saveAmbienteToHistory,
+} from '../utils/ambienteHistory';
 import { LogConsole } from './LogConsole';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
 import {
@@ -90,9 +100,16 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   const [activeCalendar, setActiveCalendar] = useState<'de' | 'ate' | null>(null);
   const [isClearMenuOpen, setIsClearMenuOpen] = useState(false);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+  const [ambienteHistory, setAmbienteHistory] = useState<string[]>(() =>
+    loadAmbienteHistory()
+  );
+  const [isAmbienteDropdownOpen, setIsAmbienteDropdownOpen] = useState(false);
+  const [highlightedAmbienteIndex, setHighlightedAmbienteIndex] = useState(-1);
   const deContainerRef = useRef<HTMLDivElement>(null);
   const ateContainerRef = useRef<HTMLDivElement>(null);
   const clearMenuRef = useRef<HTMLDivElement>(null);
+  const ambienteContainerRef = useRef<HTMLDivElement>(null);
+  const ambienteInputRef = useRef<HTMLInputElement>(null);
 
   const getArmIncompleteFields = (
     currentForm: ArmFormState,
@@ -207,6 +224,85 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     };
   }, [isClearConfirmOpen]);
 
+  useEffect(() => {
+    if (!isAmbienteDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        ambienteContainerRef.current &&
+        !ambienteContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsAmbienteDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, [isAmbienteDropdownOpen]);
+
+  const filteredAmbienteOptions = useMemo(() => {
+    const trimmed = form.ambiente.trim().toLowerCase();
+    if (!trimmed) return ambienteHistory;
+    const matches: string[] = [];
+    const others: string[] = [];
+    for (const opt of ambienteHistory) {
+      if (opt.toLowerCase().includes(trimmed)) {
+        matches.push(opt);
+      } else {
+        others.push(opt);
+      }
+    }
+    return [...matches, ...others];
+  }, [ambienteHistory, form.ambiente]);
+
+  const handleSelectAmbiente = (chosen: string) => {
+    updateField('ambiente', chosen);
+    const next = saveAmbienteToHistory(chosen);
+    setAmbienteHistory(next);
+    setIsAmbienteDropdownOpen(false);
+    ambienteInputRef.current?.focus();
+  };
+
+  const handleAmbienteKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!isAmbienteDropdownOpen) {
+        setIsAmbienteDropdownOpen(true);
+        setHighlightedAmbienteIndex(0);
+        return;
+      }
+      setHighlightedAmbienteIndex((prev) =>
+        prev < filteredAmbienteOptions.length - 1 ? prev + 1 : 0
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!isAmbienteDropdownOpen) {
+        setIsAmbienteDropdownOpen(true);
+        setHighlightedAmbienteIndex(filteredAmbienteOptions.length - 1);
+        return;
+      }
+      setHighlightedAmbienteIndex((prev) =>
+        prev > 0 ? prev - 1 : filteredAmbienteOptions.length - 1
+      );
+    } else if (e.key === 'Enter') {
+      if (
+        isAmbienteDropdownOpen &&
+        highlightedAmbienteIndex >= 0 &&
+        highlightedAmbienteIndex < filteredAmbienteOptions.length
+      ) {
+        e.preventDefault();
+        handleSelectAmbiente(filteredAmbienteOptions[highlightedAmbienteIndex]);
+      }
+    } else if (e.key === 'Escape') {
+      if (isAmbienteDropdownOpen) {
+        e.preventDefault();
+        setIsAmbienteDropdownOpen(false);
+      }
+    }
+  };
+
   const showValidityOptions =
     form.requestType !== 'Remoção de perfil' &&
     (form.terceiro ||
@@ -278,6 +374,11 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     setOutput(generated);
     setLastActionLabel(label);
     setLastActionMode(mode);
+
+    if (form.ambiente.trim()) {
+      const nextAmbientes = saveAmbienteToHistory(form.ambiente);
+      setAmbienteHistory(nextAmbientes);
+    }
 
     onLogGenerated({
       area: 'ARM',
@@ -404,14 +505,11 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:flex-1 xl:min-h-0">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div className="xl:shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            BasisNote / ARM / Solicitação de acesso VIA GRC
-          </p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             Solicitação de Acesso (ARM — GRC AC)
           </h1>
         </div>
@@ -493,9 +591,9 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       </div>
 
       {/* Main 12-column enterprise workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Column 1 (3 cols): Tipo de solicitação, Opções temporárias & SNC */}
-        <div className="xl:col-span-3 space-y-5">
+        <div className="xl:col-span-3 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
           <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
               Tipo de Solicitação
@@ -797,7 +895,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         </div>
 
         {/* Column 2 (4 cols): Dados do Solicitante, Chamado & Usuário */}
-        <div className="xl:col-span-4 space-y-5">
+        <div className="xl:col-span-4 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
           <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
               Dados do Solicitante e Chamado
@@ -1217,21 +1315,164 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 </>
               )}
 
-              <div>
-                <label
-                  htmlFor="arm-ambiente"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
-                  Ambiente
-                </label>
+              <div ref={ambienteContainerRef} className="relative">
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="arm-ambiente"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    Ambiente
+                  </label>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setIsAmbienteDropdownOpen((prev) => !prev)}
+                    className="text-[11px] font-medium text-[#0F62FE] dark:text-[#60A5FA] hover:underline cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <History className="w-3 h-3" />
+                    <span>{isAmbienteDropdownOpen ? 'Fechar' : 'Opções / Anteriores'}</span>
+                  </button>
+                </div>
                 <input
+                  ref={ambienteInputRef}
                   id="arm-ambiente"
                   type="text"
                   placeholder="ECP/EQ1/ED1/ACP/ACQ/ACD"
                   value={form.ambiente}
-                  onChange={(e) => updateField('ambiente', e.target.value)}
-                  className={inputClass('ambiente')}
+                  onClick={() => {
+                    setIsAmbienteDropdownOpen(true);
+                    setHighlightedAmbienteIndex(-1);
+                  }}
+                  onFocus={() => {
+                    setIsAmbienteDropdownOpen(true);
+                    setHighlightedAmbienteIndex(-1);
+                  }}
+                  onChange={(e) => {
+                    updateField('ambiente', e.target.value);
+                    setIsAmbienteDropdownOpen(true);
+                    setHighlightedAmbienteIndex(-1);
+                  }}
+                  onKeyDown={handleAmbienteKeyDown}
+                  onBlur={() => {
+                    if (form.ambiente.trim()) {
+                      const next = saveAmbienteToHistory(form.ambiente);
+                      setAmbienteHistory(next);
+                    }
+                  }}
+                  className={`${inputClass('ambiente')} pr-8`}
+                  autoComplete="off"
+                  aria-autocomplete="list"
+                  aria-expanded={isAmbienteDropdownOpen}
+                  aria-controls="arm-ambiente-dropdown-list"
                 />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Abrir opções de ambiente"
+                  title="Abrir opções de ambiente"
+                  onClick={() => setIsAmbienteDropdownOpen((prev) => !prev)}
+                  className="absolute right-2.5 bottom-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                >
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform ${
+                      isAmbienteDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {isAmbienteDropdownOpen && (
+                  <div
+                    id="arm-ambiente-dropdown-list"
+                    role="listbox"
+                    aria-label="Ambientes utilizados anteriormente"
+                    onMouseDown={(e) => e.preventDefault()}
+                    className="absolute z-50 left-0 right-0 top-full mt-1 max-h-60 overflow-y-auto rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-xl p-1.5 space-y-0.5 text-xs font-sans"
+                  >
+                    <div className="px-2 py-1 flex items-center justify-between text-[10.5px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 mb-1">
+                      <span>Ambientes anteriores / Sugestões</span>
+                      {ambienteHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const reverted = clearAmbienteHistory();
+                            setAmbienteHistory(reverted);
+                          }}
+                          className="text-[10px] lowercase hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                        >
+                          redefinir
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredAmbienteOptions.length === 0 ? (
+                      <div className="px-3 py-2 text-slate-500 dark:text-slate-400 text-center">
+                        Nenhum ambiente encontrado
+                      </div>
+                    ) : (
+                      filteredAmbienteOptions.map((opt, idx) => {
+                        const isSelected =
+                          form.ambiente.trim().toUpperCase() === opt.toUpperCase();
+                        const isHighlighted = idx === highlightedAmbienteIndex;
+                        return (
+                          <div
+                            key={opt}
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleSelectAmbiente(opt)}
+                            onMouseEnter={() => setHighlightedAmbienteIndex(idx)}
+                            className={`group px-2.5 py-1.5 rounded flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                              isHighlighted || isSelected
+                                ? 'bg-[#EFF5FF] dark:bg-[#1E293B] text-[#003865] dark:text-[#60A5FA] font-medium'
+                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#161F30]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Server className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F62FE] dark:text-slate-400 shrink-0" />
+                              <span className="truncate font-mono">{opt}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isSelected && (
+                                <Check className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
+                              )}
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                title={`Remover ${opt} do histórico`}
+                                aria-label={`Remover ${opt} do histórico`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const updated = removeAmbienteFromHistory(opt);
+                                  setAmbienteHistory(updated);
+                                }}
+                                className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+
+                    {form.ambiente.trim() &&
+                      !ambienteHistory.some(
+                        (item) => item.toLowerCase() === form.ambiente.trim().toLowerCase()
+                      ) && (
+                        <div
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => handleSelectAmbiente(form.ambiente.trim())}
+                          className="mt-1 pt-1 border-t border-slate-100 dark:border-slate-800 px-2.5 py-1.5 rounded flex items-center gap-2 cursor-pointer text-[#0F62FE] dark:text-[#60A5FA] hover:bg-[#EFF5FF] dark:hover:bg-[#1E293B]"
+                        >
+                          <Plus className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate font-medium">
+                            Salvar "{form.ambiente.trim()}" no histórico
+                          </span>
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -1258,9 +1499,9 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         </div>
 
         {/* Column 3 (5 cols): Botões de Geração & Console de Log */}
-        <div className="xl:col-span-5 space-y-5">
+        <div className="xl:col-span-5 space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:min-h-0 xl:h-full xl:pb-1">
           {/* Primary Action Buttons */}
-          <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <div className="shrink-0 bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <button
               type="button"
               onClick={() => handleGenerate('anexo')}
@@ -1294,6 +1535,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           <LogConsole
             title="Saída do Log (ARM)"
             actionLabel={lastActionLabel}
+            fillHeight
             value={output}
             onChange={setOutput}
             onCopy={handleCopyConsole}

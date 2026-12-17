@@ -11,6 +11,7 @@ interface LogConsoleProps {
   highlightPlaceholders?: boolean;
   signatureToIgnore?: string;
   downloadFileName?: string;
+  fillHeight?: boolean;
 }
 
 const PLACEHOLDER_SPLIT_REGEX = /(\b(?:XXXXX|XXXX|xxxxx|xxxx|xxxxxx|NOME1|NOME2|NOME3|NOME)\b)/;
@@ -44,6 +45,7 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   highlightPlaceholders = false,
   signatureToIgnore,
   downloadFileName,
+  fillHeight = false,
 }) => {
   const [copied, setCopied] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -121,8 +123,12 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-lg border border-[#1E293B] bg-[#0F172A] text-[#F8FAFC] overflow-hidden selection:bg-[#0067DF] selection:text-white">
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-800 bg-[#0B1120]">
+    <div
+      className={`flex flex-col rounded-lg border border-[#1E293B] bg-[#0F172A] text-[#F8FAFC] overflow-hidden selection:bg-[#0067DF] selection:text-white ${
+        fillHeight ? 'xl:flex-1 xl:min-h-0' : ''
+      }`}
+    >
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-slate-800 bg-[#0B1120]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-semibold tracking-wide text-slate-200 truncate">
             {title}
@@ -177,9 +183,19 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
         </div>
       </div>
 
-      <div className="relative min-h-[260px] max-h-[420px] overflow-auto">
+      <div
+        className={`relative overflow-auto overscroll-contain ${
+          fillHeight
+            ? 'min-h-[260px] max-h-[420px] xl:min-h-0 xl:max-h-none xl:flex-1'
+            : 'min-h-[260px] max-h-[420px]'
+        }`}
+      >
         {!value ? (
-          <div className="flex items-center justify-center h-[260px] px-6 text-center">
+          <div
+            className={`flex items-center justify-center px-6 text-center ${
+              fillHeight ? 'h-[260px] xl:h-full' : 'h-[260px]'
+            }`}
+          >
             <p className="text-sm text-slate-400 max-w-md leading-relaxed">{emptyHint}</p>
           </div>
         ) : isEditing ? (
@@ -187,7 +203,9 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
             aria-label="Editor do log gerado"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full h-[320px] p-4 bg-[#0F172A] text-slate-100 font-mono text-[13px] leading-[1.6] focus:outline-none resize-y"
+            className={`w-full p-4 bg-[#0F172A] text-slate-100 font-mono text-[13px] leading-[1.6] focus:outline-none ${
+              fillHeight ? 'h-[320px] xl:h-full resize-y xl:resize-none' : 'h-[320px] resize-y'
+            }`}
           />
         ) : (
           <div className="py-3 px-2 font-mono text-[12.5px] leading-[1.6]" data-testid="log-output">
@@ -212,7 +230,7 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
         )}
       </div>
 
-      <div className="flex items-center justify-between px-4 py-2 border-t border-slate-800 bg-[#0B1120] text-[11px] text-slate-400 tabular-nums">
+      <div className="shrink-0 flex items-center justify-between px-4 py-2 border-t border-slate-800 bg-[#0B1120] text-[11px] text-slate-400 tabular-nums">
         <div className="flex items-center gap-2">
           <span>{lineCount} linhas</span>
           <span aria-hidden="true">·</span>

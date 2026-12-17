@@ -1091,7 +1091,17 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip">
+    <div
+      className={
+        route === 'hub' || route === 'extrator-su53'
+          ? 'h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-hidden'
+          : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+            ? 'min-h-screen xl:h-screen xl:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip xl:overflow-hidden'
+            : route === 'links' || route === 'historico'
+              ? 'min-h-screen lg:h-screen lg:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip lg:overflow-hidden'
+              : 'min-h-screen flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip'
+      }
+    >
       {showRouteProgress && (
         <div
           key={`progress-${progressKey}`}
@@ -1101,7 +1111,7 @@ export default function App() {
         />
       )}
       {/* Top Bar Contract: 1 row, 3 zones with segmented pill nav & profile menu */}
-      <header className="md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
+      <header className="shrink-0 md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-4 lg:gap-6">
           {/* Zone 1: Brand logo (kept untouched on the left) */}
           <button
@@ -1337,7 +1347,17 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main
+        className={`flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 ${
+          route === 'hub' || route === 'extrator-su53'
+            ? 'py-4 min-h-0 flex flex-col'
+            : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+              ? 'py-6 xl:py-4 xl:min-h-0 xl:flex xl:flex-col'
+              : route === 'links' || route === 'historico'
+                ? 'py-6 lg:py-4 lg:min-h-0 lg:flex lg:flex-col'
+                : 'py-6'
+        }`}
+      >
         <RouteErrorBoundary resetKey={route}>
           <Suspense
             fallback={
@@ -1348,7 +1368,7 @@ export default function App() {
           >
           {(hasVisitedHub || route === 'hub') && (
             <div
-              className={route === 'hub' ? transitionClass : 'hidden'}
+              className={route === 'hub' ? `${transitionClass} flex-1 min-h-0 flex flex-col` : 'hidden'}
               aria-hidden={route !== 'hub'}
             >
               <HubView
@@ -1366,7 +1386,11 @@ export default function App() {
 
           {(hasVisitedExtrator || route === 'extrator-su53') && (
             <div
-              className={route === 'extrator-su53' ? transitionClass : 'hidden'}
+              className={
+                route === 'extrator-su53'
+                  ? `${transitionClass} flex-1 min-h-0 flex flex-col`
+                  : 'hidden'
+              }
               aria-hidden={route !== 'extrator-su53'}
             >
               <ExtratorSu53View
@@ -1382,7 +1406,16 @@ export default function App() {
           )}
 
           {route !== 'extrator-su53' && route !== 'hub' && (
-          <div key={route} className={transitionClass}>
+          <div
+            key={route}
+            className={
+              route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+                ? `${transitionClass} xl:flex-1 xl:min-h-0 xl:flex xl:flex-col`
+                : route === 'links' || route === 'historico'
+                  ? `${transitionClass} lg:flex-1 lg:min-h-0 lg:flex lg:flex-col`
+                  : transitionClass
+            }
+          >
 
             {route === 'arm-grc' && (
               <ArmGrcView

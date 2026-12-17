@@ -433,14 +433,11 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
   const isCurrentFavorite = favoriteSet.has(activeCustom ? activeCustom.id : activeBuiltIn!.id);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:flex-1 xl:min-h-0">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] xl:shrink-0">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            BasisNote / Logs Gerais / {activeTitle}
-          </p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             Logs Gerais
           </h1>
         </div>
@@ -501,9 +498,9 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Left: Template selection & dynamic parameters */}
-        <div className="xl:col-span-5 space-y-5">
+        <div className="xl:col-span-5 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
           <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             {/* Search filter */}
             <div>
@@ -867,7 +864,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
         </div>
 
         {/* Right: Placeholder alert + Dark Log Console */}
-        <div className="xl:col-span-7 space-y-3">
+        <div className="xl:col-span-7 space-y-3 xl:space-y-0 xl:flex xl:flex-col xl:gap-3 xl:min-h-0 xl:h-full xl:pb-1">
           <PlaceholderWarningBanner check={placeholderCheck} />
 
           <LogConsole
@@ -878,6 +875,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
             onCopy={handleCopyConsole}
             highlightPlaceholders
             signatureToIgnore={signature}
+            fillHeight
           />
         </div>
       </div>

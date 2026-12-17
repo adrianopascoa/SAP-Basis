@@ -155,11 +155,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+    <div className="space-y-5 lg:space-y-0 lg:flex lg:flex-col lg:gap-4 lg:flex-1 lg:min-h-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] lg:shrink-0">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Histórico de Logs</p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             Histórico de Logs Gerados
           </h1>
         </div>
@@ -233,7 +232,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+      <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:shrink-0">
         <div className="relative flex-1 min-w-[240px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -283,9 +282,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-6 bg-white border border-[#CBD5E1] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:pb-1">
+          <div className="lg:col-span-6 bg-white border border-[#CBD5E1] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:flex lg:flex-col lg:min-h-0 lg:h-full">
+            <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between gap-2 lg:shrink-0">
               <span className="text-xs font-semibold text-slate-700 tabular-nums">
                 Registros ({filtered.length})
               </span>
@@ -293,7 +292,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 Armazenados: {entries.length}/{MAX_HISTORY_ENTRIES}
               </span>
             </div>
-            <div className="divide-y divide-[#E0E4EC] max-h-[480px] overflow-auto">
+            <div className="divide-y divide-[#E0E4EC] max-h-[480px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
               {paginatedEntries.map((entry) => {
                 const isActive = activeEntry?.id === entry.id;
                 return (
@@ -357,7 +356,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               })}
             </div>
             {totalPages > 1 && (
-              <div className="px-4 py-2.5 border-t border-[#E0E4EC] bg-[#F8FAFC] flex items-center justify-between gap-3">
+              <div className="px-4 py-2.5 border-t border-[#E0E4EC] bg-[#F8FAFC] flex items-center justify-between gap-3 lg:shrink-0">
                 <span className="text-xs text-slate-600 tabular-nums">
                   Página {currentPage} de {totalPages}
                 </span>
@@ -385,10 +384,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             )}
           </div>
 
-          <div className="lg:col-span-6 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden">
+          <div className="lg:col-span-6 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden lg:flex lg:flex-col lg:min-h-0 lg:h-full">
             {activeEntry && (
               <>
-                <div className="px-4 py-3 border-b border-slate-800 bg-[#0B1120] flex items-center justify-between gap-3">
+                <div className="px-4 py-3 border-b border-slate-800 bg-[#0B1120] flex items-center justify-between gap-3 lg:shrink-0">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-200 truncate">
                       {activeEntry.moduleLabel} — {activeEntry.actionLabel}
@@ -416,7 +415,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     </button>
                   </div>
                 </div>
-                <pre className="p-4 text-[12.5px] font-mono leading-[1.6] text-slate-100 whitespace-pre-wrap break-words max-h-[440px] overflow-auto">
+                <pre className="p-4 text-[12.5px] font-mono leading-[1.6] text-slate-100 whitespace-pre-wrap break-words max-h-[440px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
                   {activeEntry.content}
                 </pre>
               </>

@@ -130,7 +130,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
   };
 
   return (
-    <div className="border-b border-[#E0E4EC] bg-[#F8FAFC] p-4 space-y-4">
+    <div className="shrink-0 max-h-[42vh] overflow-y-auto border-b border-[#E0E4EC] bg-[#F8FAFC] p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Bell className="w-4 h-4 text-[#0F62FE]" />

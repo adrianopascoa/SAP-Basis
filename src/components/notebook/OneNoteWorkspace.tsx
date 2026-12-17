@@ -6231,8 +6231,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         isFullPageMode
           ? 'fixed inset-0 z-50 bg-white dark:bg-[#111927] flex flex-col overflow-hidden'
           : isDockedMode
-          ? 'max-w-[780px] mx-auto bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
-          : 'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
+          ? 'flex-1 min-h-0 w-full max-w-[780px] mx-auto flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
+          : 'flex-1 min-h-0 w-full flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
       }
     >
       {isFullPageMode && (
@@ -6454,7 +6454,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       )}
 
       {activeRibbon === 'arquivo' ? (
-        <div key="arquivo-backstage" className="nb-backstage-enter">
+        <div key="arquivo-backstage" className="nb-backstage-enter flex-1 min-h-0 overflow-y-auto rounded-b-[7px]">
           <React.Suspense
             fallback={
               <div className="min-h-[420px] flex items-center justify-center bg-[#F8FAFC] dark:bg-[#111927] text-xs text-slate-500 dark:text-slate-400">
@@ -6486,7 +6486,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         </div>
       ) : !isLoaded ? (
         <div
-          className="min-h-[460px] bg-white dark:bg-[#111927] flex flex-col"
+          className="flex-1 min-h-0 bg-white dark:bg-[#111927] flex flex-col overflow-hidden rounded-b-[7px]"
           aria-busy="true"
           aria-label="Carregando anotações do BasisNote"
         >
@@ -6512,7 +6512,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           </div>
         </div>
       ) : !activeNotebook || !activeTab || !activePage ? (
-        <div className="p-8 min-h-[420px] bg-[#F8FAFC] dark:bg-[#111927] flex items-center justify-center">
+        <div className="p-8 flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] dark:bg-[#111927] flex items-center justify-center rounded-b-[7px]">
           <div className="w-full max-w-lg bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-sm p-6 space-y-5">
             <div className="text-center space-y-2">
               <div className="w-11 h-11 rounded-lg bg-[#003865] dark:bg-[#0F62FE] text-white inline-flex items-center justify-center mx-auto font-bold text-lg">
@@ -6611,7 +6611,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       {viewPrefs.tabsLayout === 'horizontal' && (
       <div
         ref={tabsBarRef}
-        className="relative z-[1] px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto"
+        className="relative z-[1] shrink-0 px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto"
         style={{ borderBottomColor: activeColor.bg }}
       >
         {activeNotebook.tabs.map((tab) => {
@@ -6793,7 +6793,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       {/* Global Search Drawer */}
       {isGlobalSearchOpen && (
-        <div className="p-3.5 border-b border-[#E0E4EC] bg-[#F8FAFC] space-y-2.5">
+        <div className="shrink-0 p-3.5 border-b border-[#E0E4EC] bg-[#F8FAFC] space-y-2.5">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-3 top-2.5" />
@@ -6896,7 +6896,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       {/* Main Split Area: Left Editor Canvas + Right Pages Panel (OneNote layout) */}
       {isActiveTabLocked ? (
-        <div className="min-h-[420px] bg-[#F8FAFC] flex items-center justify-center p-6">
+        <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] flex items-center justify-center p-6 rounded-b-[7px]">
           <form
             onSubmit={(e) => void handleUnlockTabSubmit(e)}
             className="w-full max-w-sm bg-white border border-[#CBD5E1] rounded-lg shadow-sm p-6 space-y-4 text-center"
@@ -6937,15 +6937,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         </div>
       ) : (
       <div
-        className={`relative z-0 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-[#002849] dark:divide-[#CBD5E1] ${
-          isFullPageMode ? 'flex-1 min-h-0 overflow-hidden' : 'min-h-[540px] rounded-b-[7px] overflow-hidden'
+        className={`relative z-0 flex-1 min-h-0 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-[#002849] dark:divide-[#CBD5E1] overflow-hidden ${
+          isFullPageMode ? '' : 'rounded-b-[7px]'
         }`}
       >
         {/* Optional Vertical Tabs Column ("Guias Layout -> Guias Verticais") */}
         {viewPrefs.tabsLayout === 'vertical' && (
           <aside
             aria-label="Seções verticais"
-            className="w-full lg:w-52 shrink-0 bg-[#003865] dark:bg-[#E8EEF5] p-2.5 flex flex-col gap-1.5 overflow-y-auto"
+            className="w-full lg:w-52 shrink-0 max-h-36 lg:max-h-none min-h-0 bg-[#003865] dark:bg-[#E8EEF5] p-2.5 flex flex-col gap-1.5 overflow-y-auto overscroll-contain"
           >
             <div className="flex items-center justify-between px-1 pb-1 border-b border-white/15 dark:border-[#CBD5E1]">
               <span className="text-[11px] font-bold uppercase tracking-wide text-white/75 dark:text-slate-600">
@@ -7060,7 +7060,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         {/* Left/Center: Page Canvas */}
         <div
           ref={canvasScrollRef}
-          className="flex-1 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto"
+          className="flex-1 min-h-0 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto overscroll-contain"
           style={{
             backgroundColor: activePageSurfaceBg,
           }}
@@ -7087,7 +7087,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 canvasY: pt.y,
               });
             }}
-            className={`relative p-6 flex-1 flex flex-col gap-4 ${
+            className={`relative p-6 min-h-full shrink-0 flex flex-col gap-4 ${
               activePaperConfig?.maxWidthPx ? 'mx-auto w-full' : ''
             } ${marqueeBox ? 'cursor-crosshair select-none' : ''}`}
             style={{
@@ -7760,11 +7760,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         <aside
           aria-label="Páginas da aba"
           style={{ '--nb-panel-w': `${pagesPanelWidth}px` } as React.CSSProperties}
-          className={`relative w-full lg:w-[var(--nb-panel-w)] shrink-0 flex flex-col bg-[#003865] dark:bg-[#EEF2F7] min-w-0 ${
+          className={`relative w-full lg:w-[var(--nb-panel-w)] shrink-0 min-h-0 max-h-[220px] lg:max-h-none flex flex-col bg-[#003865] dark:bg-[#EEF2F7] min-w-0 ${
             panelResizeDrag ? '' : 'transition-[width] duration-150'
           }`}
         >
-          <div className="p-3 border-b border-white/20 dark:border-[#CBD5E1] bg-[#003865] dark:bg-[#E4EBF4] space-y-2">
+          <div className="shrink-0 p-3 border-b border-white/20 dark:border-[#CBD5E1] bg-[#003865] dark:bg-[#E4EBF4] space-y-2">
             <button
               type="button"
               data-list-row-btn="true"
@@ -7794,7 +7794,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               setNoteContextMenu(null);
               setPagesAreaContextMenu({ top: e.clientY, left: e.clientX });
             }}
-            className="flex-1 overflow-y-auto max-h-[520px] divide-y divide-white/12 dark:divide-[#CBD5E1] bg-[#003865] dark:bg-[#EEF2F7]"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-white/12 dark:divide-[#CBD5E1] bg-[#003865] dark:bg-[#EEF2F7]"
           >
             {sortedPages.map((pg) => {
               const isActive = pg.id === activePage.id;

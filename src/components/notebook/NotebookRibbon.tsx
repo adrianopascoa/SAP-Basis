@@ -13,6 +13,7 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Cloud,
   CloudOff,
@@ -472,6 +473,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   const navRef = useRef<HTMLElement>(null);
   const tabBtnRefs = useRef<Partial<Record<RibbonSection, HTMLButtonElement | null>>>({});
   const prevRibbonRef = useRef<RibbonSection>(activeRibbon);
+  const [isRibbonExpanded, setIsRibbonExpanded] = useState(false);
   const [ribbonDirection, setRibbonDirection] = useState<'none' | 'forward' | 'backward'>('none');
   const [navIndicator, setNavIndicator] = useState<{ left: number; width: number; ready: boolean }>({
     left: 0,
@@ -485,6 +487,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   const spreadsheetInputRef = useRef<HTMLInputElement>(null);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
 
+  const isRow2Visible = isRibbonExpanded && activeRibbon !== 'arquivo';
+  const showActiveTabHighlight = activeRibbon === 'arquivo' || isRibbonExpanded;
+
   if (prevRibbonRef.current !== activeRibbon) {
     const order: RibbonSection[] = [
       'arquivo',
@@ -497,7 +502,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     const prevIdx = order.indexOf(prevRibbonRef.current);
     const nextIdx = order.indexOf(activeRibbon);
     prevRibbonRef.current = activeRibbon;
-    const nextDir = nextIdx > prevIdx ? 'forward' : nextIdx < prevIdx ? 'backward' : 'none';
+    const nextDir = !isRibbonExpanded
+      ? 'none'
+      : nextIdx > prevIdx
+        ? 'forward'
+        : nextIdx < prevIdx
+          ? 'backward'
+          : 'none';
     if (nextDir !== ribbonDirection) {
       setRibbonDirection(nextDir);
     }
@@ -523,14 +534,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     const activeBtn = tabBtnRefs.current[activeRibbon];
     if (activeBtn) ro.observe(activeBtn);
     return () => ro.disconnect();
-  }, [activeRibbon]);
+  }, [activeRibbon, isRibbonExpanded]);
 
   useEffect(() => {
     setTitleDraft(notebookTitle);
   }, [notebookTitle]);
 
   useEffect(() => {
-    if (!openMenu && !notebookMenuAnchor) return;
+    if (!openMenu && !notebookMenuAnchor && !isRibbonExpanded) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       const inRibbon = ribbonRef.current?.contains(target);
@@ -540,6 +551,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         setNotebookMenuAnchor(null);
         setConfirmDeleteNotebookId(null);
         setRenamingNotebookId(null);
+        if (!isSymbolModalOpen) {
+          setIsRibbonExpanded(false);
+          setRibbonDirection('none');
+        }
       } else if (openMenu && !inRibbon) {
         setOpenMenu(null);
       } else if (notebookMenuAnchor && !inNbPortal && !notebookBtnRef.current?.contains(target)) {
@@ -550,10 +565,15 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpenMenu(null);
-        setNotebookMenuAnchor(null);
-        setConfirmDeleteNotebookId(null);
-        setRenamingNotebookId(null);
+        if (openMenu || notebookMenuAnchor) {
+          setOpenMenu(null);
+          setNotebookMenuAnchor(null);
+          setConfirmDeleteNotebookId(null);
+          setRenamingNotebookId(null);
+        } else if (isRibbonExpanded && !isSymbolModalOpen) {
+          setIsRibbonExpanded(false);
+          setRibbonDirection('none');
+        }
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -562,7 +582,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [notebookMenuAnchor, openMenu]);
+  }, [notebookMenuAnchor, openMenu, isRibbonExpanded, isSymbolModalOpen]);
 
   const commitNotebookTitle = () => {
     setEditingTitle(false);
@@ -703,7 +723,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
 
       {/* Row 1: Responsive bar — 2 clean sub-rows below xl, single 3-column grid row on xl+ with BasisNote centered */}
       <div
-        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 border-b border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] relative z-20 whitespace-nowrap ${
+        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 bg-white dark:bg-[#161F30] relative z-20 whitespace-nowrap ${
           isFullPageMode ? '' : 'rounded-t-[7px]'
         }`}
       >
@@ -782,7 +802,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             aria-label="Faixa de opções do Bloco de Notas"
             className="relative col-span-3 row-start-2 w-full xl:w-auto xl:flex-1 flex items-center gap-0.5 overflow-x-auto min-w-0 border-t border-slate-100 dark:border-[#233046] xl:border-t-0 py-1.5 xl:py-1"
           >
-            {navIndicator.ready && (
+            {navIndicator.ready && showActiveTabHighlight && (
               <span
                 aria-hidden="true"
                 style={{
@@ -802,7 +822,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 { id: 'exibir', label: 'Exibir' },
               ] as const
             ).map((tab) => {
-              const isActive = activeRibbon === tab.id;
+              const isActive = showActiveTabHighlight && activeRibbon === tab.id;
               return (
                 <button
                   key={tab.id}
@@ -812,9 +832,28 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   type="button"
                   data-list-row-btn="true"
                   aria-current={isActive ? 'page' : undefined}
+                  aria-expanded={
+                    tab.id === 'arquivo'
+                      ? activeRibbon === 'arquivo'
+                      : isRibbonExpanded && activeRibbon === tab.id
+                  }
+                  onMouseDown={keepFocus}
                   onClick={() => {
                     setOpenMenu(null);
+                    setNotebookMenuAnchor(null);
+                    if (tab.id === 'arquivo') {
+                      setIsRibbonExpanded(false);
+                      setRibbonDirection('none');
+                      onSelectRibbon('arquivo');
+                      return;
+                    }
+                    if (isRibbonExpanded && activeRibbon === tab.id) {
+                      setIsRibbonExpanded(false);
+                      setRibbonDirection('none');
+                      return;
+                    }
                     onSelectRibbon(tab.id);
+                    setIsRibbonExpanded(true);
                   }}
                   className={`relative px-2 xl:px-1.5 2xl:px-2.5 py-1 text-xs xl:text-[11px] 2xl:text-xs font-semibold rounded transition-[color,background-color] duration-200 ease-out whitespace-nowrap shrink-0 inline-flex items-center gap-1 !opacity-100 cursor-pointer ${
                     isActive
@@ -1015,7 +1054,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           <button
             type="button"
             data-list-row-btn="true"
-            onClick={onToggleGlobalSearch}
+            onClick={() => {
+              setOpenMenu(null);
+              setIsRibbonExpanded(false);
+              setRibbonDirection('none');
+              onToggleGlobalSearch();
+            }}
             title="Buscar em todas as abas e páginas"
             className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-xs font-medium text-[#003865] dark:text-slate-200 bg-slate-100 dark:bg-[#1E293B] hover:bg-[#EFF5FF] dark:hover:bg-[#233046] hover:opacity-70 active:opacity-50 rounded transition-all cursor-pointer"
           >
@@ -1025,16 +1069,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Active Ribbon Commands (hidden when Arquivo Backstage is open) */}
-      {activeRibbon !== 'arquivo' && (
+      {/* Row 2: Active Ribbon Commands (shown only when a tab is clicked; floats smoothly over the top edge without shifting the note canvas) */}
+      {isRow2Visible && (
       <div
         key={activeRibbon}
-        className={`nb-ribbon-row2 relative z-10 px-3 py-2 flex flex-wrap items-center gap-1.5 min-h-[46px] ${
+        className={`nb-ribbon-row2 absolute left-0 right-0 top-full z-20 px-3 py-2 flex flex-wrap items-center gap-1.5 min-h-[46px] bg-[#F8FAFC] dark:bg-[#0F172A] border-b border-[#CBD5E1] dark:border-[#233046] shadow-[0_10px_24px_-6px_rgba(15,23,42,0.18)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] ${
           ribbonDirection === 'backward'
             ? 'nb-ribbon-switch-backward'
             : ribbonDirection === 'forward'
               ? 'nb-ribbon-switch-forward'
-              : ''
+              : 'nb-backstage-enter'
         }`}
       >
         {activeRibbon === 'inicio' && (
@@ -2816,6 +2860,22 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             </button>
           </>
         )}
+
+        <button
+          type="button"
+          data-list-row-btn="true"
+          onMouseDown={keepFocus}
+          onClick={() => {
+            setOpenMenu(null);
+            setIsRibbonExpanded(false);
+            setRibbonDirection('none');
+          }}
+          title="Recolher faixa de opções (Esc)"
+          aria-label="Recolher faixa de opções"
+          className="ml-auto p-1 rounded text-slate-500 dark:text-slate-400 hover:text-[#003865] dark:hover:text-white hover:bg-[#E2E8F0] dark:hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
+        >
+          <ChevronUp className="w-3.5 h-3.5" />
+        </button>
       </div>
       )}
 

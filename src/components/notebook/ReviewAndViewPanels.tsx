@@ -113,7 +113,7 @@ export const HistorySidePanel: React.FC<HistorySidePanelProps> = ({
   }, [mode, notebook, unlockedTabIds, recentRange, authorQuery, defaultAuthor]);
 
   return (
-    <div className="p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#141D2E] space-y-2.5">
+    <div className="shrink-0 p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#141D2E] space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {mode === 'recent' ? (
@@ -798,7 +798,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
   return (
     <aside
       aria-label="Revisão de Texto"
-      className="w-full lg:w-[320px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#D8DDE6] dark:border-[#2E2E2E] bg-[#FAFAFA] dark:bg-[#191919] text-[#1E293B] dark:text-[#F3F4F6] flex flex-col max-h-[560px] lg:max-h-none min-w-0"
+      className="w-full lg:w-[320px] shrink-0 min-h-0 border-t lg:border-t-0 lg:border-l border-[#D8DDE6] dark:border-[#2E2E2E] bg-[#FAFAFA] dark:bg-[#191919] text-[#1E293B] dark:text-[#F3F4F6] flex flex-col max-h-[560px] lg:max-h-none min-w-0"
     >
       {/* Top OneNote Header: Revisão de Texto + mode chevron + X */}
       <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 shrink-0">
@@ -2007,7 +2007,7 @@ export const LiveCaptionsStrip: React.FC<LiveCaptionsStripProps> = ({
   const fullCaption = `${finalText}${interimText}`.trim();
 
   return (
-    <div className="px-4 py-2.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div className="shrink-0 px-4 py-2.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#0F172A] text-white flex flex-wrap items-center justify-between gap-3 text-xs">
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <span className="inline-flex items-center gap-1.5 font-bold text-[#7CC4FF] shrink-0">
           <Captions className="w-4 h-4" />

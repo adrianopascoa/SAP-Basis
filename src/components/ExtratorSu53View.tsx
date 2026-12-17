@@ -1129,16 +1129,12 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   }, [sessions, showToast]);
 
   return (
-    <div className="space-y-5 su53-scope">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+    <div className="flex flex-col flex-1 min-h-0 gap-4 su53-scope">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Extrator SU53</p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             Consolidador de Logs de Autorização SU53
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            HTML GUI, PDF &amp; Prints de Tela · Auditoria de Objetos Críticos (processamento local)
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1173,48 +1169,50 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         </div>
       </div>
 
-      <UploadQueueSection
-        loadedFiles={loadedFiles}
-        isProcessing={isProcessing}
-        extractionProgress={extractionProgress}
-        onAddFiles={handleAddFiles}
-        onRemoveFile={handleRemoveFile}
-        onClearAll={handleClearAll}
-        onExecute={handleExecute}
-        onCancel={handleCancelExtraction}
-      />
-
-      <div ref={resultsAnchorRef} className="scroll-mt-20">
-        <ResultWorkspace
-          result={extractionResult}
-          criticalItems={criticalItems}
-          selectedUser={selectedUser}
-          selectedObjects={selectedObjects}
-          filterQuery={filterQuery}
-          onlyCritical={onlyCritical}
-          viewMode={viewMode}
-          hasManualEdits={hasManualEdits}
-          undoCount={resultState.past.length}
-          isActive={isActive}
-          onSelectedUserChange={setSelectedUser}
-          onSelectedObjectsChange={setSelectedObjects}
-          onFilterQueryChange={setFilterQuery}
-          onToggleOnlyCritical={() => setOnlyCritical((prev) => !prev)}
-          onViewModeChange={setViewMode}
-          onCopy={handleCopy}
-          onDownload={handleDownload}
-          onExportExcel={handleExportExcel}
-          onSendToBrm={onSendToBrm}
-          onOpenCriticalRules={() => setIsCriticalRulesOpen(true)}
-          onUpdateObjectName={handleUpdateObjectName}
-          onUpdateObjectUsers={handleUpdateObjectUsers}
-          onUpdateFieldName={handleUpdateFieldName}
-          onUpdateFieldValues={handleUpdateFieldValues}
-          onDeleteField={handleDeleteField}
-          onDeleteObject={handleDeleteObject}
-          onApplyConsoleEdit={handleApplyConsoleEdit}
-          onUndo={handleUndoEdit}
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5 pr-1 pb-2">
+        <UploadQueueSection
+          loadedFiles={loadedFiles}
+          isProcessing={isProcessing}
+          extractionProgress={extractionProgress}
+          onAddFiles={handleAddFiles}
+          onRemoveFile={handleRemoveFile}
+          onClearAll={handleClearAll}
+          onExecute={handleExecute}
+          onCancel={handleCancelExtraction}
         />
+
+        <div ref={resultsAnchorRef} className="scroll-mt-2">
+          <ResultWorkspace
+            result={extractionResult}
+            criticalItems={criticalItems}
+            selectedUser={selectedUser}
+            selectedObjects={selectedObjects}
+            filterQuery={filterQuery}
+            onlyCritical={onlyCritical}
+            viewMode={viewMode}
+            hasManualEdits={hasManualEdits}
+            undoCount={resultState.past.length}
+            isActive={isActive}
+            onSelectedUserChange={setSelectedUser}
+            onSelectedObjectsChange={setSelectedObjects}
+            onFilterQueryChange={setFilterQuery}
+            onToggleOnlyCritical={() => setOnlyCritical((prev) => !prev)}
+            onViewModeChange={setViewMode}
+            onCopy={handleCopy}
+            onDownload={handleDownload}
+            onExportExcel={handleExportExcel}
+            onSendToBrm={onSendToBrm}
+            onOpenCriticalRules={() => setIsCriticalRulesOpen(true)}
+            onUpdateObjectName={handleUpdateObjectName}
+            onUpdateObjectUsers={handleUpdateObjectUsers}
+            onUpdateFieldName={handleUpdateFieldName}
+            onUpdateFieldValues={handleUpdateFieldValues}
+            onDeleteField={handleDeleteField}
+            onDeleteObject={handleDeleteObject}
+            onApplyConsoleEdit={handleApplyConsoleEdit}
+            onUndo={handleUndoEdit}
+          />
+        </div>
       </div>
 
       <Suspense fallback={null}>

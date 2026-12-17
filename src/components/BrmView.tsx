@@ -305,14 +305,11 @@ export const BrmView: React.FC<BrmViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:flex-1 xl:min-h-0">
       {/* Sub-header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div className="xl:shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            BasisNote / BRM / {mode === 'legados' ? 'Manutenção de Função Legados' : 'Manutenção de Função'}
-          </p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             {mode === 'legados' ? 'Manutenção de Função — Legados' : 'Manutenção de Função (BRM)'}
           </h1>
         </div>
@@ -360,9 +357,9 @@ export const BrmView: React.FC<BrmViewProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Left: Form fields matching Image 9 */}
-        <div className="xl:col-span-6 space-y-5">
+        <div className="xl:col-span-6 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
           <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
 
             <div>
@@ -614,8 +611,8 @@ export const BrmView: React.FC<BrmViewProps> = ({
         </div>
 
         {/* Right: Action Buttons & Console */}
-        <div className="xl:col-span-6 space-y-5">
-          <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+        <div className="xl:col-span-6 space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:min-h-0 xl:h-full xl:pb-1">
+          <div className="shrink-0 bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             <button
               type="button"
               onClick={() => handleGenerate('tecnico')}
@@ -640,6 +637,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
           <LogConsole
             title="Logs (BRM)"
             actionLabel={lastActionLabel}
+            fillHeight
             value={output}
             onChange={setOutput}
             onCopy={handleCopyConsole}

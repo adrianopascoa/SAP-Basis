@@ -118,19 +118,18 @@ export const LinksView: React.FC<LinksViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+    <div className="space-y-6 max-w-5xl mx-auto w-full lg:space-y-0 lg:flex lg:flex-col lg:gap-4 lg:flex-1 lg:min-h-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] lg:shrink-0">
         <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">BasisNote / Links</p>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
             Links Importantes
           </h1>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0 lg:overflow-hidden">
         {/* Left: Add link */}
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 lg:min-h-0 lg:max-h-full lg:overflow-y-auto lg:overscroll-contain">
           <form
             autoComplete="off"
             onSubmit={handleAdd}
@@ -198,9 +197,9 @@ export const LinksView: React.FC<LinksViewProps> = ({
         </div>
 
         {/* Right: Direct searchable list with 1-click access & inline editing */}
-        <div className="lg:col-span-8">
-          <div className="bg-white border border-[#CBD5E1] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden">
-            <div className="p-5 pb-4 border-b border-[#E0E4EC] space-y-3">
+        <div className="lg:col-span-8 lg:min-h-0 lg:h-full lg:flex lg:flex-col lg:pb-1">
+          <div className="bg-white border border-[#CBD5E1] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden lg:flex lg:flex-col lg:max-h-full lg:min-h-0">
+            <div className="p-5 pb-4 border-b border-[#E0E4EC] space-y-3 lg:shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[#003865]">
@@ -271,7 +270,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
             </div>
 
             {filteredLinks.length === 0 ? (
-              <div className="px-5 py-10 text-center space-y-2">
+              <div className="px-5 py-10 text-center space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
                 <p className="text-sm font-medium text-slate-600">
                   Nenhum link encontrado para este filtro.
                 </p>
@@ -289,7 +288,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-[#E0E4EC]">
+              <div className="divide-y divide-[#E0E4EC] lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
                 {filteredLinks.map((item) => {
                   const isEditing = editingId === item.id;
 
