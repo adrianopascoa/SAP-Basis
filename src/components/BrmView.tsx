@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
+import { AlertTriangle, Briefcase, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
 import { BrmFormState, LogHistoryFormSnapshot } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
@@ -309,8 +309,14 @@ export const BrmView: React.FC<BrmViewProps> = ({
       {/* Sub-header */}
       <div className="xl:shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
-            {mode === 'legados' ? 'Manutenção de Função — Legados' : 'Manutenção de Função (BRM)'}
+          <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <Briefcase
+              className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+              aria-hidden="true"
+            />
+            <span>
+              {mode === 'legados' ? 'Manutenção de Função — Legados' : 'Manutenção de Função (BRM)'}
+            </span>
           </h1>
         </div>
 

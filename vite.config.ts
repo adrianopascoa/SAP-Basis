@@ -67,6 +67,7 @@ export default defineConfig(() => {
             'assets/pdfjs-vendor-*.js',
             'assets/html2canvas-*.js',
             'assets/ExtratorSu53View-*.js',
+            'assets/MonitoramentoGrcView-*.js',
             'assets/su53ImageOcr-*.js',
             'assets/FileBackstageView-*.js',
             'tesseract/**',

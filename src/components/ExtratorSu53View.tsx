@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Clock, SlidersHorizontal } from 'lucide-react';
+import { BookOpen, Clock, FileSearch, SlidersHorizontal } from 'lucide-react';
 import { ResultWorkspace, type Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
 import type { SavedExtractionSession } from './extratorSu53/SessionHistoryModal';
 import { UploadQueueSection } from './extratorSu53/UploadQueueSection';
@@ -1128,8 +1128,12 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
     <div className="flex flex-col flex-1 min-h-0 h-full gap-4 su53-scope">
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
-            Consolidador de Logs de Autorização SU53
+          <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <FileSearch
+              className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Consolidador de Logs de Autorização SU53</span>
           </h1>
         </div>
 

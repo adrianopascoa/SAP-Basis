@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   FileInput,
+  History,
   Search,
   Trash2,
   Upload,
@@ -158,8 +159,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     <div className="space-y-5 lg:space-y-0 lg:flex lg:flex-col lg:gap-4 lg:flex-1 lg:min-h-0">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] lg:shrink-0">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
-            Histórico de Logs Gerados
+          <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <History
+              className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Histórico de Logs Gerados</span>
           </h1>
         </div>
 

@@ -34,6 +34,9 @@ export function prefetchRoute(route: AppRoute): void {
     case 'extrator-su53':
       load(() => import('../components/ExtratorSu53View'));
       break;
+    case 'monitoramento-grc':
+      load(() => import('../components/MonitoramentoGrcView'));
+      break;
     default:
       break;
   }
