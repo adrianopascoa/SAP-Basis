@@ -94,12 +94,6 @@ export function UploadQueueSection({
       aria-labelledby="importacao-heading"
       className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden transition-colors duration-200"
     >
-      {/* Linha superior sutil de acento corporativo */}
-      <div
-        aria-hidden="true"
-        className="h-[3px] w-full bg-gradient-to-r from-[#003865] via-[#0F62FE] to-sky-400"
-      />
-
       <div className="p-6 sm:p-7">
         {/* Cabeçalho da Seção 01 */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
