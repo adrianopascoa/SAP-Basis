@@ -63,7 +63,11 @@ import { HeaderRemindersMenu } from './components/notebook/HeaderRemindersMenu';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import type { Su53ToBrmPayload } from './components/extratorSu53/ResultWorkspace';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import {
+  PWAInstallButton,
+  PWAInstallGuideModal,
+  type PWAInstallGuideMode,
+} from './components/PWAInstallButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { ToastAction, ToastHost, ToastMessage, publishToast } from './components/Toast';
 
@@ -356,6 +360,7 @@ export default function App() {
     fromSnapshot: boolean;
   } | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
+  const [installGuideMode, setInstallGuideMode] = useState<PWAInstallGuideMode | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [hasVisitedHub, setHasVisitedHub] = useState<boolean>(() => route === 'hub');
@@ -552,6 +557,8 @@ export default function App() {
     if (prevRouteRef.current !== route) {
       prevRouteRef.current = route;
       window.scrollTo({ top: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
       setProgressKey((k) => k + 1);
       setShowRouteProgress(true);
     }
@@ -1094,12 +1101,12 @@ export default function App() {
     <div
       className={
         route === 'hub' || route === 'extrator-su53'
-          ? 'h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-hidden'
+          ? 'fixed inset-0 flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-hidden'
           : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
-            ? 'min-h-screen xl:h-screen xl:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip xl:overflow-hidden'
+            ? 'min-h-screen xl:h-screen xl:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-x-clip xl:overflow-hidden'
             : route === 'links' || route === 'historico'
-              ? 'min-h-screen lg:h-screen lg:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip lg:overflow-hidden'
-              : 'min-h-screen flex flex-col bg-[#F4F6F9] text-[#1E293B] overflow-x-clip'
+              ? 'min-h-screen lg:h-screen lg:supports-[height:100dvh]:h-dvh flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-x-clip lg:overflow-hidden'
+              : 'min-h-screen flex flex-col bg-[#F4F6F9] dark:bg-[#090E17] text-[#1E293B] dark:text-[#F1F5F9] overflow-x-clip'
       }
     >
       {showRouteProgress && (
@@ -1225,8 +1232,6 @@ export default function App() {
               }}
             />
 
-            <PWAInstallButton />
-
             <div ref={profileMenuRef} className="relative">
               <button
                 id="header-profile-menu-btn"
@@ -1278,6 +1283,15 @@ export default function App() {
                       <Mail className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
                       <span>Assinatura E-mail</span>
                     </button>
+
+                    <PWAInstallButton
+                      variant="menuItem"
+                      onAction={() => setIsProfileMenuOpen(false)}
+                      onOpenInstallGuide={(mode) => {
+                        setIsProfileMenuOpen(false);
+                        setInstallGuideMode(mode);
+                      }}
+                    />
 
                     <div className="px-3.5 py-2 flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[#1E293B]">
@@ -1349,13 +1363,15 @@ export default function App() {
       {/* Main Content */}
       <main
         className={`flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 ${
-          route === 'hub' || route === 'extrator-su53'
-            ? 'py-4 min-h-0 flex flex-col'
-            : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
-              ? 'py-6 xl:py-4 xl:min-h-0 xl:flex xl:flex-col'
-              : route === 'links' || route === 'historico'
-                ? 'py-6 lg:py-4 lg:min-h-0 lg:flex lg:flex-col'
-                : 'py-6'
+          route === 'extrator-su53'
+            ? 'pt-4 pb-0 min-h-0 flex flex-col overflow-hidden'
+            : route === 'hub'
+              ? 'py-4 min-h-0 flex flex-col overflow-hidden'
+              : route === 'arm-grc' || route === 'brm-manutencao' || route === 'logs-gerais'
+                ? 'py-6 xl:py-4 xl:min-h-0 xl:flex xl:flex-col'
+                : route === 'links' || route === 'historico'
+                  ? 'py-6 lg:py-4 lg:min-h-0 lg:flex lg:flex-col'
+                  : 'py-6'
         }`}
       >
         <RouteErrorBoundary resetKey={route}>
@@ -1388,7 +1404,7 @@ export default function App() {
             <div
               className={
                 route === 'extrator-su53'
-                  ? `${transitionClass} flex-1 min-h-0 flex flex-col`
+                  ? `${transitionClass} flex-1 min-h-0 h-full flex flex-col`
                   : 'hidden'
               }
               aria-hidden={route !== 'extrator-su53'}
@@ -1499,6 +1515,12 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      <PWAInstallGuideModal
+        isOpen={installGuideMode !== null}
+        mode={installGuideMode || 'browser'}
+        onClose={() => setInstallGuideMode(null)}
+      />
 
       <GlobalSearchModal
         isOpen={isGlobalSearchOpen}

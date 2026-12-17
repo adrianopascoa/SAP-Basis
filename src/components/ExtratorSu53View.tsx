@@ -179,6 +179,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   const [criticalItems, setCriticalItems] = useState<string[]>(() => loadCriticalItems());
   const [sessions, setSessions] = useState<SavedExtractionSession[]>([]);
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const resultsAnchorRef = useRef<HTMLDivElement>(null);
   const extractionAbortRef = useRef<AbortController | null>(null);
   const loadedFilesRef = useRef<LoadedFile[]>([]);
@@ -520,13 +521,6 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         const msgLote =
           filesToProcess.length > 1 ? ` a partir de ${filesToProcess.length} arquivos` : '';
         showToast(`${result.metadata.objectCount} objeto(s) consolidado(s)${msgLote}.`);
-
-        window.requestAnimationFrame(() => {
-          resultsAnchorRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start',
-          });
-        });
       } catch (err) {
         const isAbort =
           controller.signal.aborted ||
@@ -1084,10 +1078,12 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
       setIsHistoryOpen(false);
       showToast('Sessão restaurada com sucesso.');
       window.requestAnimationFrame(() => {
-        resultsAnchorRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        const container = scrollContainerRef.current;
+        const anchor = resultsAnchorRef.current;
+        if (container && anchor) {
+          const targetTop = Math.max(0, anchor.offsetTop - container.offsetTop - 8);
+          container.scrollTo({ top: targetTop, behavior: 'smooth' });
+        }
       });
     },
     [criticalItems, showToast]
@@ -1129,7 +1125,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   }, [sessions, showToast]);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-4 su53-scope">
+    <div className="flex flex-col flex-1 min-h-0 h-full gap-4 su53-scope">
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
@@ -1169,9 +1165,13 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5 pr-1 pb-2">
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5 pr-1 pb-4"
+      >
         <UploadQueueSection
           loadedFiles={loadedFiles}
+          hasResult={Boolean(extractionResult)}
           isProcessing={isProcessing}
           extractionProgress={extractionProgress}
           onAddFiles={handleAddFiles}

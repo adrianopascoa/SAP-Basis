@@ -16,6 +16,7 @@ import { formatBytes } from '../../utils/su53Parser';
 
 interface UploadQueueSectionProps {
   loadedFiles: LoadedFile[];
+  hasResult?: boolean;
   isProcessing: boolean;
   extractionProgress?: BatchProgressState | null;
   onAddFiles: (files: FileList | File[]) => void;
@@ -27,6 +28,7 @@ interface UploadQueueSectionProps {
 
 export function UploadQueueSection({
   loadedFiles,
+  hasResult = false,
   isProcessing,
   extractionProgress,
   onAddFiles,
@@ -157,6 +159,7 @@ export function UploadQueueSection({
             accept=".html,.htm,.pdf,application/pdf,image/png,image/jpeg,image/webp,image/bmp,image/gif"
             multiple
             className="hidden"
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => {
               if (e.target.files && e.target.files.length > 0) {
                 onAddFiles(e.target.files);
@@ -198,80 +201,83 @@ export function UploadQueueSection({
           </div>
         </div>
 
-        {/* Fila de arquivos carregados */}
-        {loadedFiles.length > 0 && (
-          <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-lg bg-sap-50 dark:bg-sky-950/60 border border-sap-100 dark:border-sky-800/60 flex items-center justify-center text-sap-600 dark:text-sky-400 shrink-0">
-                  <Layers className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {loadedFiles.length === 1
-                      ? loadedFiles[0].name
-                      : `${loadedFiles.length} arquivos na fila para consolidação`}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
-                    {summaryParts.join(' · ')}
-                  </p>
-                </div>
+        {/* Fila de arquivos carregados (sempre visível) */}
+        <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-sap-50 dark:bg-sky-950/60 border border-sap-100 dark:border-sky-800/60 flex items-center justify-center text-sap-600 dark:text-sky-400 shrink-0">
+                <Layers className="w-5 h-5" aria-hidden="true" />
               </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={openFilePicker}
-                  disabled={isProcessing}
-                  className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
-                >
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                  <span>Adicionar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onClearAll}
-                  disabled={isProcessing}
-                  className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-50 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                >
-                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Limpar</span>
-                </button>
-                {isProcessing && onCancel && (
-                  <button
-                    type="button"
-                    onClick={onCancel}
-                    className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-900/70 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                  >
-                    <X className="w-4 h-4" aria-hidden="true" />
-                    <span>Cancelar</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onExecute}
-                  disabled={isProcessing}
-                  className="min-h-[40px] px-5 py-2 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg shadow-xs transition-colors duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F62FE] dark:focus-visible:ring-offset-[#111927]"
-                >
-                  {isProcessing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                  )}
-                  <span>
-                    {isProcessing
-                      ? extractionProgress
-                        ? `Processando ${extractionProgress.currentFileIndex}/${extractionProgress.totalFiles}...`
-                        : imageCount > 0 || pdfCount > 0
-                        ? 'Extraindo localmente...'
-                        : 'Processando...'
-                      : loadedFiles.length > 1
-                      ? 'Consolidar Lote'
-                      : 'Executar Extração'}
-                  </span>
-                </button>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {loadedFiles.length === 0
+                    ? 'Nenhum arquivo selecionado na fila'
+                    : loadedFiles.length === 1
+                    ? loadedFiles[0].name
+                    : `${loadedFiles.length} arquivos na fila para consolidação`}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
+                  {loadedFiles.length === 0
+                    ? '0 B no total · Selecione HTML, imagem ou PDF'
+                    : summaryParts.join(' · ')}
+                </p>
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={openFilePicker}
+                disabled={isProcessing}
+                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Adicionar</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClearAll}
+                disabled={isProcessing || (loadedFiles.length === 0 && !hasResult)}
+                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-200 dark:border-slate-700 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                <span>Limpar</span>
+              </button>
+              {isProcessing && onCancel && (
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-red-600 dark:text-red-400 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/50 border border-red-200 dark:border-red-900/70 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                  <span>Cancelar</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onExecute}
+                disabled={isProcessing || loadedFiles.length === 0}
+                className="min-h-[40px] px-5 py-2 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg shadow-xs transition-colors duration-150 inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#0F62FE] dark:focus-visible:ring-offset-[#111927] cursor-pointer"
+              >
+                {isProcessing ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                )}
+                <span>
+                  {isProcessing
+                    ? extractionProgress
+                      ? `Processando ${extractionProgress.currentFileIndex}/${extractionProgress.totalFiles}...`
+                      : imageCount > 0 || pdfCount > 0
+                      ? 'Extraindo localmente...'
+                      : 'Processando...'
+                    : loadedFiles.length > 1
+                    ? 'Consolidar Lote'
+                    : 'Executar Extração'}
+                </span>
+              </button>
+            </div>
+          </div>
 
             {isProcessing && extractionProgress && (
               <div
@@ -333,52 +339,53 @@ export function UploadQueueSection({
             )}
 
             {/* Grade compacta de arquivos na fila */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto pr-1">
-              {loadedFiles.map((file) => (
-                <div
-                  key={file.id}
-                  className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#141d2e] border border-[#CBD5E1] dark:border-[#233046] px-3 py-2.5 rounded-lg text-xs text-slate-700 dark:text-slate-200"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {file.kind === 'image' && file.previewUrl ? (
-                      <img
-                        src={file.previewUrl}
-                        alt={`Pré-visualização de ${file.name}`}
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="w-8 h-8 rounded-md object-cover border border-slate-300 dark:border-slate-600 shrink-0 bg-white dark:bg-slate-900"
-                      />
-                    ) : file.kind === 'image' ? (
-                      <ImageIcon className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
-                    ) : file.kind === 'pdf' ? (
-                      <FileText className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <FileCode2 className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
-                    )}
-                    <div className="min-w-0">
-                      <span className="font-medium truncate block text-slate-800 dark:text-slate-100" title={file.name}>
-                        {file.name}
-                      </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                        {file.kind === 'image' ? 'Imagem' : file.kind === 'pdf' ? 'PDF' : 'HTML'} ·{' '}
-                        {formatBytes(file.size, 1)}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveFile(file.id)}
-                    disabled={isProcessing}
-                    aria-label={`Remover ${file.name} da fila`}
-                    className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-40 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            {loadedFiles.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-52 overflow-y-auto pr-1">
+                {loadedFiles.map((file) => (
+                  <div
+                    key={file.id}
+                    className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#141d2e] border border-[#CBD5E1] dark:border-[#233046] px-3 py-2.5 rounded-lg text-xs text-slate-700 dark:text-slate-200"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {file.kind === 'image' && file.previewUrl ? (
+                        <img
+                          src={file.previewUrl}
+                          alt={`Pré-visualização de ${file.name}`}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-8 h-8 rounded-md object-cover border border-slate-300 dark:border-slate-600 shrink-0 bg-white dark:bg-slate-900"
+                        />
+                      ) : file.kind === 'image' ? (
+                        <ImageIcon className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                      ) : file.kind === 'pdf' ? (
+                        <FileText className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <FileCode2 className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0">
+                        <span className="font-medium truncate block text-slate-800 dark:text-slate-100" title={file.name}>
+                          {file.name}
+                        </span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                          {file.kind === 'image' ? 'Imagem' : file.kind === 'pdf' ? 'PDF' : 'HTML'} ·{' '}
+                          {formatBytes(file.size, 1)}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveFile(file.id)}
+                      disabled={isProcessing}
+                      aria-label={`Remover ${file.name} da fila`}
+                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-40 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+        </div>
       </div>
     </section>
   );
