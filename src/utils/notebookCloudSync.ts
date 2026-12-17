@@ -203,6 +203,7 @@ export interface CloudSyncDiagnostics {
   code?: string;
   message: string;
   userActionHint: string;
+  technicalDetail?: string;
   heavyItems?: CloudWorkspaceHeavyItem[];
 }
 
@@ -664,6 +665,15 @@ export function classifySupabaseSyncError(
     msg.includes('enotfound')
   ) {
     const isPaused = parsed.status === 540 || msg.includes('project is paused');
+    const isTimeout =
+      parsed.name === 'AbortError' || msg.includes('timeout') || msg.includes('aborted');
+    const technicalDetail = isTimeout
+      ? 'Tempo limite de conexão excedido (25s).'
+      : parsed.status
+        ? `HTTP ${parsed.status}${rawMsg ? ` — ${rawMsg.slice(0, 120)}` : ''}`
+        : rawMsg
+          ? rawMsg.slice(0, 140)
+          : undefined;
     return {
       kind: 'network',
       code: code || (parsed.status ? String(parsed.status) : undefined),
@@ -672,7 +682,8 @@ export function classifySupabaseSyncError(
         : `Não foi possível conectar ao servidor Supabase${hostSuffix}.`,
       userActionHint: isPaused
         ? 'Acesse o painel do Supabase e clique em "Restore project" para reativar a sincronização na nuvem.'
-        : 'Verifique se o projeto Supabase está ativo (não pausado), se a URL na Vercel está correta e se a rede/VPN/firewall libera acesso.',
+        : 'Verifique se a rede/VPN/firewall corporativo ou bloqueadores do navegador permitem conexões para *.supabase.co e clique em "Sincronizar agora".',
+      technicalDetail,
     };
   }
 
@@ -1171,19 +1182,20 @@ export async function saveNotebookWorkspaceToCloud(
 
     let lastAttemptedPayload = workspace;
     let lastAttemptedBytes = payloadBytes;
-    const skipHeavyFullAttempt =
-      rejectedPayloadBytesThreshold !== null && payloadBytes >= rejectedPayloadBytesThreshold;
+    const shouldPreOptimize =
+      (rejectedPayloadBytesThreshold !== null && payloadBytes >= rejectedPayloadBytesThreshold) ||
+      payloadBytes > 2_000_000;
 
     let result: { savedUpdatedAt?: string; error?: unknown };
 
-    if (skipHeavyFullAttempt) {
-      const noVersionsWs = buildCloudWorkspacePayload(workspace, 'no-versions');
-      const optimizedWs = await optimizeWorkspaceImagesForCloud(noVersionsWs, {
+    if (shouldPreOptimize) {
+      const compactWs = buildCloudWorkspacePayload(workspace, 'compact-versions');
+      const optimizedWs = await optimizeWorkspaceImagesForCloud(compactWs, {
         maxWidth: 1150,
         quality: 0.74,
       });
       const optimizedBytes = estimateWorkspacePayloadBytes(optimizedWs);
-      if (optimizedBytes < payloadBytes - 2048) {
+      if (optimizedBytes <= Math.min(payloadBytes - 25_000, payloadBytes * 0.85)) {
         lastAttemptedPayload = optimizedWs;
         lastAttemptedBytes = optimizedBytes;
       }
@@ -1198,49 +1210,42 @@ export async function saveNotebookWorkspaceToCloud(
         firstDiag.kind === 'payload_too_large' ||
         (firstDiag.kind === 'network' && lastAttemptedBytes > 150_000);
 
+      const isMeaningfullySmaller = (nextBytes: number, baseBytes: number) =>
+        nextBytes <= Math.min(baseBytes - 25_000, baseBytes * 0.85);
+
       if (shouldTryCompact) {
-        const compactPayload = buildCloudWorkspacePayload(workspace, 'compact-versions');
-        const compactBytes = estimateWorkspacePayloadBytes(compactPayload);
-        if (compactBytes <= lastAttemptedBytes - 2048) {
-          lastAttemptedPayload = compactPayload;
-          lastAttemptedBytes = compactBytes;
-          result = await attemptSave(compactPayload);
+        const noVersionsPayload = buildCloudWorkspacePayload(workspace, 'no-versions');
+        const noVersionsBytes = estimateWorkspacePayloadBytes(noVersionsPayload);
+        if (isMeaningfullySmaller(noVersionsBytes, lastAttemptedBytes)) {
+          lastAttemptedPayload = noVersionsPayload;
+          lastAttemptedBytes = noVersionsBytes;
+          result = await attemptSave(noVersionsPayload);
         }
 
         if (result.error) {
           const nextKind = classifySupabaseSyncError(result.error).kind;
           if (nextKind === 'payload_too_large' || nextKind === 'network') {
-            const noVersionsPayload = buildCloudWorkspacePayload(workspace, 'no-versions');
-            const noVersionsBytes = estimateWorkspacePayloadBytes(noVersionsPayload);
-            if (noVersionsBytes <= lastAttemptedBytes - 2048) {
-              lastAttemptedPayload = noVersionsPayload;
-              lastAttemptedBytes = noVersionsBytes;
-              result = await attemptSave(noVersionsPayload);
+            const optPass1 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
+              maxWidth: 1150,
+              quality: 0.74,
+            });
+            const optPass1Bytes = estimateWorkspacePayloadBytes(optPass1);
+            if (optPass1Bytes <= lastAttemptedBytes - 16_384) {
+              lastAttemptedPayload = optPass1;
+              lastAttemptedBytes = optPass1Bytes;
+              result = await attemptSave(optPass1);
             }
 
-            if (result.error) {
-              const optPass1 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
-                maxWidth: 1150,
-                quality: 0.74,
+            if (result.error && lastAttemptedBytes > 750_000) {
+              const optPass2 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
+                maxWidth: 860,
+                quality: 0.58,
               });
-              const optPass1Bytes = estimateWorkspacePayloadBytes(optPass1);
-              if (optPass1Bytes <= lastAttemptedBytes - 2048) {
-                lastAttemptedPayload = optPass1;
-                lastAttemptedBytes = optPass1Bytes;
-                result = await attemptSave(optPass1);
-              }
-
-              if (result.error && lastAttemptedBytes > 750_000) {
-                const optPass2 = await optimizeWorkspaceImagesForCloud(noVersionsPayload, {
-                  maxWidth: 860,
-                  quality: 0.58,
-                });
-                const optPass2Bytes = estimateWorkspacePayloadBytes(optPass2);
-                if (optPass2Bytes <= lastAttemptedBytes - 2048) {
-                  lastAttemptedPayload = optPass2;
-                  lastAttemptedBytes = optPass2Bytes;
-                  result = await attemptSave(optPass2);
-                }
+              const optPass2Bytes = estimateWorkspacePayloadBytes(optPass2);
+              if (optPass2Bytes <= lastAttemptedBytes - 16_384) {
+                lastAttemptedPayload = optPass2;
+                lastAttemptedBytes = optPass2Bytes;
+                result = await attemptSave(optPass2);
               }
             }
           }

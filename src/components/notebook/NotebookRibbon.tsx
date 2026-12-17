@@ -987,6 +987,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                         <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-300/90 whitespace-normal break-words [overflow-wrap:anywhere]">
                           {cloudError.userActionHint}
                         </p>
+                        {cloudError.technicalDetail && (
+                          <p className="text-[10px] leading-snug font-mono text-amber-800/75 dark:text-amber-300/75 whitespace-normal break-words [overflow-wrap:anywhere]">
+                            Detalhe: {cloudError.technicalDetail}
+                          </p>
+                        )}
                         {cloudError.heavyItems && cloudError.heavyItems.length > 0 && (
                           <div className="pt-1 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
                             <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900/90 dark:text-amber-200/90">
