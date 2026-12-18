@@ -112,7 +112,7 @@ const ResultConsoleView = memo(function ResultConsoleView({
         }
       }}
       title="Clique para editar o texto no console"
-      className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-transparent text-slate-100 font-mono text-xs sm:text-sm leading-relaxed whitespace-pre-wrap cursor-text"
+      className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-transparent text-slate-100 font-mono text-xs sm:text-sm leading-relaxed whitespace-pre-wrap cursor-text selection:bg-[#0F62FE] selection:text-white"
     >
       {filteredObjects.map((obj, idx) => (
         <span key={obj.name}>
@@ -1438,7 +1438,7 @@ export function ResultWorkspace({
                   }}
                   spellCheck={false}
                   aria-label="Editor de texto do log consolidado no modo console"
-                  className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-[#0B1120] text-slate-100 font-mono text-xs sm:text-sm leading-relaxed p-3.5 rounded-lg border border-[#1E293B] focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20 resize-y"
+                  className="w-full min-h-[24rem] max-h-[38rem] overflow-auto bg-[#0B1120] text-slate-100 font-mono text-xs sm:text-sm leading-relaxed p-3.5 rounded-lg border border-[#1E293B] focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20 resize-y selection:bg-[#0F62FE] selection:text-white"
                 />
               </>
             ) : (
