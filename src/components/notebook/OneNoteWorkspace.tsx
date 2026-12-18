@@ -42,8 +42,10 @@ import type {
 } from '../../types/notebook';
 import {
   computeGroupDragDelta,
+  materializePastedCanvasItems,
   normalizeMarqueeRect,
   rectsIntersect,
+  type CanvasClipboardSnapshot,
   type MarqueeBox,
 } from '../../utils/notebookCanvasSelection';
 import {
@@ -146,7 +148,7 @@ import {
   type PageUndoHistoryBucket,
   type PageUndoSnapshot,
 } from '../../utils/notebookUndo';
-import { copyTextToClipboard } from '../../utils/clipboard';
+import { copyRichContentToClipboard, copyTextToClipboard } from '../../utils/clipboard';
 import { generateFilePrintout } from '../../utils/filePrintout';
 import {
   SECTION_EXPORT_FORMAT_OPTIONS,
@@ -593,6 +595,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     sourceTabId: string;
     page: NotebookPage;
   } | null>(null);
+  const [canvasClipboard, setCanvasClipboard] = useState<CanvasClipboardSnapshot | null>(null);
+  const canvasClipboardRef = useRef<CanvasClipboardSnapshot | null>(null);
+  canvasClipboardRef.current = canvasClipboard;
   const [pageDialog, setPageDialog] = useState<
     | null
     | { type: 'moveCopy'; pageId: string }
@@ -684,6 +689,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const suppressNextCanvasClickRef = useRef<boolean>(false);
   const [pendingFocusContainerId, setPendingFocusContainerId] = useState<string | null>(null);
   const lastCanvasCursorPosRef = useRef<{ x: number; y: number } | null>(null);
+  const handledPasteEventsRef = useRef<WeakSet<Event>>(new WeakSet());
+  const isAsyncPastingRef = useRef<boolean>(false);
   const [containerInteraction, setContainerInteraction] = useState<null | {
     kind: 'container' | 'attachment';
     mode: 'drag' | 'resize';
@@ -3391,12 +3398,45 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [onNotify, updateActivePage]
   );
 
-  // Handle paste inside editor (screenshots + sanitized HTML)
+  // Handle paste inside editor (screenshots + copied canvas boxes + sanitized HTML)
   const handleEditorPaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (handledPasteEventsRef.current.has(e.nativeEvent)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    handledPasteEventsRef.current.add(e.nativeEvent);
+
+    const target = activeEditorTargetRef.current;
+    if (target.type === 'container') {
+      const box = (activePage?.noteContainers || []).find((c) => c.id === target.id);
+      if (box) {
+        const isTargetEmpty = !hasHtmlRenderableContent(e.currentTarget.innerHTML);
+        const copiedSameContainer = Boolean(
+          canvasClipboardRef.current?.containers.some((c) => c.id === box.id)
+        );
+        if (
+          (isTargetEmpty &&
+            tryPasteCanvasClipboardFromData(e.clipboardData, { x: box.x, y: box.y }, box.id)) ||
+          (!isTargetEmpty &&
+            copiedSameContainer &&
+            tryPasteCanvasClipboardFromData(e.clipboardData, undefined))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.nativeEvent.stopPropagation();
+          return;
+        }
+      }
+    }
+
     const items = Array.from(e.clipboardData?.items || []);
     const imageItem = items.find((it) => it.type.startsWith('image/'));
     if (imageItem) {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopPropagation();
+      setCanvasClipboard(null);
       const file = imageItem.getAsFile();
       if (file) {
         await handleInsertImageFile(file);
@@ -3407,8 +3447,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const pastedHtml = e.clipboardData?.getData('text/html');
     if (pastedHtml) {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopPropagation();
+      setCanvasClipboard(null);
       const clean = sanitizeRichNoteHtml(pastedHtml);
       handleInsertHtml(clean);
+      return;
+    }
+
+    if (e.clipboardData?.getData('text/plain')) {
+      setCanvasClipboard(null);
     }
   };
 
@@ -3790,41 +3838,577 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [isActiveTabLocked, updateActivePage]
   );
 
-  const handleDeleteSelectedCanvasItems = useCallback(() => {
-    if (isActiveTabLocked) return;
-    const containerIdSet = new Set(selectedContainerIds);
-    const attachmentIdSet = new Set(selectedAttachmentIds);
-    if (containerIdSet.size === 0 && attachmentIdSet.size === 0) return;
+  const handleDeleteSelectedCanvasItems = useCallback(
+    (explicitContainerIds?: string[], explicitAttachmentIds?: string[]) => {
+      if (isActiveTabLocked) return;
+      const containerIdSet = new Set(explicitContainerIds ?? selectedContainerIds);
+      const attachmentIdSet = new Set(explicitAttachmentIds ?? selectedAttachmentIds);
+      if (containerIdSet.size === 0 && attachmentIdSet.size === 0) return;
 
-    forceDiscreteUndoNextRef.current = true;
-    updateActivePage((pg) => {
-      const nextContainers =
-        containerIdSet.size > 0
-          ? (pg.noteContainers || []).filter((c) => !containerIdSet.has(c.id))
-          : pg.noteContainers;
-      const nextAttachments =
-        attachmentIdSet.size > 0
-          ? pg.attachments.filter((a) => !attachmentIdSet.has(a.id))
-          : pg.attachments;
+      forceDiscreteUndoNextRef.current = true;
+      updateActivePage((pg) => {
+        const nextContainers =
+          containerIdSet.size > 0
+            ? (pg.noteContainers || []).filter((c) => !containerIdSet.has(c.id))
+            : pg.noteContainers;
+        const nextAttachments =
+          attachmentIdSet.size > 0
+            ? pg.attachments.filter((a) => !attachmentIdSet.has(a.id))
+            : pg.attachments;
+        return {
+          ...pg,
+          noteContainers: nextContainers && nextContainers.length > 0 ? nextContainers : undefined,
+          attachments: nextAttachments,
+        };
+      });
+
+      setFocusedContainerId((prev) => (prev && containerIdSet.has(prev) ? null : prev));
+      setSelectedContainerIds((prev) => prev.filter((id) => !containerIdSet.has(id)));
+      setSelectedAttachmentIds((prev) => prev.filter((id) => !attachmentIdSet.has(id)));
+      setNoteContextMenu((prev) => (prev && containerIdSet.has(prev.containerId) ? null : prev));
+      setSelectionToolbarRect(null);
+      if (
+        activeEditorTargetRef.current.type === 'container' &&
+        containerIdSet.has(activeEditorTargetRef.current.id)
+      ) {
+        activeEditorTargetRef.current = { type: 'main' };
+      }
+    },
+    [isActiveTabLocked, selectedAttachmentIds, selectedContainerIds, updateActivePage]
+  );
+
+  const buildCanvasClipboardFromIds = useCallback(
+    (
+      mode: 'copy' | 'cut',
+      containerIds: string[],
+      attachmentIds: string[],
+      htmlOverrides?: Record<string, string>
+    ): CanvasClipboardSnapshot | null => {
+      if (!activePage) return null;
+      const containerSet = new Set(containerIds);
+      const attachmentSet = new Set(attachmentIds);
+
+      const containers: NoteContainer[] = [];
+      for (const box of activePage.noteContainers || []) {
+        if (!containerSet.has(box.id)) continue;
+        const domEl = containerElsRef.current[box.id];
+        const liveHtml =
+          htmlOverrides?.[box.id] ??
+          sanitizeRichNoteHtml(domEl ? domEl.innerHTML : box.htmlContent || '');
+        containers.push({ ...box, htmlContent: liveHtml });
+      }
+
+      const attachments: NotebookAttachment[] = (activePage.attachments || [])
+        .filter((att) => attachmentSet.has(att.id))
+        .map((att) => ({ ...att }));
+
+      if (containers.length === 0 && attachments.length === 0) return null;
+
+      const plainChunks: string[] = [];
+      const htmlChunks: string[] = [];
+      for (const box of containers) {
+        const plain = stripHtmlToPlainText(box.htmlContent);
+        if (plain) plainChunks.push(plain);
+        if (hasHtmlRenderableContent(box.htmlContent)) {
+          htmlChunks.push(box.htmlContent);
+        }
+      }
+      for (const att of attachments) {
+        plainChunks.push(att.name);
+      }
+
       return {
-        ...pg,
-        noteContainers: nextContainers && nextContainers.length > 0 ? nextContainers : undefined,
-        attachments: nextAttachments,
+        mode,
+        containers,
+        attachments,
+        plainTextSignature: plainChunks.join('\n'),
+        htmlSignature: htmlChunks.join('\n'),
       };
-    });
+    },
+    [activePage, hasHtmlRenderableContent]
+  );
 
-    setFocusedContainerId((prev) => (prev && containerIdSet.has(prev) ? null : prev));
-    setSelectedContainerIds([]);
-    setSelectedAttachmentIds([]);
-    setNoteContextMenu((prev) => (prev && containerIdSet.has(prev.containerId) ? null : prev));
-    setSelectionToolbarRect(null);
-    if (
-      activeEditorTargetRef.current.type === 'container' &&
-      containerIdSet.has(activeEditorTargetRef.current.id)
-    ) {
-      activeEditorTargetRef.current = { type: 'main' };
-    }
-  }, [isActiveTabLocked, selectedAttachmentIds, selectedContainerIds, updateActivePage]);
+  const copyCanvasItems = useCallback(
+    (
+      containerIds: string[],
+      attachmentIds: string[],
+      options?: {
+        htmlOverrides?: Record<string, string>;
+        skipSystemWrite?: boolean;
+        silent?: boolean;
+      }
+    ): boolean => {
+      const snapshot = buildCanvasClipboardFromIds(
+        'copy',
+        containerIds,
+        attachmentIds,
+        options?.htmlOverrides
+      );
+      if (!snapshot) return false;
+
+      const hasRenderablePayload =
+        snapshot.attachments.length > 0 ||
+        snapshot.containers.some((c) => hasHtmlRenderableContent(c.htmlContent));
+
+      if (!hasRenderablePayload) {
+        if (!options?.silent) {
+          onNotify?.('info', 'Caixa de texto vazia');
+        }
+        return false;
+      }
+
+      setCanvasClipboard(snapshot);
+      lastCanvasCursorPosRef.current = null;
+      if (!options?.skipSystemWrite) {
+        void copyRichContentToClipboard(snapshot.plainTextSignature, snapshot.htmlSignature);
+      }
+      if (!options?.silent) {
+        const total = snapshot.containers.length + snapshot.attachments.length;
+        onNotify?.(
+          'info',
+          total === 1 && snapshot.attachments.length === 1
+            ? 'Anexo copiado'
+            : snapshot.containers.length === 1 && snapshot.attachments.length === 0
+              ? 'Caixa de texto copiada'
+              : 'Itens selecionados copiados'
+        );
+      }
+      return true;
+    },
+    [buildCanvasClipboardFromIds, hasHtmlRenderableContent, onNotify]
+  );
+
+  const cutCanvasItems = useCallback(
+    (
+      containerIds: string[],
+      attachmentIds: string[],
+      options?: {
+        htmlOverrides?: Record<string, string>;
+        skipSystemWrite?: boolean;
+        silent?: boolean;
+      }
+    ): boolean => {
+      if (isActiveTabLocked) return false;
+      const snapshot = buildCanvasClipboardFromIds(
+        'cut',
+        containerIds,
+        attachmentIds,
+        options?.htmlOverrides
+      );
+      if (!snapshot) return false;
+
+      const hasRenderablePayload =
+        snapshot.attachments.length > 0 ||
+        snapshot.containers.some((c) => hasHtmlRenderableContent(c.htmlContent));
+
+      if (hasRenderablePayload) {
+        setCanvasClipboard(snapshot);
+        lastCanvasCursorPosRef.current = null;
+        if (!options?.skipSystemWrite) {
+          void copyRichContentToClipboard(snapshot.plainTextSignature, snapshot.htmlSignature);
+        }
+      }
+
+      handleDeleteSelectedCanvasItems(
+        snapshot.containers.map((c) => c.id),
+        snapshot.attachments.map((a) => a.id)
+      );
+
+      if (!options?.silent && hasRenderablePayload) {
+        const total = snapshot.containers.length + snapshot.attachments.length;
+        onNotify?.(
+          'info',
+          total === 1 && snapshot.attachments.length === 1
+            ? 'Anexo recortado'
+            : snapshot.containers.length === 1 && snapshot.attachments.length === 0
+              ? 'Caixa de texto recortada'
+              : 'Itens selecionados recortados'
+        );
+      }
+      return true;
+    },
+    [
+      buildCanvasClipboardFromIds,
+      handleDeleteSelectedCanvasItems,
+      hasHtmlRenderableContent,
+      isActiveTabLocked,
+      onNotify,
+    ]
+  );
+
+  const pasteCanvasClipboardSnapshot = useCallback(
+    (
+      clip: CanvasClipboardSnapshot,
+      targetSpot?: { x: number; y: number } | null,
+      replaceEmptyContainerId?: string
+    ): boolean => {
+      if (isActiveTabLocked || !activePage) return false;
+      if (clip.containers.length === 0 && clip.attachments.length === 0) return false;
+
+      forceDiscreteUndoNextRef.current = true;
+      const nowIso = new Date().toISOString();
+      const { containers, attachments } = materializePastedCanvasItems(clip, {
+        targetSpot,
+        defaultOffset: 24,
+        nowIso,
+        generateId: generateNotebookId,
+      });
+
+      updateActivePage((pg) => {
+        const baseContainers = (pg.noteContainers || []).filter(
+          (c) => c.id !== replaceEmptyContainerId
+        );
+        return {
+          ...pg,
+          noteContainers: [...baseContainers, ...containers],
+          attachments: [...pg.attachments, ...attachments],
+        };
+      });
+
+      if (clip.mode === 'cut') {
+        setCanvasClipboard((prev) => (prev ? { ...prev, mode: 'copy' } : null));
+      }
+
+      externalSyncCounterRef.current += 1;
+      setEditorSyncKey(`paste-box-${externalSyncCounterRef.current}`);
+      setSelectionToolbarRect(null);
+      setFocusedContainerId(containers[0]?.id ?? null);
+      setSelectedContainerIds(containers.map((c) => c.id));
+      setSelectedAttachmentIds(attachments.map((a) => a.id));
+
+      const firstBox = containers[0];
+      if (firstBox) {
+        activeEditorTargetRef.current = { type: 'container', id: firstBox.id };
+        lastCanvasCursorPosRef.current = { x: firstBox.x + 24, y: firstBox.y + 24 };
+        window.requestAnimationFrame(() => {
+          containerWrapperRefs.current[firstBox.id]?.focus({ preventScroll: true });
+        });
+      }
+      return true;
+    },
+    [activePage, isActiveTabLocked, updateActivePage]
+  );
+
+  const tryPasteCanvasClipboardFromData = useCallback(
+    (
+      clipboardData: DataTransfer | null | undefined,
+      targetSpot?: { x: number; y: number } | null,
+      replaceEmptyContainerId?: string
+    ): boolean => {
+      const clip = canvasClipboardRef.current;
+      if (!clip) return false;
+
+      const items = Array.from(clipboardData?.items || []);
+      if (items.some((it) => it.type.startsWith('image/'))) {
+        setCanvasClipboard(null);
+        return false;
+      }
+
+      const normalizeClipText = (value: string) => value.replace(/\r\n/g, '\n').trim();
+      const externalPlain = normalizeClipText(clipboardData?.getData('text/plain') || '');
+      const externalHtml = (clipboardData?.getData('text/html') || '').trim();
+      const expectedPlain = normalizeClipText(clip.plainTextSignature);
+
+      const matchesInternalClip =
+        (!externalPlain && !externalHtml) ||
+        (Boolean(expectedPlain) && externalPlain === expectedPlain);
+
+      if (!matchesInternalClip) {
+        setCanvasClipboard(null);
+        return false;
+      }
+
+      return pasteCanvasClipboardSnapshot(clip, targetSpot, replaceEmptyContainerId);
+    },
+    [pasteCanvasClipboardSnapshot]
+  );
+
+  const pasteFromSystemOrCanvasClipboard = useCallback(
+    async (
+      targetSpot?: { x: number; y: number } | null,
+      targetEl?: HTMLDivElement | null,
+      replaceEmptyContainerId?: string
+    ) => {
+      if (isActiveTabLocked || isAsyncPastingRef.current) return;
+      isAsyncPastingRef.current = true;
+      try {
+        const canvasSpot =
+          targetSpot !== undefined ? targetSpot : lastCanvasCursorPosRef.current;
+        const fallbackSpot = canvasSpot ?? { x: 24, y: 20 };
+        const clip = canvasClipboardRef.current;
+        const allowCanvasObjectPaste = Boolean(
+          clip && (!targetEl || replaceEmptyContainerId)
+        );
+        const normalizeClipText = (value: string) => value.replace(/\r\n/g, '\n').trim();
+
+        if (typeof navigator !== 'undefined' && navigator.clipboard?.read) {
+          try {
+            const clipboardItems = await navigator.clipboard.read();
+            for (const item of clipboardItems) {
+              const imageType = item.types.find((t) => t.startsWith('image/'));
+              if (imageType) {
+                setCanvasClipboard(null);
+                const blob = await item.getType(imageType);
+                const ext = imageType.split('/')[1] || 'png';
+                const file = new File([blob], `colagem.${ext}`, { type: imageType });
+                await handleInsertImageFile(file);
+                return;
+              }
+              if (item.types.includes('text/plain')) {
+                const plainText = normalizeClipText(
+                  await (await item.getType('text/plain')).text()
+                );
+                const expectedPlain = clip ? normalizeClipText(clip.plainTextSignature) : '';
+                if (
+                  allowCanvasObjectPaste &&
+                  clip &&
+                  ((!plainText && !expectedPlain) ||
+                    (Boolean(expectedPlain) && plainText === expectedPlain))
+                ) {
+                  pasteCanvasClipboardSnapshot(clip, canvasSpot, replaceEmptyContainerId);
+                  return;
+                }
+              }
+              if (item.types.includes('text/html')) {
+                const blob = await item.getType('text/html');
+                const rawHtml = await blob.text();
+                const cleanHtml = sanitizeRichNoteHtml(rawHtml);
+                if (cleanHtml) {
+                  setCanvasClipboard(null);
+                  if (targetEl) {
+                    targetEl.focus();
+                    const sel = window.getSelection();
+                    if (
+                      sel &&
+                      savedRangeRef.current &&
+                      targetEl.contains(savedRangeRef.current.commonAncestorContainer)
+                    ) {
+                      sel.removeAllRanges();
+                      sel.addRange(savedRangeRef.current);
+                    }
+                    document.execCommand('insertHTML', false, cleanHtml);
+                    saveSelection();
+                    syncDomElementToState(targetEl);
+                  } else {
+                    spawnNoteContainerAt(fallbackSpot.x, fallbackSpot.y, cleanHtml, 420);
+                  }
+                  return;
+                }
+              }
+              if (item.types.includes('text/plain')) {
+                const blob = await item.getType('text/plain');
+                const text = await blob.text();
+                if (text) {
+                  setCanvasClipboard(null);
+                  if (targetEl) {
+                    targetEl.focus();
+                    const sel = window.getSelection();
+                    if (
+                      sel &&
+                      savedRangeRef.current &&
+                      targetEl.contains(savedRangeRef.current.commonAncestorContainer)
+                    ) {
+                      sel.removeAllRanges();
+                      sel.addRange(savedRangeRef.current);
+                    }
+                    document.execCommand('insertText', false, text);
+                    saveSelection();
+                    syncDomElementToState(targetEl);
+                  } else {
+                    const html = text
+                      .split(/\r?\n/)
+                      .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                      .join('');
+                    spawnNoteContainerAt(fallbackSpot.x, fallbackSpot.y, html, 360);
+                  }
+                  return;
+                }
+              }
+            }
+          } catch {
+            // Fall back to readText / internal canvasClipboard below
+          }
+        }
+
+        if (allowCanvasObjectPaste && clip) {
+          try {
+            const text = await navigator.clipboard.readText();
+            const trimmed = normalizeClipText(text);
+            const expected = normalizeClipText(clip.plainTextSignature);
+            if ((!trimmed && !expected) || (Boolean(expected) && trimmed === expected)) {
+              pasteCanvasClipboardSnapshot(clip, canvasSpot, replaceEmptyContainerId);
+              return;
+            }
+            if (text) {
+              setCanvasClipboard(null);
+              const html = text
+                .split(/\r?\n/)
+                .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                .join('');
+              spawnNoteContainerAt(fallbackSpot.x, fallbackSpot.y, html, 360);
+              return;
+            }
+          } catch {
+            pasteCanvasClipboardSnapshot(clip, canvasSpot, replaceEmptyContainerId);
+            return;
+          }
+        }
+
+        try {
+          const text = await navigator.clipboard.readText();
+          if (text) {
+            setCanvasClipboard(null);
+            if (targetEl) {
+              targetEl.focus();
+              const sel = window.getSelection();
+              if (
+                sel &&
+                savedRangeRef.current &&
+                targetEl.contains(savedRangeRef.current.commonAncestorContainer)
+              ) {
+                sel.removeAllRanges();
+                sel.addRange(savedRangeRef.current);
+              }
+              document.execCommand('insertText', false, text);
+              saveSelection();
+              syncDomElementToState(targetEl);
+            } else {
+              const html = text
+                .split(/\r?\n/)
+                .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                .join('');
+              spawnNoteContainerAt(fallbackSpot.x, fallbackSpot.y, html, 360);
+            }
+          }
+        } catch {
+          onNotify?.('info', 'Use Ctrl+V na página para colar da área de transferência.');
+        }
+      } finally {
+        isAsyncPastingRef.current = false;
+      }
+    },
+    [
+      handleInsertImageFile,
+      isActiveTabLocked,
+      onNotify,
+      pasteCanvasClipboardSnapshot,
+      saveSelection,
+      spawnNoteContainerAt,
+      syncDomElementToState,
+    ]
+  );
+
+  const handleRibbonCopyOrCut = useCallback(
+    (mode: 'copy' | 'cut') => {
+      if (mode === 'cut' && isActiveTabLocked) return;
+
+      const sel = window.getSelection();
+      const liveRange =
+        sel && sel.rangeCount > 0 && findEditorForNode(sel.getRangeAt(0).commonAncestorContainer)
+          ? sel.getRangeAt(0)
+          : savedRangeRef.current &&
+              findEditorForNode(savedRangeRef.current.commonAncestorContainer)
+            ? savedRangeRef.current
+            : null;
+      const selectedText = liveRange ? liveRange.toString() : '';
+      const hasRangeSelection = Boolean(liveRange && !liveRange.collapsed && selectedText.trim());
+
+      if (hasRangeSelection && liveRange) {
+        const owner = findEditorForNode(liveRange.commonAncestorContainer);
+        if (owner) {
+          owner.el.focus();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(liveRange);
+          }
+          setCanvasClipboard(null);
+          try {
+            if (!document.execCommand(mode)) {
+              void copyTextToClipboard(selectedText);
+              if (mode === 'cut') document.execCommand('delete');
+            }
+          } catch {
+            void copyTextToClipboard(selectedText);
+            if (mode === 'cut') document.execCommand('delete');
+          }
+          saveSelection();
+          syncDomElementToState(owner.el);
+          return;
+        }
+      }
+
+      if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
+        if (mode === 'copy') {
+          copyCanvasItems(selectedContainerIds, selectedAttachmentIds);
+        } else {
+          cutCanvasItems(selectedContainerIds, selectedAttachmentIds);
+        }
+        return;
+      }
+
+      const targetContainerId =
+        focusedContainerId ||
+        (activeEditorTargetRef.current.type === 'container'
+          ? activeEditorTargetRef.current.id
+          : null);
+      if (targetContainerId) {
+        if (mode === 'copy') {
+          copyCanvasItems([targetContainerId], []);
+        } else {
+          cutCanvasItems([targetContainerId], []);
+        }
+      }
+    },
+    [
+      copyCanvasItems,
+      cutCanvasItems,
+      findEditorForNode,
+      focusedContainerId,
+      isActiveTabLocked,
+      saveSelection,
+      selectedAttachmentIds,
+      selectedContainerIds,
+      syncDomElementToState,
+    ]
+  );
+
+  const handleRibbonPaste = useCallback(() => {
+    if (isActiveTabLocked) return;
+    const isSelectedObject = selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0;
+    const rawTargetEl = isSelectedObject ? null : getActiveEditorEl();
+    const activeTarget = activeEditorTargetRef.current;
+    const focusedContainer =
+      !isSelectedObject && activeTarget.type === 'container'
+        ? (activePage?.noteContainers || []).find((c) => c.id === activeTarget.id)
+        : null;
+    const isEmptyFocusedBox = Boolean(
+      focusedContainer &&
+        rawTargetEl &&
+        !hasHtmlRenderableContent(rawTargetEl.innerHTML)
+    );
+    const copiedSameContainer = Boolean(
+      focusedContainer &&
+        canvasClipboardRef.current?.containers.some((c) => c.id === focusedContainer.id)
+    );
+    const targetEl = copiedSameContainer ? null : rawTargetEl;
+    const spot = isEmptyFocusedBox && focusedContainer
+      ? { x: focusedContainer.x, y: focusedContainer.y }
+      : lastCanvasCursorPosRef.current;
+
+    void pasteFromSystemOrCanvasClipboard(
+      spot,
+      targetEl,
+      isEmptyFocusedBox && focusedContainer ? focusedContainer.id : undefined
+    );
+  }, [
+    activePage?.noteContainers,
+    getActiveEditorEl,
+    hasHtmlRenderableContent,
+    isActiveTabLocked,
+    pasteFromSystemOrCanvasClipboard,
+    selectedAttachmentIds.length,
+    selectedContainerIds.length,
+  ]);
 
   useEffect(() => {
     if (
@@ -3872,6 +4456,20 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         e.preventDefault();
         e.stopPropagation();
         handleDeleteSelectedCanvasItems();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+        const lowerKey = e.key.toLowerCase();
+        if (lowerKey === 'c') {
+          e.preventDefault();
+          e.stopPropagation();
+          copyCanvasItems(selectedContainerIds, selectedAttachmentIds);
+        } else if (lowerKey === 'x') {
+          e.preventDefault();
+          e.stopPropagation();
+          cutCanvasItems(selectedContainerIds, selectedAttachmentIds);
+        }
       }
     };
 
@@ -3879,6 +4477,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     activeRibbon,
+    copyCanvasItems,
+    cutCanvasItems,
     handleDeleteSelectedCanvasItems,
     isActive,
     isActiveTabLocked,
@@ -3891,9 +4491,114 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     isTrashModalOpen,
     pageDialog,
     sectionDialog,
-    selectedAttachmentIds.length,
-    selectedContainerIds.length,
+    selectedAttachmentIds,
+    selectedContainerIds,
     showPageDetails,
+  ]);
+
+  useEffect(() => {
+    if (!isActive || !isLoaded || isActiveTabLocked || activeRibbon === 'arquivo') {
+      return;
+    }
+
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || handledPasteEventsRef.current.has(e)) {
+        return;
+      }
+      if (
+        sectionDialog ||
+        pageDialog ||
+        isTrashModalOpen ||
+        isPaperSizeModalOpen ||
+        isQuickStickyOpen ||
+        isCustomizeTagsOpen ||
+        isImmersiveReaderOpen ||
+        showPageDetails ||
+        isGlobalSearchOpen
+      ) {
+        return;
+      }
+
+      const eventTarget = e.target as HTMLElement | null;
+      if (
+        eventTarget?.closest(
+          '[contenteditable="true"], input, textarea, select, [role="dialog"], [role="menu"]'
+        )
+      ) {
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl) {
+        if (activeEl.closest('[role="dialog"], [role="menu"]')) return;
+        const tag = activeEl.tagName.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || activeEl.isContentEditable) {
+          return;
+        }
+      }
+
+      handledPasteEventsRef.current.add(e);
+      const spot = lastCanvasCursorPosRef.current ?? undefined;
+      if (tryPasteCanvasClipboardFromData(e.clipboardData, spot)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageItem = items.find((it) => it.type.startsWith('image/'));
+      if (imageItem) {
+        const file = imageItem.getAsFile();
+        if (file) {
+          e.preventDefault();
+          e.stopPropagation();
+          void handleInsertImageFile(file);
+          return;
+        }
+      }
+
+      const pastedHtml = e.clipboardData?.getData('text/html');
+      if (pastedHtml) {
+        const cleanHtml = sanitizeRichNoteHtml(pastedHtml);
+        if (cleanHtml) {
+          e.preventDefault();
+          e.stopPropagation();
+          spawnNoteContainerAt(spot?.x ?? 24, spot?.y ?? 20, cleanHtml, 420);
+          return;
+        }
+      }
+
+      const pastedText = e.clipboardData?.getData('text/plain');
+      if (pastedText) {
+        e.preventDefault();
+        e.stopPropagation();
+        const html = pastedText
+          .split(/\r?\n/)
+          .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+          .join('');
+        spawnNoteContainerAt(spot?.x ?? 24, spot?.y ?? 20, html, 360);
+      }
+    };
+
+    window.addEventListener('paste', onWindowPaste);
+    return () => window.removeEventListener('paste', onWindowPaste);
+  }, [
+    activeRibbon,
+    handleInsertImageFile,
+    isActive,
+    isActiveTabLocked,
+    isCustomizeTagsOpen,
+    isGlobalSearchOpen,
+    isImmersiveReaderOpen,
+    isLoaded,
+    isPaperSizeModalOpen,
+    isQuickStickyOpen,
+    isTrashModalOpen,
+    pageDialog,
+    sectionDialog,
+    showPageDetails,
+    spawnNoteContainerAt,
+    tryPasteCanvasClipboardFromData,
   ]);
 
   const buildSelectedGroupItems = useCallback(
@@ -6312,6 +7017,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             });
           }}
           onExecCommand={handleExecCommand}
+          onCutSelection={() => handleRibbonCopyOrCut('cut')}
+          onCopySelection={() => handleRibbonCopyOrCut('copy')}
+          onPasteSelection={handleRibbonPaste}
           formatPainterMode={formatPainter?.mode ?? 'off'}
           onActivateFormatPainter={handleActivateFormatPainter}
           onApplyBulletStyle={handleApplyBulletStyle}
@@ -6480,6 +7188,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               onImportBackup={handleImportBackup}
               onExportFullBackup={handleExportBackup}
               onOpenCustomizeTags={() => setIsCustomizeTagsOpen(true)}
+              cloudStatus={cloudStatus}
+              cloudError={cloudError}
+              lastCloudSyncedAt={lastCloudSyncedAt}
               onNotify={onNotify}
             />
           </React.Suspense>
@@ -7368,6 +8079,17 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         aria-selected={isSelectedContainer}
                         data-note-container-id={box.id}
                         data-selected={isSelectedContainer ? 'true' : undefined}
+                        onPointerDown={(e) => {
+                          if (e.target === e.currentTarget) {
+                            e.stopPropagation();
+                            setSelectionToolbarRect(null);
+                            setSelectedAttachmentIds([]);
+                            setSelectedContainerIds([box.id]);
+                            setFocusedContainerId(box.id);
+                            activeEditorTargetRef.current = { type: 'container', id: box.id };
+                            containerWrapperRefs.current[box.id]?.focus({ preventScroll: true });
+                          }
+                        }}
                         onClick={(e) => e.stopPropagation()}
                         onKeyDown={(e) => {
                           if (
@@ -7378,6 +8100,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                             e.preventDefault();
                             e.stopPropagation();
                             handleDeleteSelectedCanvasItems();
+                          } else if (
+                            isSelectedContainer &&
+                            !(e.target as HTMLElement)?.isContentEditable &&
+                            (e.ctrlKey || e.metaKey) &&
+                            !e.altKey &&
+                            !e.shiftKey
+                          ) {
+                            const lowerKey = e.key.toLowerCase();
+                            if (lowerKey === 'c') {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              copyCanvasItems(selectedContainerIds, selectedAttachmentIds);
+                            } else if (lowerKey === 'x' && !isActiveTabLocked) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cutCanvasItems(selectedContainerIds, selectedAttachmentIds);
+                            }
                           } else if (e.key === 'Escape' && isSelectedContainer) {
                             e.preventDefault();
                             e.stopPropagation();
@@ -7416,7 +8155,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           left: `${renderX}px`,
                           top: `${renderY}px`,
                           width: `${renderWidth}px`,
-                          backgroundColor: isActiveOrInteracting ? activePageSurfaceBg : undefined,
+                          backgroundColor: isActiveOrInteracting
+                            ? activePageSurfaceBg ?? (isDarkResolved ? '#111927' : '#FFFFFF')
+                            : undefined,
                         }}
                       >
                         {/* OneNote top grip bar: centered •••• drag handle & right-aligned ◄ ► width resizer */}
@@ -7425,7 +8166,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                           }}
-                          title="Clique para selecionar (Ctrl+clique para seleção múltipla, Delete para remover) ou arraste para mover"
+                          title="Clique para selecionar (Ctrl+C copiar, Ctrl+X recortar, Delete remover) ou arraste para mover"
                           className={`relative h-[18px] flex items-center justify-center select-none cursor-grab active:cursor-grabbing border-b transition-opacity duration-100 ${
                             isSelectedContainer
                               ? 'opacity-100 pointer-events-auto bg-[#DBEAFE] border-[#93C5FD] dark:bg-[#1E3A5F] dark:border-[#38BDF8]'
@@ -7518,6 +8259,38 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                                 setSelectionToolbarRect(null);
                               }
                             } else if (
+                              (e.ctrlKey || e.metaKey) &&
+                              !e.altKey &&
+                              !e.shiftKey &&
+                              (e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'x')
+                            ) {
+                              const sel = window.getSelection();
+                              const hasRangeSelection = Boolean(
+                                sel &&
+                                  !sel.isCollapsed &&
+                                  (sel.toString().length > 0 ||
+                                    Boolean(
+                                      sel
+                                        .getRangeAt(0)
+                                        .cloneContents()
+                                        .querySelector('img, table, input')
+                                    ))
+                              );
+                              if (!hasRangeSelection) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const liveHtml = sanitizeRichNoteHtml(e.currentTarget.innerHTML);
+                                if (e.key.toLowerCase() === 'c') {
+                                  copyCanvasItems([box.id], [], {
+                                    htmlOverrides: { [box.id]: liveHtml },
+                                  });
+                                } else if (!isActiveTabLocked) {
+                                  cutCanvasItems([box.id], [], {
+                                    htmlOverrides: { [box.id]: liveHtml },
+                                  });
+                                }
+                              }
+                            } else if (
                               (e.key === 'Backspace' || e.key === 'Delete') &&
                               !hasHtmlRenderableContent(e.currentTarget.innerHTML)
                             ) {
@@ -7546,6 +8319,67 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                             saveSelection();
                             handleApplyFormatPainterIfActive(e.currentTarget);
                             syncSelectionToolbar();
+                          }}
+                          onCopy={(e) => {
+                            const sel = window.getSelection();
+                            const hasRangeSelection = Boolean(
+                              sel &&
+                                !sel.isCollapsed &&
+                                (sel.toString().length > 0 ||
+                                  Boolean(
+                                    sel
+                                      .getRangeAt(0)
+                                      .cloneContents()
+                                      .querySelector('img, table, input')
+                                  ))
+                            );
+                            if (hasRangeSelection) {
+                              setCanvasClipboard(null);
+                              return;
+                            }
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const liveHtml = sanitizeRichNoteHtml(e.currentTarget.innerHTML);
+                            const plain = stripHtmlToPlainText(liveHtml);
+                            if (e.clipboardData) {
+                              if (plain) e.clipboardData.setData('text/plain', plain);
+                              if (liveHtml) e.clipboardData.setData('text/html', liveHtml);
+                            }
+                            copyCanvasItems([box.id], [], {
+                              htmlOverrides: { [box.id]: liveHtml },
+                              skipSystemWrite: Boolean(e.clipboardData && (plain || liveHtml)),
+                            });
+                          }}
+                          onCut={(e) => {
+                            if (isActiveTabLocked) return;
+                            const sel = window.getSelection();
+                            const hasRangeSelection = Boolean(
+                              sel &&
+                                !sel.isCollapsed &&
+                                (sel.toString().length > 0 ||
+                                  Boolean(
+                                    sel
+                                      .getRangeAt(0)
+                                      .cloneContents()
+                                      .querySelector('img, table, input')
+                                  ))
+                            );
+                            if (hasRangeSelection) {
+                              setCanvasClipboard(null);
+                              return;
+                            }
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const liveHtml = sanitizeRichNoteHtml(e.currentTarget.innerHTML);
+                            const plain = stripHtmlToPlainText(liveHtml);
+                            if (e.clipboardData) {
+                              if (plain) e.clipboardData.setData('text/plain', plain);
+                              if (liveHtml) e.clipboardData.setData('text/html', liveHtml);
+                            }
+                            cutCanvasItems([box.id], [], {
+                              htmlOverrides: { [box.id]: liveHtml },
+                              skipSystemWrite: Boolean(e.clipboardData && (plain || liveHtml)),
+                            });
                           }}
                           onBlur={(e) => handleContainerBlur(box.id, e)}
                           onPaste={(e) => void handleEditorPaste(e)}
@@ -8591,8 +9425,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         const liveSelectedText =
           window.getSelection()?.toString() || savedRangeRef.current?.toString() || '';
         const hasTextSelection = Boolean(liveSelectedText.trim());
+        const targetContextContainer =
+          noteContextMenu.targetType === 'container'
+            ? (activePage.noteContainers || []).find((c) => c.id === noteContextMenu.containerId) ||
+              null
+            : null;
         const hasObjectSelection =
           noteContextMenu.targetType === 'attachment' ||
+          noteContextMenu.targetType === 'container' ||
           (noteContextMenu.targetType === 'canvas' &&
             (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0));
         const targetAttachment =
@@ -8601,22 +9441,18 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             : null;
         const isCanvasOrAttachment =
           noteContextMenu.targetType === 'canvas' || noteContextMenu.targetType === 'attachment';
-
-        const collectSelectedItemsPlainText = () => {
-          const chunks: string[] = [];
-          for (const cid of selectedContainerIds) {
-            const box = (activePage.noteContainers || []).find((c) => c.id === cid);
-            if (box) {
-              const txt = stripHtmlToPlainText(box.htmlContent);
-              if (txt) chunks.push(txt);
-            }
-          }
-          for (const aid of selectedAttachmentIds) {
-            const att = activePage.attachments.find((a) => a.id === aid);
-            if (att) chunks.push(att.name);
-          }
-          return chunks.join('\n');
-        };
+        const effectiveContextContainerIds =
+          selectedContainerIds.length > 0
+            ? selectedContainerIds
+            : targetContextContainer
+              ? [targetContextContainer.id]
+              : [];
+        const effectiveContextAttachmentIds =
+          selectedAttachmentIds.length > 0
+            ? selectedAttachmentIds
+            : targetAttachment
+              ? [targetAttachment.id]
+              : [];
 
         return (
           <NoteContainerContextMenu
@@ -8710,136 +9546,73 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             onCut={() => {
               const targetEl = resolveContextMenuEditorEl(noteContextMenu);
               if (targetEl && hasTextSelection) {
+                setCanvasClipboard(null);
                 restoreSelectionIntoElement(targetEl);
                 try {
                   document.execCommand('cut');
                 } catch {
-                  copyTextToClipboard(liveSelectedText);
+                  void copyTextToClipboard(liveSelectedText);
                   document.execCommand('delete');
                 }
                 syncDomElementToState(targetEl);
                 return;
               }
-              if (targetAttachment) {
-                copyTextToClipboard(targetAttachment.name);
-                handleDeleteSelectionOrContainer(noteContextMenu);
-                return;
-              }
-              if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
-                const text = collectSelectedItemsPlainText();
-                if (text) copyTextToClipboard(text);
-                handleDeleteSelectedCanvasItems();
+              if (effectiveContextContainerIds.length > 0 || effectiveContextAttachmentIds.length > 0) {
+                cutCanvasItems(effectiveContextContainerIds, effectiveContextAttachmentIds);
               }
             }}
             onCopy={() => {
               const targetEl = resolveContextMenuEditorEl(noteContextMenu);
               if (targetEl && hasTextSelection) {
+                setCanvasClipboard(null);
                 restoreSelectionIntoElement(targetEl);
                 try {
                   if (!document.execCommand('copy')) {
-                    copyTextToClipboard(liveSelectedText);
+                    void copyTextToClipboard(liveSelectedText);
                   }
                 } catch {
-                  copyTextToClipboard(liveSelectedText);
+                  void copyTextToClipboard(liveSelectedText);
                 }
                 return;
               }
-              if (targetAttachment) {
-                copyTextToClipboard(targetAttachment.name);
-                onNotify?.('info', 'Nome do anexo copiado', targetAttachment.name);
-                return;
-              }
-              if (selectedContainerIds.length > 0 || selectedAttachmentIds.length > 0) {
-                const text = collectSelectedItemsPlainText();
-                if (text) {
-                  copyTextToClipboard(text);
-                  onNotify?.('info', 'Conteúdo selecionado copiado');
-                }
+              if (effectiveContextContainerIds.length > 0 || effectiveContextAttachmentIds.length > 0) {
+                copyCanvasItems(effectiveContextContainerIds, effectiveContextAttachmentIds);
               }
             }}
             onPaste={async () => {
-              const spot = {
-                x: noteContextMenu.canvasX ?? 24,
-                y: noteContextMenu.canvasY ?? 20,
-              };
-              lastCanvasCursorPosRef.current = spot;
               const targetEl = resolveContextMenuEditorEl(noteContextMenu);
-
-              if (typeof navigator !== 'undefined' && navigator.clipboard?.read) {
-                try {
-                  const clipboardItems = await navigator.clipboard.read();
-                  for (const item of clipboardItems) {
-                    const imageType = item.types.find((t) => t.startsWith('image/'));
-                    if (imageType) {
-                      const blob = await item.getType(imageType);
-                      const ext = imageType.split('/')[1] || 'png';
-                      const file = new File([blob], `colagem.${ext}`, { type: imageType });
-                      await handleInsertImageFile(file);
-                      return;
+              const isEmptyContainerTarget = Boolean(
+                noteContextMenu.targetType === 'container' &&
+                  targetEl &&
+                  !hasHtmlRenderableContent(targetEl.innerHTML)
+              );
+              const copiedSameContainer = Boolean(
+                noteContextMenu.targetType === 'container' &&
+                  !hasTextSelection &&
+                  canvasClipboardRef.current?.containers.some(
+                    (c) => c.id === noteContextMenu.containerId
+                  )
+              );
+              const spot =
+                noteContextMenu.targetType === 'canvas' || isEmptyContainerTarget
+                  ? {
+                      x: noteContextMenu.canvasX ?? 24,
+                      y: noteContextMenu.canvasY ?? 20,
                     }
-                    if (item.types.includes('text/html')) {
-                      const blob = await item.getType('text/html');
-                      const rawHtml = await blob.text();
-                      const cleanHtml = sanitizeRichNoteHtml(rawHtml);
-                      if (cleanHtml) {
-                        if (targetEl) {
-                          restoreSelectionIntoElement(targetEl);
-                          document.execCommand('insertHTML', false, cleanHtml);
-                          saveSelection();
-                          syncDomElementToState(targetEl);
-                        } else {
-                          spawnNoteContainerAt(spot.x, spot.y, cleanHtml, 420);
-                        }
-                        return;
-                      }
-                    }
-                    if (item.types.includes('text/plain')) {
-                      const blob = await item.getType('text/plain');
-                      const text = await blob.text();
-                      if (text) {
-                        if (targetEl) {
-                          restoreSelectionIntoElement(targetEl);
-                          document.execCommand('insertText', false, text);
-                          saveSelection();
-                          syncDomElementToState(targetEl);
-                        } else {
-                          const html = text
-                            .split(/\r?\n/)
-                            .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
-                            .join('');
-                          spawnNoteContainerAt(spot.x, spot.y, html, 360);
-                        }
-                        return;
-                      }
-                    }
-                  }
-                } catch {
-                  // Fall back to readText below
-                }
+                  : copiedSameContainer
+                    ? undefined
+                    : {
+                        x: noteContextMenu.canvasX ?? 24,
+                        y: noteContextMenu.canvasY ?? 20,
+                      };
+              if (spot) {
+                lastCanvasCursorPosRef.current = spot;
               }
-
-              try {
-                const text = await navigator.clipboard.readText();
-                if (text) {
-                  if (targetEl) {
-                    restoreSelectionIntoElement(targetEl);
-                    document.execCommand('insertText', false, text);
-                    saveSelection();
-                    syncDomElementToState(targetEl);
-                  } else {
-                    const html = text
-                      .split(/\r?\n/)
-                      .map((line) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
-                      .join('');
-                    spawnNoteContainerAt(spot.x, spot.y, html, 360);
-                  }
-                }
-              } catch {
-                onNotify?.(
-                  'info',
-                  'Use Ctrl+V na página para colar da área de transferência.'
-                );
-              }
+              await pasteFromSystemOrCanvasClipboard(
+                spot,
+                copiedSameContainer ? null : targetEl,
+                isEmptyContainerTarget ? noteContextMenu.containerId : undefined
+              );
             }}
             onLink={() => {
               if (isCanvasOrAttachment) {

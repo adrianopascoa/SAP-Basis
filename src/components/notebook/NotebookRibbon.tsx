@@ -14,6 +14,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  ClipboardPaste,
   Clock,
   Cloud,
   CloudOff,
@@ -45,6 +46,7 @@ import {
   RefreshCw,
   RotateCcw,
   Ruler,
+  Scissors,
   Search,
   SeparatorHorizontal,
   SpellCheck,
@@ -226,6 +228,9 @@ interface NotebookRibbonProps {
   lastCloudSyncedAt?: string | null;
   onRetryCloudSync?: () => void;
   onExecCommand: (command: string, value?: string) => void;
+  onCutSelection?: () => void;
+  onCopySelection?: () => void;
+  onPasteSelection?: () => void;
   formatPainterMode?: FormatPainterMode;
   onActivateFormatPainter?: (locked: boolean) => void;
   onApplyBulletStyle?: (styleId: BulletStyleId) => void;
@@ -334,6 +339,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
   lastCloudSyncedAt,
   onRetryCloudSync,
   onExecCommand,
+  onCutSelection,
+  onCopySelection,
+  onPasteSelection,
   formatPainterMode = 'off',
   onActivateFormatPainter,
   onApplyBulletStyle,
@@ -1117,8 +1125,50 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
       >
         {activeRibbon === 'inicio' && (
           <>
-            {/* Undo / Redo / Clear formatting */}
+            {/* Clipboard: Paste / Cut / Copy + Undo / Redo / Clear formatting */}
             <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1]">
+              {onPasteSelection && (
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={onPasteSelection}
+                  title="Colar (Ctrl+V)"
+                  aria-label="Colar (Ctrl+V)"
+                  className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onCutSelection && (
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={onCutSelection}
+                  title="Recortar seleção ou caixa de texto (Ctrl+X)"
+                  aria-label="Recortar (Ctrl+X)"
+                  className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
+                >
+                  <Scissors className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onCopySelection && (
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  onMouseDown={keepFocus}
+                  onClick={onCopySelection}
+                  title="Copiar seleção ou caixa de texto (Ctrl+C)"
+                  aria-label="Copiar (Ctrl+C)"
+                  className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {(onPasteSelection || onCutSelection || onCopySelection) && (
+                <div className="h-4 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+              )}
               <button
                 type="button"
                 data-list-row-btn="true"

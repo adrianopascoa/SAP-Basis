@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
   Check,
   Clock,
   Cloud,
+  CloudOff,
   Copy,
   Download,
   FileCode2,
@@ -59,6 +61,7 @@ import {
   type ExportScopeContext,
 } from '../../utils/notebookExport';
 import { formatPtBrPageTimestamp, getTrashDaysRemaining } from '../../utils/notebookStorage';
+import type { CloudSyncDiagnostics, CloudSyncStatus } from '../../utils/notebookCloudSync';
 
 export type BackstageSection =
   | 'info'
@@ -112,6 +115,9 @@ interface FileBackstageViewProps {
   onImportBackup: (file: File, mode?: 'replace' | 'merge') => Promise<void> | void;
   onExportFullBackup: () => void;
   onOpenCustomizeTags: () => void;
+  cloudStatus?: CloudSyncStatus;
+  cloudError?: CloudSyncDiagnostics | null;
+  lastCloudSyncedAt?: string | null;
   onNotify?: (
     type: 'success' | 'warning' | 'error' | 'info',
     title: string,
@@ -138,6 +144,9 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   onImportBackup,
   onExportFullBackup,
   onOpenCustomizeTags,
+  cloudStatus = 'unconfigured',
+  cloudError = null,
+  lastCloudSyncedAt = null,
   onNotify,
 }) => {
   const [section, setSection] = useState<BackstageSection>(initialSection);
@@ -863,10 +872,74 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     )}
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-                    <Check className="w-3.5 h-3.5" />
-                    Sincronizado localmente (IndexedDB)
-                  </span>
+                  {(() => {
+                    const formattedSyncTime = lastCloudSyncedAt
+                      ? (() => {
+                          const d = new Date(lastCloudSyncedAt);
+                          return Number.isNaN(d.getTime())
+                            ? null
+                            : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                        })()
+                      : null;
+                    if (cloudStatus === 'cloud') {
+                      return (
+                        <span
+                          title={
+                            formattedSyncTime
+                              ? `Sincronizado na nuvem (Supabase) e em cache local · Última sincronização às ${formattedSyncTime}`
+                              : 'Sincronizado na nuvem (Supabase) e em cache local (IndexedDB)'
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                        >
+                          <Cloud className="w-3.5 h-3.5" />
+                          {formattedSyncTime
+                            ? `Sincronizado na nuvem (${formattedSyncTime})`
+                            : 'Sincronizado na nuvem'}
+                        </span>
+                      );
+                    }
+                    if (cloudStatus === 'syncing') {
+                      return (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-[#0F62FE] dark:text-[#7CC4FF] border border-blue-200 dark:border-blue-800/60">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Sincronizando com a nuvem...
+                        </span>
+                      );
+                    }
+                    if (cloudStatus === 'offline') {
+                      return (
+                        <span
+                          title="Sem conexão com a nuvem; alterações salvas localmente no IndexedDB e serão enviadas ao reconectar."
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                        >
+                          <CloudOff className="w-3.5 h-3.5" />
+                          Offline · Salvo localmente (IndexedDB)
+                        </span>
+                      );
+                    }
+                    if (cloudStatus === 'error' || cloudStatus === 'table_missing') {
+                      return (
+                        <span
+                          title={
+                            cloudError?.message ||
+                            'Falha ao sincronizar na nuvem; alterações preservadas localmente no IndexedDB.'
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          {cloudStatus === 'table_missing'
+                            ? 'Nuvem pendente · Salvo localmente'
+                            : 'Erro na nuvem · Salvo localmente'}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                        <Check className="w-3.5 h-3.5" />
+                        Sincronizado localmente (IndexedDB)
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
