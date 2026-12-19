@@ -562,8 +562,8 @@ export async function parseSpreadsheetFileToHtmlTable(file: File): Promise<strin
 
 export async function compressImageFileToDataUrl(
   file: File,
-  maxWidth = 1400,
-  quality = 0.82
+  maxWidth = 1200,
+  quality = 0.74
 ): Promise<string> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

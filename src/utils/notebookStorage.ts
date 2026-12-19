@@ -564,29 +564,43 @@ export function hasPageSnapshotContent(
   return false;
 }
 
+const INLINE_BASE64_IMAGE_RE = /src=(["'])(data:image\/[a-z0-9.+-]+;base64,[^"']{2048,})\1/gi;
+
+function stripInlineImagesForVersion(html: string): string {
+  if (!html || !html.includes('data:image/')) return html;
+  return html.replace(
+    INLINE_BASE64_IMAGE_RE,
+    'src=$1$1 data-version-omitted-image="1"'
+  );
+}
+
 export function createPageVersionSnapshot(
   page: Pick<NotebookPage, 'title' | 'htmlContent' | 'noteContainers' | 'versions' | 'lastEditedBy'>,
   nowIso = new Date().toISOString(),
   editedBy?: string
 ): NotebookPageVersion[] {
   const existing = Array.isArray(page.versions) ? page.versions : [];
+  const compactHtml = stripInlineImagesForVersion(page.htmlContent);
+  const clonedContainers =
+    Array.isArray(page.noteContainers) && page.noteContainers.length > 0
+      ? page.noteContainers.map((c) => ({
+          ...c,
+          htmlContent: stripInlineImagesForVersion(c.htmlContent),
+        }))
+      : undefined;
   const latest = existing[0];
   if (
     latest &&
     latest.title === page.title &&
-    latest.htmlContent === page.htmlContent &&
-    areContainersEqual(latest.noteContainers, page.noteContainers)
+    latest.htmlContent === compactHtml &&
+    areContainersEqual(latest.noteContainers, clonedContainers)
   ) {
     return existing;
   }
-  const clonedContainers =
-    Array.isArray(page.noteContainers) && page.noteContainers.length > 0
-      ? page.noteContainers.map((c) => ({ ...c }))
-      : undefined;
   const snapshot: NotebookPageVersion = {
     id: generateNotebookId('ver'),
     title: page.title,
-    htmlContent: page.htmlContent,
+    htmlContent: compactHtml,
     noteContainers: clonedContainers,
     editedBy: editedBy || page.lastEditedBy,
     savedAt: nowIso,
@@ -607,11 +621,19 @@ export function upsertAutoPageVersion(
     return existing;
   }
   const latest = existing?.[0];
+  const compactHtml = stripInlineImagesForVersion(page.htmlContent);
+  const compactContainers =
+    Array.isArray(page.noteContainers) && page.noteContainers.length > 0
+      ? page.noteContainers.map((c) => ({
+          ...c,
+          htmlContent: stripInlineImagesForVersion(c.htmlContent),
+        }))
+      : undefined;
   if (
     latest &&
     latest.title === page.title &&
-    latest.htmlContent === page.htmlContent &&
-    areContainersEqual(latest.noteContainers, page.noteContainers)
+    latest.htmlContent === compactHtml &&
+    areContainersEqual(latest.noteContainers, compactContainers)
   ) {
     return existing;
   }

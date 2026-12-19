@@ -4,6 +4,7 @@ import {
   createDefaultWorkspaceState,
   loadStoredNotebookWorkspaceForUser,
   parseNotebookWorkspaceState,
+  purgeExpiredTrashedNotebooks,
   saveNotebookWorkspaceForUser,
 } from './notebookStorage';
 
@@ -1093,6 +1094,23 @@ async function probeSupabaseConnectivity(userId: string): Promise<boolean> {
   }
 }
 
+const lastSyncedPayloadDigestByUser = new Map<string, string>();
+
+function computeWorkspaceContentDigest(workspace: NotebookWorkspaceState): string {
+  // Exclude volatile updatedAt so identical content skips redundant Supabase upserts
+  const raw = JSON.stringify({
+    notebooks: workspace.notebooks,
+    trashedNotebooks: workspace.trashedNotebooks,
+    activeNotebookId: workspace.activeNotebookId,
+  });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${raw.length}:${(hash >>> 0).toString(16)}`;
+}
+
 export async function saveNotebookWorkspaceToCloud(
   userKey: string,
   workspace: NotebookWorkspaceState,
@@ -1111,8 +1129,22 @@ export async function saveNotebookWorkspaceToCloud(
     };
   }
 
-  const updatedAt = workspace.updatedAt || new Date().toISOString();
-  const payloadBytes = estimateWorkspacePayloadBytes(workspace);
+  const prunedTrash = Array.isArray(workspace.trashedNotebooks)
+    ? purgeExpiredTrashedNotebooks(workspace.trashedNotebooks)
+    : undefined;
+  const effectiveWorkspace: NotebookWorkspaceState =
+    prunedTrash && prunedTrash.length !== workspace.trashedNotebooks?.length
+      ? { ...workspace, trashedNotebooks: prunedTrash }
+      : workspace;
+
+  const contentDigest = computeWorkspaceContentDigest(effectiveWorkspace);
+  if (lastSyncedPayloadDigestByUser.get(userId) === contentDigest) {
+    setPendingCloudSync(userKey, false);
+    return { status: 'cloud', updatedAt: effectiveWorkspace.updatedAt };
+  }
+
+  const updatedAt = effectiveWorkspace.updatedAt || new Date().toISOString();
+  const payloadBytes = estimateWorkspacePayloadBytes(effectiveWorkspace);
 
   const attemptSave = async (
     payloadWorkspace: NotebookWorkspaceState,
@@ -1180,16 +1212,16 @@ export async function saveNotebookWorkspaceToCloud(
       }
     }
 
-    let lastAttemptedPayload = workspace;
+    let lastAttemptedPayload = effectiveWorkspace;
     let lastAttemptedBytes = payloadBytes;
     const shouldPreOptimize =
       (rejectedPayloadBytesThreshold !== null && payloadBytes >= rejectedPayloadBytesThreshold) ||
-      payloadBytes > 2_000_000;
+      payloadBytes > 512_000;
 
     let result: { savedUpdatedAt?: string; error?: unknown };
 
     if (shouldPreOptimize) {
-      const compactWs = buildCloudWorkspacePayload(workspace, 'compact-versions');
+      const compactWs = buildCloudWorkspacePayload(effectiveWorkspace, 'compact-versions');
       const optimizedWs = await optimizeWorkspaceImagesForCloud(compactWs, {
         maxWidth: 1150,
         quality: 0.74,
@@ -1201,7 +1233,7 @@ export async function saveNotebookWorkspaceToCloud(
       }
       result = await attemptSave(lastAttemptedPayload);
     } else {
-      result = await attemptSave(workspace);
+      result = await attemptSave(effectiveWorkspace);
     }
 
     if (result.error) {
@@ -1298,6 +1330,7 @@ export async function saveNotebookWorkspaceToCloud(
     }
 
     const savedUpdatedAt = result.savedUpdatedAt || updatedAt;
+    lastSyncedPayloadDigestByUser.set(userId, contentDigest);
     setPendingCloudSync(userKey, false);
     setLastCloudUpdatedAt(userId, savedUpdatedAt);
     notifyCloudRealtimePeers(userId, savedUpdatedAt);
