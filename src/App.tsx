@@ -1161,7 +1161,7 @@ export default function App() {
           {/* Zone 2: Segmented pill navigation with icons */}
           <nav
             aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto max-w-full"
+            className="hidden xl:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto max-w-full"
           >
             {[
               { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen, prefetch: false },
@@ -1352,10 +1352,10 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile navigation strip */}
+        {/* Mobile & tablet navigation strip */}
         <nav
-          aria-label="Navegação móvel"
-          className="flex md:hidden items-center gap-1.5 px-4 py-2 border-t border-[#E0E4EC] overflow-x-auto bg-[#F8FAFC]"
+          aria-label="Navegação móvel e tablet"
+          className="flex xl:hidden items-center lg:justify-center gap-1.5 px-3 sm:px-4 py-2 border-t border-[#E0E4EC] dark:border-[#233046] overflow-x-auto bg-[#F8FAFC] dark:bg-[#0D1524]"
         >
           {[
             { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen },
@@ -1383,10 +1383,10 @@ export default function App() {
               data-list-row-btn="true"
               onClick={() => setRoute(id)}
               aria-current={active ? 'page' : undefined}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors ${
                 active
                   ? 'bg-[#0F62FE] text-white shadow-xs !opacity-100'
-                  : 'bg-white text-slate-600 border border-[#E0E4EC] hover:bg-[#EFF5FF] hover:text-[#003865]'
+                  : 'bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 border border-[#E0E4EC] dark:border-[#233046] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:text-[#003865] dark:hover:text-white'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

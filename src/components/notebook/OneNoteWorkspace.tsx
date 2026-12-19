@@ -149,6 +149,11 @@ import {
   type PageUndoSnapshot,
 } from '../../utils/notebookUndo';
 import { copyRichContentToClipboard, copyTextToClipboard } from '../../utils/clipboard';
+import {
+  computeNewBoxPlacementOnCanvas,
+  computeResponsiveCanvasViewport,
+  type ResponsiveCanvasViewportResult,
+} from '../../utils/notebookCanvasLayout';
 import { generateFilePrintout } from '../../utils/filePrintout';
 import {
   SECTION_EXPORT_FORMAT_OPTIONS,
@@ -646,6 +651,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [isFullPageMode, setIsFullPageMode] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [zoomPageWidth, setZoomPageWidth] = useState(false);
+  const [canvasViewportWidth, setCanvasViewportWidth] = useState(0);
+  const canvasViewportRef = useRef<ResponsiveCanvasViewportResult>({
+    shiftX: 0,
+    effectiveScale: 1,
+    canvasMinWidth: undefined,
+  });
+  const frozenCanvasViewportRef = useRef<ResponsiveCanvasViewportResult | null>(null);
   const [isPaperSizeModalOpen, setIsPaperSizeModalOpen] = useState(false);
   const [isQuickStickyOpen, setIsQuickStickyOpen] = useState(false);
   const [keepAlwaysVisible, setKeepAlwaysVisible] = useState(false);
@@ -1920,7 +1932,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   // Global pointer drag & resize handler for Note Containers and Canvas Attachments
   useEffect(() => {
     if (!containerInteraction) return;
-    const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+    const scale = canvasViewportRef.current.effectiveScale || 1;
     let lastClientX = containerInteraction.startClientX;
     let lastClientY = containerInteraction.startClientY;
     let rafId = 0;
@@ -2179,7 +2191,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       const canvasEl = canvasAreaRef.current;
       if (canvasEl) {
         const canvasRect = canvasEl.getBoundingClientRect();
-        const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+        const { effectiveScale: scale, shiftX } = canvasViewportRef.current;
         let caretRect = range.getBoundingClientRect();
         if (caretRect.width === 0 && caretRect.height === 0 && caretRect.left === 0 && caretRect.top === 0) {
           const fallbackNode =
@@ -2192,13 +2204,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         }
         if (caretRect.left !== 0 || caretRect.top !== 0) {
           lastCanvasCursorPosRef.current = {
-            x: Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale)),
+            x: Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale + shiftX)),
             y: Math.max(0, Math.round((caretRect.top - canvasRect.top) / scale)),
           };
         }
       }
     }
-  }, [findEditorForNode, zoomPageWidth, zoomPercent]);
+  }, [findEditorForNode]);
 
   const restoreSelection = useCallback((): HTMLDivElement | null => {
     const targetEl = getActiveEditorEl();
@@ -3078,7 +3090,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const resolveCanvasCursorPosition = useCallback(
     (preferredWidth: number): { x: number; y: number; width: number; existingEmptyContainerId?: string } => {
       const canvasEl = canvasAreaRef.current;
-      const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+      const { effectiveScale: scale, shiftX } = canvasViewportRef.current;
       const clampedWidth = Math.max(140, Math.round(preferredWidth));
 
       // Check if an active empty noteContainer is currently focused at the clicked cursor spot
@@ -3125,7 +3137,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             if (node) caretRect = node.getBoundingClientRect();
           }
           if (caretRect.left !== 0 || caretRect.top !== 0) {
-            const rawX = Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale));
+            const rawX = Math.max(0, Math.round((caretRect.left - canvasRect.left) / scale + shiftX));
             const rawY = Math.max(0, Math.round((caretRect.top - canvasRect.top) / scale));
             return {
               x: rawX,
@@ -3161,8 +3173,6 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       activePage?.noteContainers,
       findEditorForNode,
       hasHtmlRenderableContent,
-      zoomPageWidth,
-      zoomPercent,
     ]
   );
 
@@ -3511,13 +3521,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       const canvasEl = canvasAreaRef.current;
       if (!canvasEl) return { x: 24, y: 20 };
       const rect = canvasEl.getBoundingClientRect();
-      const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+      const { effectiveScale: scale, shiftX } = canvasViewportRef.current;
       return {
-        x: Math.max(0, Math.round((clientX - rect.left) / scale - 10)),
+        x: Math.max(0, Math.round((clientX - rect.left) / scale + shiftX - 10)),
         y: Math.max(0, Math.round((clientY - rect.top) / scale - 20)),
       };
     },
-    [zoomPageWidth, zoomPercent]
+    []
   );
 
   const spawnNoteContainerAt = useCallback(
@@ -4751,7 +4761,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     const canvasEl = canvasAreaRef.current;
     if (!canvasEl) return;
 
-    const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+    const scale = canvasViewportRef.current.effectiveScale || 1;
     const startRect = canvasEl.getBoundingClientRect();
     const startX = Math.max(0, (e.clientX - startRect.left) / scale);
     const startY = Math.max(0, (e.clientY - startRect.top) / scale);
@@ -4902,13 +4912,17 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     if (!canvasEl) return;
 
     const rect = canvasEl.getBoundingClientRect();
-    const scale = zoomPageWidth ? 1 : zoomPercent / 100;
+    const { effectiveScale: scale, shiftX } = canvasViewportRef.current;
     const relX = (e.clientX - rect.left) / scale;
     const relY = (e.clientY - rect.top) / scale;
 
-    const x = Math.max(0, Math.round(relX - 10));
-    const width = 320;
-    const y = Math.max(0, Math.round(relY - 26));
+    const { x, y, width } = computeNewBoxPlacementOnCanvas({
+      relX,
+      relY,
+      shiftX,
+      viewportWidth: canvasViewportWidth,
+      defaultWidth: 320,
+    });
 
     lastCanvasCursorPosRef.current = { x, y };
     setSelectedContainerId(null);
@@ -6930,6 +6944,77 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     [activePage?.paperSize]
   );
 
+  useEffect(() => {
+    if (!isActive || !isLoaded || activeRibbon === 'arquivo' || isActiveTabLocked) return;
+    const el = canvasScrollRef.current;
+    if (!el) return;
+    const measure = () => {
+      const clientW = el.clientWidth;
+      if (clientW <= 0) return;
+      const horizontalPad = clientW < 640 ? 32 : 48;
+      const rawInner = Math.max(0, clientW - horizontalPad);
+      const paperInner = activePaperConfig?.maxWidthPx
+        ? Math.max(0, activePaperConfig.maxWidthPx - horizontalPad)
+        : rawInner;
+      const nextWidth = Math.min(rawInner, paperInner);
+      setCanvasViewportWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [
+    activePage?.id,
+    activePaperConfig?.maxWidthPx,
+    activeRibbon,
+    isActive,
+    isActiveTabLocked,
+    isLoaded,
+  ]);
+
+  const computedCanvasViewport = useMemo(() => {
+    const positionedItems: Array<{ x: number; width: number }> = [];
+    for (const box of activePage?.noteContainers || []) {
+      positionedItems.push({ x: box.x, width: box.width });
+    }
+    for (const att of activePage?.attachments || []) {
+      if (typeof att.x === 'number' && typeof att.y === 'number') {
+        positionedItems.push({ x: att.x, width: att.width ?? 148 });
+      }
+    }
+    const hasMainContent = hasHtmlRenderableContent(activePage?.htmlContent || '');
+    return computeResponsiveCanvasViewport({
+      viewportWidth: canvasViewportWidth,
+      items: positionedItems,
+      hasMainContent,
+      manualZoomPercent: zoomPercent,
+      zoomPageWidth,
+    });
+  }, [
+    activePage?.attachments,
+    activePage?.htmlContent,
+    activePage?.noteContainers,
+    canvasViewportWidth,
+    hasHtmlRenderableContent,
+    zoomPageWidth,
+    zoomPercent,
+  ]);
+
+  if (containerInteraction) {
+    if (!frozenCanvasViewportRef.current) {
+      frozenCanvasViewportRef.current = canvasViewportRef.current;
+    }
+  } else {
+    frozenCanvasViewportRef.current = null;
+  }
+
+  const activeCanvasViewport = frozenCanvasViewportRef.current ?? computedCanvasViewport;
+  canvasViewportRef.current = activeCanvasViewport;
+
   return (
     <div
       className={
@@ -7798,7 +7883,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 canvasY: pt.y,
               });
             }}
-            className={`relative p-6 min-h-full shrink-0 flex flex-col gap-4 ${
+            className={`relative p-4 sm:p-6 min-h-full shrink-0 flex flex-col gap-4 ${
               activePaperConfig?.maxWidthPx ? 'mx-auto w-full' : ''
             } ${marqueeBox ? 'cursor-crosshair select-none' : ''}`}
             style={{
@@ -7806,7 +7891,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               maxWidth: activePaperConfig?.maxWidthPx
                 ? `${activePaperConfig.maxWidthPx}px`
                 : undefined,
-              zoom: zoomPageWidth ? 1 : zoomPercent / 100,
+              minWidth:
+                !activePaperConfig?.maxWidthPx && activeCanvasViewport.canvasMinWidth
+                  ? `${activeCanvasViewport.canvasMinWidth + (canvasViewportWidth > 0 && canvasViewportWidth < 600 ? 32 : 48)}px`
+                  : undefined,
+              zoom: activeCanvasViewport.effectiveScale,
             }}
           >
             {/* Page Title + Date/Time line (hidden when Ocultar Título da Página is enabled) */}
@@ -7926,7 +8015,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   className={`relative flex-1 ${marqueeBox ? 'cursor-crosshair select-none' : 'cursor-text select-text'}`}
                   style={{
                     minHeight: `${Math.max(420, maxBoxBottom + 120)}px`,
-                    minWidth: maxBoxRight > 0 ? `${maxBoxRight + 160}px` : undefined,
+                    minWidth: activeCanvasViewport.canvasMinWidth
+                      ? `${activeCanvasViewport.canvasMinWidth}px`
+                      : maxBoxRight > 0 && containerInteraction
+                        ? `${Math.max(0, maxBoxRight - activeCanvasViewport.shiftX)}px`
+                        : undefined,
                   }}
                 >
                   {/* Marquee drag-to-select rectangle */}
@@ -8152,7 +8245,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                               : 'border-transparent hover:border-[#CBD5E1] dark:hover:border-[#334155]'
                         }`}
                         style={{
-                          left: `${renderX}px`,
+                          left: `${Math.max(0, renderX - activeCanvasViewport.shiftX)}px`,
                           top: `${renderY}px`,
                           width: `${renderWidth}px`,
                           backgroundColor: isActiveOrInteracting
@@ -8435,7 +8528,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       <CanvasAttachmentTile
                         key={att.id}
                         attachment={att}
-                        x={renderX}
+                        x={Math.max(0, renderX - activeCanvasViewport.shiftX)}
                         y={renderY}
                         width={renderWidth}
                         isSelected={isSelectedAtt}
