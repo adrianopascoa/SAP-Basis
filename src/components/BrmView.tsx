@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Briefcase, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
+import { AlertTriangle, Briefcase, Eraser, FileCode2, FileInput, Mail, X } from 'lucide-react';
 import { BrmFormState, LogHistoryFormSnapshot } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
@@ -64,6 +64,20 @@ export const BrmView: React.FC<BrmViewProps> = ({
   const [lastActionMode, setLastActionMode] = useState<'tecnico' | 'cobranca' | null>(null);
   const [missingFields, setMissingFields] = useState<string[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [isLoadExampleConfirmOpen, setIsLoadExampleConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isLoadExampleConfirmOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLoadExampleConfirmOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLoadExampleConfirmOpen]);
 
   const getBrmIncompleteFields = (
     currentForm: BrmFormState,
@@ -301,6 +315,7 @@ export const BrmView: React.FC<BrmViewProps> = ({
     setForm(BRM_EXAMPLE_STATE);
     setMissingFields([]);
     setConfirmClear(false);
+    setIsLoadExampleConfirmOpen(false);
     onNotify('info', 'Exemplo carregado', 'Dados fictícios de TASK0000456 preenchidos para conferência.');
   };
 
@@ -323,7 +338,10 @@ export const BrmView: React.FC<BrmViewProps> = ({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={handleLoadExample}
+            onClick={() => {
+              setConfirmClear(false);
+              setIsLoadExampleConfirmOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileInput className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
@@ -654,6 +672,68 @@ export const BrmView: React.FC<BrmViewProps> = ({
           />
         </div>
       </div>
+
+      {isLoadExampleConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="brm-load-example-confirm-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setIsLoadExampleConfirmOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA] shrink-0">
+                  <FileInput className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <h2
+                  id="brm-load-example-confirm-title"
+                  className="text-sm font-semibold text-[#003865] dark:text-slate-100"
+                >
+                  Confirmar carregamento de exemplo
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsLoadExampleConfirmOpen(false)}
+                aria-label="Fechar confirmação"
+                className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-5 py-4">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                Tem certeza que deseja carregar os dados fictícios de exemplo? Os campos preenchidos atualmente no formulário BRM serão substituídos.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111927] border-t border-[#E0E4EC] dark:border-[#233046]">
+              <button
+                type="button"
+                onClick={() => setIsLoadExampleConfirmOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleLoadExample}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileInput className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sim, carregar exemplo</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
