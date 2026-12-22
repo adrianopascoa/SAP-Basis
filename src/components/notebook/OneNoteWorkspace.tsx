@@ -11,6 +11,7 @@ import {
   FolderInput,
   FolderKanban,
   History,
+  List,
   Lock,
   Minimize2,
   MoreVertical,
@@ -344,6 +345,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [showPageDetails, setShowPageDetails] = useState(false);
+  const [isMobilePagesOpen, setIsMobilePagesOpen] = useState(false);
 
   // Tab management states
   const [tabMenuAnchor, setTabMenuAnchor] = useState<TabMenuAnchor | null>(null);
@@ -7202,7 +7204,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       {viewPrefs.tabsLayout === 'horizontal' && (
       <div
         ref={tabsBarRef}
-        className="relative z-[1] shrink-0 px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto"
+        className="nb-scroll relative z-[1] shrink-0 px-3 pt-2 bg-[#F1F5F9] dark:bg-[#0D1524] border-b-[3px] flex items-end gap-1 overflow-x-auto scroll-smooth"
         style={{ borderBottomColor: activeColor.bg }}
       >
         {activeNotebook.tabs.map((tab) => {
@@ -7394,14 +7396,14 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                 value={globalSearchQuery}
                 onChange={(e) => setGlobalSearchQuery(e.target.value)}
                 placeholder="Buscar em todas as abas, páginas e checklists..."
-                className="w-full h-9 rounded border border-[#CBD5E1] bg-white pl-8 pr-8 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] pl-8 pr-8 text-xs text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none"
               />
               {globalSearchQuery && (
                 <button
                   type="button"
                   data-list-row-btn="true"
                   onClick={() => setGlobalSearchQuery('')}
-                  className="p-1 text-slate-400 hover:text-slate-700 absolute right-1.5 top-1.5 !opacity-100"
+                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-1.5 top-1.5 !opacity-100"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -7411,16 +7413,16 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
               type="button"
               data-list-row-btn="true"
               onClick={() => setIsGlobalSearchOpen(false)}
-              className="px-3 h-9 text-xs font-medium text-slate-600 bg-white border border-[#CBD5E1] rounded !opacity-100"
+              className="px-3 h-9 text-xs font-medium text-slate-600 dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded !opacity-100"
             >
               Fechar
             </button>
           </div>
 
           {globalSearchQuery.trim() && (
-            <div className="max-h-48 overflow-y-auto divide-y divide-[#E0E4EC] bg-white border border-[#CBD5E1] rounded">
+            <div className="max-h-48 overflow-y-auto divide-y divide-[#E0E4EC] dark:divide-[#233046] bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded">
               {globalSearchResults.length === 0 ? (
-                <p className="px-3 py-3 text-xs text-slate-500 text-center">
+                <p className="px-3 py-3 text-xs text-slate-500 dark:text-slate-400 text-center">
                   Nenhuma anotação encontrada para "{globalSearchQuery}".
                 </p>
               ) : (
@@ -7433,7 +7435,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       handleSelectPage(res.tabId, res.pageId);
                       setIsGlobalSearchOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-[#EFF5FF] flex items-center justify-between gap-3 !opacity-100"
+                    className="w-full text-left px-3 py-2 hover:bg-[#EFF5FF] dark:hover:bg-[#17263E] flex items-center justify-between gap-3 !opacity-100"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -7441,15 +7443,15 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: TAB_COLOR_MAP[res.tabColor].dot }}
                         />
-                        <span className="text-[11px] font-semibold text-slate-500">
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                           {res.tabName}
                         </span>
-                        <span className="text-xs font-semibold text-[#003865] truncate">
+                        <span className="text-xs font-semibold text-[#003865] dark:text-slate-100 truncate">
                           {res.pageTitle}
                         </span>
                       </div>
                       {res.snippet && (
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5 pl-4">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 pl-4">
                           {res.snippet}
                         </p>
                       )}
@@ -7487,19 +7489,19 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
       {/* Main Split Area: Left Editor Canvas + Right Pages Panel (OneNote layout) */}
       {isActiveTabLocked ? (
-        <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] flex items-center justify-center p-6 rounded-b-[7px]">
+        <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8FAFC] dark:bg-[#0D1420] flex items-center justify-center p-6 rounded-b-[7px]">
           <form
             onSubmit={(e) => void handleUnlockTabSubmit(e)}
-            className="w-full max-w-sm bg-white border border-[#CBD5E1] rounded-lg shadow-sm p-6 space-y-4 text-center"
+            className="w-full max-w-sm bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-sm p-6 space-y-4 text-center"
           >
-            <div className="w-11 h-11 rounded-full bg-[#EFF5FF] text-[#0F62FE] inline-flex items-center justify-center mx-auto">
+            <div className="w-11 h-11 rounded-full bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#60A5FA] inline-flex items-center justify-center mx-auto">
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#003865]">
+              <h3 className="text-sm font-bold text-[#003865] dark:text-slate-100">
                 Esta seção está protegida por senha
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Digite a senha da seção <strong>{activeTab.name}</strong> para visualizar e editar
                 suas páginas.
               </p>
@@ -7648,14 +7650,91 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           </aside>
         )}
 
-        {/* Left/Center: Page Canvas */}
-        <div
-          ref={canvasScrollRef}
-          className="flex-1 min-h-0 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto overscroll-contain"
-          style={{
-            backgroundColor: activePageSurfaceBg,
-          }}
-        >
+        {/* Left/Center: Mobile quick pages bar + Page Canvas */}
+        <div className="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
+          {/* Compact Mobile Quick Pages Bar (below lg) */}
+          <div className="lg:hidden shrink-0 px-3 py-2 flex items-center justify-between gap-2 bg-[#F8FAFC] dark:bg-[#0D1422] border-b border-slate-200 dark:border-[#233046]">
+            <button
+              type="button"
+              data-list-row-btn="true"
+              aria-expanded={isMobilePagesOpen}
+              onClick={() => setIsMobilePagesOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-white dark:bg-[#161F30] border border-slate-200 dark:border-[#233046] text-[#003865] dark:text-[#7CC4FF] hover:bg-slate-50 dark:hover:bg-[#1E293B] min-w-0 cursor-pointer transition-colors !opacity-100"
+            >
+              <List className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Páginas ({sortedPages.length})</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform ${
+                  isMobilePagesOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              data-list-row-btn="true"
+              onClick={() => {
+                setIsMobilePagesOpen(false);
+                handleAddPage();
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] shrink-0 cursor-pointer transition-colors !opacity-100"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Página</span>
+            </button>
+          </div>
+
+          {/* Collapsible Mobile Pages Drawer (below lg) */}
+          {isMobilePagesOpen && (
+            <div
+              role="region"
+              aria-label="Lista rápida de páginas"
+              className="lg:hidden shrink-0 max-h-56 overflow-y-auto overscroll-contain px-3 py-2 space-y-1 bg-[#F8FAFC] dark:bg-[#0D1422] border-b border-slate-200 dark:border-[#233046]"
+            >
+              {sortedPages.map((pg) => {
+                const isActive = pg.id === activePage.id;
+                const indentLevel = pg.indentLevel || 0;
+                const padClass = indentLevel === 1 ? 'pl-6' : indentLevel === 2 ? 'pl-9' : 'pl-3';
+                return (
+                  <button
+                    key={pg.id}
+                    type="button"
+                    data-list-row-btn="true"
+                    onClick={() => {
+                      handleSelectPage(activeTab.id, pg.id);
+                      setIsMobilePagesOpen(false);
+                    }}
+                    className={`w-full text-left pr-3 py-1.5 ${padClass} rounded text-xs flex items-center gap-1.5 transition-colors cursor-pointer !opacity-100 ${
+                      isActive
+                        ? 'font-bold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] border-l-2 border-l-[#0F62FE]'
+                        : 'font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    {indentLevel > 0 && (
+                      <span aria-hidden="true" className="opacity-60 shrink-0">
+                        ↳
+                      </span>
+                    )}
+                    {viewPrefs.showUnreadHighlights && pg.isUnread && (
+                      <span
+                        title="Página não lida"
+                        className="w-1.5 h-1.5 rounded-full bg-[#0F62FE] dark:bg-[#7CC4FF] shrink-0"
+                      />
+                    )}
+                    <span className="truncate">{pg.title || 'Página sem título'}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            ref={canvasScrollRef}
+            className="flex-1 min-h-0 flex flex-col bg-white dark:bg-[#111927] min-w-0 overflow-auto overscroll-contain"
+            style={{
+              backgroundColor: activePageSurfaceBg,
+            }}
+          >
           <div
             onPointerDown={handleCanvasPointerDown}
             onContextMenu={(e) => {
@@ -8433,6 +8512,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             })()}
           </div>
         </div>
+        </div>
 
         {/* Revisão Side Drawer (Ortografia, Sinônimos, Acessibilidade, Traduzir, Anotações Vinculadas) */}
         {reviewPanel && (
@@ -9057,22 +9137,22 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       type="button"
                       data-list-row-btn="true"
                       onClick={() => handleDuplicateTab(dlgTab.id)}
-                      className="w-full p-3 text-left rounded border border-[#CBD5E1] hover:border-[#0F62FE] hover:bg-[#EFF5FF] !opacity-100"
+                      className="w-full p-3 text-left rounded border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] hover:bg-[#EFF5FF] dark:hover:bg-[#17263E] !opacity-100"
                     >
-                      <p className="font-bold text-[#003865]">Copiar seção inteira</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="font-bold text-[#003865] dark:text-slate-100">Copiar seção inteira</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         Cria uma nova aba duplicando todas as {dlgTab.pages.length} página(s).
                       </p>
                     </button>
 
-                    <div className="pt-2 border-t border-[#E0E4EC] space-y-2">
-                      <p className="font-semibold text-slate-600">Mover posição da aba:</p>
+                    <div className="pt-2 border-t border-[#E0E4EC] dark:border-[#233046] space-y-2">
+                      <p className="font-semibold text-slate-600 dark:text-slate-300">Mover posição da aba:</p>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           data-list-row-btn="true"
                           onClick={() => handleMoveTabToEdge(dlgTab.id, 'start')}
-                          className="px-3 py-2 rounded border border-[#CBD5E1] hover:bg-[#EFF5FF] font-medium text-[#003865] !opacity-100"
+                          className="px-3 py-2 rounded border border-[#CBD5E1] dark:border-[#334155] hover:bg-[#EFF5FF] dark:hover:bg-[#17263E] font-medium text-[#003865] dark:text-slate-200 !opacity-100"
                         >
                           Mover para o Início
                         </button>
@@ -9080,7 +9160,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           type="button"
                           data-list-row-btn="true"
                           onClick={() => handleMoveTabToEdge(dlgTab.id, 'end')}
-                          className="px-3 py-2 rounded border border-[#CBD5E1] hover:bg-[#EFF5FF] font-medium text-[#003865] !opacity-100"
+                          className="px-3 py-2 rounded border border-[#CBD5E1] dark:border-[#334155] hover:bg-[#EFF5FF] dark:hover:bg-[#17263E] font-medium text-[#003865] dark:text-slate-200 !opacity-100"
                         >
                           Mover para o Fim
                         </button>
@@ -9091,18 +9171,18 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
 
                 {sectionDialog.type === 'merge' && (
                   <div className="space-y-3 text-xs">
-                    <p className="text-slate-600">
+                    <p className="text-slate-600 dark:text-slate-300">
                       Mover ou copiar as <strong>{dlgTab.pages.length}</strong> página(s) de{' '}
                       <strong>{dlgTab.name}</strong> para outra seção:
                     </p>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                         Seção de destino
                       </label>
                       <select
                         value={mergeTargetTabId}
                         onChange={(e) => setMergeTargetTabId(e.target.value)}
-                        className="w-full h-9 rounded border border-[#CBD5E1] bg-white px-2.5 text-xs text-[#1E293B]"
+                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2.5 text-xs text-[#1E293B] dark:text-slate-100"
                       >
                         {activeNotebook.tabs
                           .filter((t) => t.id !== dlgTab.id)
@@ -9113,7 +9193,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           ))}
                       </select>
                     </div>
-                    <label className="inline-flex items-center gap-2 text-slate-600 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={mergeRemoveSource}
@@ -9122,11 +9202,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                       />
                       <span>Remover a seção "{dlgTab.name}" após mesclar</span>
                     </label>
-                    <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E4EC]">
+                    <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
                       <button
                         type="button"
                         onClick={() => setSectionDialog(null)}
-                        className="px-3 py-1.5 rounded border border-[#CBD5E1] text-slate-600"
+                        className="px-3 py-1.5 rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300"
                       >
                         Cancelar
                       </button>
@@ -9136,7 +9216,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                         onClick={() =>
                           handleMergeTabInto(dlgTab.id, mergeTargetTabId, mergeRemoveSource)
                         }
-                        className="px-4 py-1.5 rounded font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-300"
+                        className="px-4 py-1.5 rounded font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-[#233046] dark:disabled:text-slate-400"
                       >
                         Mesclar Seções
                       </button>

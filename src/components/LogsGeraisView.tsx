@@ -37,6 +37,7 @@ import {
 import { copyTextToClipboard } from '../utils/clipboard';
 import { clearDraft, DRAFT_KEYS, loadDraft, saveDraftDebounced } from '../utils/draftStorage';
 import { LogConsole } from './LogConsole';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
 import {
   PlaceholderWarningBanner,
@@ -157,19 +158,6 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       document.removeEventListener('keydown', handleEscape);
     };
   }, [isTemplateMenuOpen]);
-
-  useEffect(() => {
-    if (!isLoadExampleConfirmOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsLoadExampleConfirmOpen(false);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isLoadExampleConfirmOpen]);
 
   useEffect(() => {
     saveDraftDebounced(DRAFT_KEYS.LOGS_GERAIS, {
@@ -459,6 +447,9 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
             />
             <span>Logs Gerais</span>
           </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Selecione um modelo padrão ou personalizado para gerar e salvar comunicados rápidos.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -487,51 +478,36 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
             <span>Carregar Exemplo</span>
           </button>
 
-          {confirmClear ? (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-[#DA1E28]/40 bg-red-50 dark:bg-rose-950/35 px-2.5 py-1">
-              <span className="text-xs font-medium text-[#DA1E28] dark:text-rose-300 whitespace-nowrap">
-                Limpar campos?
-              </span>
-              <button
-                type="button"
-                onClick={handleClear}
-                className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Confirmar
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
-                className="px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmClear(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Eraser className="w-3.5 h-3.5" />
-              <span>Limpar</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setConfirmClear(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Eraser className="w-3.5 h-3.5" />
+            <span>Limpar</span>
+          </button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Left: Template selection & dynamic parameters */}
         <div className="xl:col-span-5 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
             {/* Search filter */}
             <div>
-              <label
-                htmlFor="general-log-search"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
-                Filtrar modelos
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label
+                  htmlFor="general-log-search"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Filtrar modelos
+                </label>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  {searchQuery.trim()
+                    ? `${filteredTemplates.length} de ${allTemplateItems.length} modelo${allTemplateItems.length === 1 ? '' : 's'}`
+                    : `${allTemplateItems.length} modelo${allTemplateItems.length === 1 ? '' : 's'}`}
+                </span>
+              </div>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute left-2.5 top-2.5" />
                 <input
@@ -541,14 +517,14 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Digite SU53, senha, aprovadores..."
-                  className="w-full h-9 rounded border border-[#CBD5E1] bg-white pl-8 pr-8 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                  className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] pl-8 pr-8 text-xs text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => handleSearchChange('')}
                     aria-label="Limpar filtro de modelos"
-                    className="p-1 text-slate-400 hover:text-slate-700 absolute right-1.5 top-1.5"
+                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-1.5 top-1.5 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -560,13 +536,13 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <label
                   htmlFor="general-log-select"
-                  className="block text-xs font-semibold text-slate-700"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Modelo de Log Geral
                 </label>
                 {activeCustom && (
-                  <span className="text-[11px] font-medium text-[#003865]">
-                    Modelo personalizado
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] text-[10.5px] font-semibold text-[#003865] dark:text-[#93C5FD]">
+                    Personalizado
                   </span>
                 )}
               </div>
@@ -579,13 +555,13 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                     aria-haspopup="listbox"
                     aria-expanded={isTemplateMenuOpen}
                     onClick={() => setIsTemplateMenuOpen((prev) => !prev)}
-                    className="w-full h-9 rounded border border-[#CBD5E1] bg-white px-2.5 text-sm font-medium text-[#003865] dark:!text-white !opacity-100 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 flex items-center justify-between gap-2 text-left"
+                    className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2.5 text-sm font-medium text-[#003865] dark:text-slate-100 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 flex items-center justify-between gap-2 text-left cursor-pointer"
                   >
                     <span className="truncate">
                       {isCurrentFavorite ? `★ ${activeTitle}` : activeTitle}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 shrink-0 text-slate-500 dark:text-slate-300 transition-transform ${
+                      className={`w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${
                         isTemplateMenuOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -595,10 +571,10 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                     <div
                       role="listbox"
                       aria-label="Modelo de Log Geral"
-                      className="absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto rounded border border-[#CBD5E1] bg-white shadow-lg divide-y divide-[#E0E4EC]"
+                      className="absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-lg divide-y divide-[#E0E4EC] dark:divide-[#233046]"
                     >
                       {filteredTemplates.length === 0 ? (
-                        <div className="px-3.5 py-3 text-xs text-slate-500">
+                        <div className="px-3.5 py-3 text-xs text-slate-500 dark:text-slate-400">
                           Nenhum modelo encontrado.
                         </div>
                       ) : (
@@ -613,23 +589,23 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                               aria-selected={isSelected}
                               data-list-row-btn="true"
                               onClick={() => handleTemplateChange(tpl.id)}
-                              className={`group w-full text-left px-3.5 py-2.5 text-sm font-medium flex items-center justify-between gap-3 transition-colors !opacity-100 hover:bg-[#E8F0FE] ${
-                                isSelected ? 'bg-[#EFF5FF]' : ''
+                              className={`group w-full text-left px-3.5 py-2.5 text-sm font-medium flex items-center justify-between gap-3 transition-colors hover:bg-[#E8F0FE] dark:hover:bg-[#1C273A] cursor-pointer ${
+                                isSelected ? 'bg-[#EFF5FF] dark:bg-[#17263E]' : ''
                               }`}
                             >
                               <span
                                 className={`truncate ${
                                   isSelected
-                                    ? 'text-[#003865] dark:!text-[#BAE6FD]'
-                                    : 'text-[#1E293B] dark:!text-white group-hover:text-[#003865] dark:group-hover:!text-[#BAE6FD]'
+                                    ? 'text-[#003865] dark:text-[#93C5FD]'
+                                    : 'text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#93C5FD]'
                                 }`}
                               >
                                 {favoriteSet.has(tpl.id) ? `★ ${tpl.title}` : tpl.title}
                               </span>
                               {isSelected ? (
-                                <Check className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />
+                                <Check className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" />
                               ) : (
-                                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F62FE] shrink-0" />
+                                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#60A5FA] shrink-0" />
                               )}
                             </button>
                           );
@@ -648,17 +624,17 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                   aria-label={isCurrentFavorite ? 'Desafixar modelo' : 'Fixar modelo'}
                   aria-pressed={isCurrentFavorite}
                   title={isCurrentFavorite ? 'Remover dos fixados' : 'Fixar no topo da lista'}
-                  className={`h-9 w-9 inline-flex items-center justify-center rounded border transition-colors shrink-0 ${
+                  className={`h-9 w-9 inline-flex items-center justify-center rounded border transition-colors shrink-0 cursor-pointer ${
                     isCurrentFavorite
-                      ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50 text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-500/25'
-                      : 'border-[#CBD5E1] bg-white text-slate-400 hover:text-amber-500 hover:bg-slate-50'
+                      ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-500 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/25'
+                      : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-slate-400 hover:text-amber-500 hover:bg-slate-50 dark:hover:bg-[#1C273A]'
                   }`}
                 >
                   <Star className="w-4 h-4" fill={isCurrentFavorite ? 'currentColor' : 'none'} />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">{activeDescription}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">{activeDescription}</p>
 
               {activeCustom && (
                 <div className="flex flex-wrap items-center gap-2 mt-2.5">
@@ -669,53 +645,30 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                       setEditingCustomTemplate(activeCustom);
                       setIsCustomModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors cursor-pointer"
                   >
                     <Edit3 className="w-3 h-3" />
                     <span>Editar Modelo</span>
                   </button>
 
-                  {confirmDeleteId === activeCustom.id ? (
-                    <>
-                      <button
-                        id="general-log-confirm-delete-btn"
-                        type="button"
-                        onClick={() => {
-                          onDeleteCustomGeneralLog(activeCustom.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded transition-colors"
-                      >
-                        <span>Confirmar exclusão</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 rounded"
-                      >
-                        <span>Cancelar</span>
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      id="general-log-delete-btn"
-                      type="button"
-                      onClick={() => setConfirmDeleteId(activeCustom.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded transition-colors"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      <span>Excluir</span>
-                    </button>
-                  )}
+                  <button
+                    id="general-log-delete-btn"
+                    type="button"
+                    onClick={() => setConfirmDeleteId(activeCustom.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#DA1E28] dark:text-rose-300 bg-white dark:bg-[#1C273A] border border-red-200 dark:border-rose-500/40 hover:bg-red-50 dark:hover:bg-rose-950/50 rounded transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Excluir</span>
+                  </button>
                 </div>
               )}
             </div>
 
             {activeHasGreeting && (
-              <div className="pt-3 border-t border-[#E0E4EC]">
+              <div className="pt-3 border-t border-[#E0E4EC] dark:border-[#233046]">
                 <label
                   htmlFor="general-log-greeting"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
                   Saudação por turno
                 </label>
@@ -726,7 +679,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                     setGreetingMode(e.target.value as 'auto' | GreetingShift);
                     setManualOutput(null);
                   }}
-                  className="w-full h-9 rounded border border-[#CBD5E1] bg-white px-2.5 text-sm text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                  className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-2.5 text-sm text-[#1E293B] dark:text-slate-100 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                 >
                   <option value="auto">Automático ({autoGreeting})</option>
                   <option value="Bom dia">Bom dia</option>
@@ -738,7 +691,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
 
             {activeCustom ? (
               customVariables.length > 0 ? (
-                <div className="pt-3 border-t border-[#E0E4EC] space-y-3.5">
+                <div className="pt-3 border-t border-[#E0E4EC] dark:border-[#233046] space-y-3.5">
                   {customVariables.map((varName) => {
                     const inputId = `custom-var-${varName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
                     const currentVal = (customFieldValues[activeCustom.id] || {})[varName] || '';
@@ -746,7 +699,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                       <div key={varName}>
                         <label
                           htmlFor={inputId}
-                          className="block text-xs font-semibold text-slate-700 mb-1"
+                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {varName}
                         </label>
@@ -756,20 +709,20 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                           placeholder={`Informe ${varName}`}
                           value={currentVal}
                           onChange={(e) => updateCustomField(varName, e.target.value)}
-                          className="w-full h-9 rounded border border-[#CBD5E1] bg-white px-3 text-sm text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                          className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                         />
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <p className="text-xs text-slate-500 pt-3 border-t border-[#E0E4EC] leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-[#E0E4EC] dark:border-[#233046] leading-relaxed">
                   Modelo personalizado sem variáveis dinâmicas. Edite o texto para incluir campos
                   com {'{{Campo}}'}, se desejar.
                 </p>
               )
             ) : activeBuiltIn!.fields.length > 0 ? (
-              <div className="pt-3 border-t border-[#E0E4EC] space-y-3.5">
+              <div className="pt-3 border-t border-[#E0E4EC] dark:border-[#233046] space-y-3.5">
                 {activeBuiltIn!.fields.map((field) => {
                   const inputId = `general-field-${field.key}`;
                   if (field.isDate) {
@@ -777,7 +730,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                       <div key={field.key} ref={dateContainerRef} className="relative">
                         <label
                           htmlFor={inputId}
-                          className="block text-xs font-semibold text-slate-700 mb-1"
+                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {field.label}
                         </label>
@@ -791,7 +744,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                           onClick={() => setIsCalendarOpen(true)}
                           onFocus={() => setIsCalendarOpen(true)}
                           onChange={(e) => updateField(field.key, e.target.value)}
-                          className="w-full h-9 rounded border border-[#CBD5E1] bg-white pl-3 pr-8 text-sm font-mono tabular-nums cursor-pointer focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                          className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 pl-3 pr-8 text-sm font-mono tabular-nums cursor-pointer focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                         />
                         <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-[29px]" />
                         {isCalendarOpen && (
@@ -821,7 +774,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                       <div key={field.key}>
                         <label
                           htmlFor={inputId}
-                          className="block text-xs font-semibold text-slate-700 mb-1"
+                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                         >
                           {field.label}
                         </label>
@@ -831,7 +784,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                           placeholder={field.placeholder}
                           value={values[field.key]}
                           onChange={(e) => updateField(field.key, e.target.value)}
-                          className={`w-full rounded border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 ${
+                          className={`w-full rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 py-2 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 ${
                             field.isMono ? 'font-mono' : ''
                           }`}
                         />
@@ -848,7 +801,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                     <div key={field.key}>
                       <label
                         htmlFor={inputId}
-                        className="block text-xs font-semibold text-slate-700 mb-1"
+                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                       >
                         {field.label}
                       </label>
@@ -859,7 +812,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                         placeholder={field.placeholder}
                         value={values[field.key]}
                         onChange={(e) => updateField(field.key, e.target.value)}
-                        className={`w-full h-9 rounded border border-[#CBD5E1] bg-white px-3 text-sm text-[#1E293B] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 ${
+                        className={`w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 ${
                           field.isMono ? 'font-mono' : ''
                         }`}
                       />
@@ -868,25 +821,32 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                 })}
               </div>
             ) : (
-              <p className="text-xs text-slate-500 pt-3 border-t border-[#E0E4EC] leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-[#E0E4EC] dark:border-[#233046] leading-relaxed">
                 Este modelo não requer preenchimento adicional. A saudação automática do turno e a
                 assinatura corporativa já estão aplicadas no console ao lado.
               </p>
             )}
+          </section>
+        </div>
 
+        {/* Right: Pinned Action Bar + Placeholder alert + Dark Log Console */}
+        <div className="xl:col-span-7 space-y-3 xl:space-y-0 xl:flex xl:flex-col xl:gap-3 xl:min-h-0 xl:h-full xl:pb-1">
+          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-[#003865] dark:text-slate-100 truncate block max-w-[340px]">
+                {activeTitle}
+              </span>
+            </div>
             <button
               type="button"
               onClick={handleGenerateAndSave}
-              className="w-full inline-flex items-center justify-center gap-1.5 h-10 px-4 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileText className="w-4 h-4" />
               <span>Gerar e Salvar no Histórico</span>
             </button>
-          </section>
-        </div>
+          </div>
 
-        {/* Right: Placeholder alert + Dark Log Console */}
-        <div className="xl:col-span-7 space-y-3 xl:space-y-0 xl:flex xl:flex-col xl:gap-3 xl:min-h-0 xl:h-full xl:pb-1">
           <PlaceholderWarningBanner check={placeholderCheck} />
 
           <LogConsole
@@ -917,67 +877,43 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
         </Suspense>
       )}
 
-      {isLoadExampleConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="logs-gerais-load-example-confirm-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsLoadExampleConfirmOpen(false);
-            }
-          }}
-        >
-          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA] shrink-0">
-                  <FileInput className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h2
-                  id="logs-gerais-load-example-confirm-title"
-                  className="text-sm font-semibold text-[#003865] dark:text-slate-100"
-                >
-                  Confirmar carregamento de exemplo
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsLoadExampleConfirmOpen(false)}
-                aria-label="Fechar confirmação"
-                className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <ConfirmActionModal
+        isOpen={confirmClear}
+        title="Confirmar limpeza dos campos"
+        description="Tem certeza que deseja limpar todos os campos preenchidos e o rascunho salvo em Logs Gerais?"
+        confirmLabel="Sim, limpar tudo"
+        variant="danger"
+        icon="warning"
+        onConfirm={handleClear}
+        onCancel={() => setConfirmClear(false)}
+      />
 
-            <div className="px-5 py-4">
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Tem certeza que deseja carregar os dados fictícios de exemplo? Os campos preenchidos atualmente em Logs Gerais serão substituídos.
-              </p>
-            </div>
+      <ConfirmActionModal
+        isOpen={Boolean(confirmDeleteId)}
+        title="Excluir modelo personalizado"
+        description="Tem certeza que deseja excluir este modelo personalizado? Essa ação não poderá ser desfeita."
+        confirmLabel="Excluir modelo"
+        variant="danger"
+        icon="trash"
+        onConfirm={() => {
+          if (confirmDeleteId) {
+            onDeleteCustomGeneralLog(confirmDeleteId);
+          }
+          setConfirmDeleteId(null);
+        }}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
 
-            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111927] border-t border-[#E0E4EC] dark:border-[#233046]">
-              <button
-                type="button"
-                onClick={() => setIsLoadExampleConfirmOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleLoadExample}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileInput className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sim, carregar exemplo</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmActionModal
+        isOpen={isLoadExampleConfirmOpen}
+        title="Confirmar carregamento de exemplo"
+        description="Tem certeza que deseja carregar os dados fictícios de exemplo? Os campos preenchidos atualmente em Logs Gerais serão substituídos."
+        confirmLabel="Sim, carregar exemplo"
+        variant="primary"
+        icon="example"
+        onConfirm={handleLoadExample}
+        onCancel={() => setIsLoadExampleConfirmOpen(false)}
+      />
     </div>
   );
 };

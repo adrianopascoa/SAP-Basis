@@ -85,7 +85,7 @@ export function CriticalRulesModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar configuração de regras críticas"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -107,7 +107,7 @@ export function CriticalRulesModal({
                 value={newTokenInput}
                 onChange={(e) => setNewTokenInput(e.target.value)}
                 placeholder="Ex: S_TABU_NAM, S_RFC, SM30, SE38 (separe por vírgula ou espaço)"
-                className="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-mono uppercase bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:border-sap-500 focus:ring-2 focus:ring-sap-500/20"
+                className="flex-1 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-mono uppercase bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#CBD5E1] dark:border-[#334155] rounded-lg focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20"
               />
               <button
                 type="submit"
@@ -135,7 +135,7 @@ export function CriticalRulesModal({
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar na lista..."
                 aria-label="Buscar objeto ou transação na lista crítica"
-                className="min-h-[34px] px-3 py-1 text-xs font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-sap-500"
+                className="min-h-[34px] px-3 py-1 text-xs font-mono bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border border-[#CBD5E1] dark:border-[#334155] rounded-lg focus:outline-none focus:border-[#0F62FE] focus:ring-2 focus:ring-[#0F62FE]/20"
               />
             </div>
 
@@ -181,7 +181,7 @@ export function CriticalRulesModal({
             <button
               type="button"
               onClick={handleRestoreDefaults}
-              className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-sap-700 dark:hover:text-sky-400 inline-flex items-center gap-1.5 hover:underline underline-offset-2"
+              className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F62FE] dark:hover:text-[#60A5FA] inline-flex items-center gap-1.5 hover:underline underline-offset-2"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Restaurar padrão ({DEFAULT_CRITICAL_ITEMS.length})</span>

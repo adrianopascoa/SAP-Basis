@@ -8,6 +8,7 @@ interface LogConsoleProps {
   onCopy: () => void;
   emptyHint?: string;
   actionLabel?: string;
+  modeBadge?: string;
   highlightPlaceholders?: boolean;
   signatureToIgnore?: string;
   downloadFileName?: string;
@@ -42,6 +43,7 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
   onCopy,
   emptyHint = 'Preencha os campos obrigatórios e selecione um botão de geração para visualizar o log.',
   actionLabel,
+  modeBadge,
   highlightPlaceholders = false,
   signatureToIgnore,
   downloadFileName,
@@ -133,13 +135,19 @@ export const LogConsole: React.FC<LogConsoleProps> = ({
           <span className="text-xs font-semibold tracking-wide text-slate-200 truncate">
             {title}
           </span>
-          {actionLabel && (
-            <>
-              <span className="text-slate-600" aria-hidden="true">
-                ·
+          {(modeBadge || actionLabel) && (
+            modeBadge ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#17263E] border border-[#27416B] text-[11px] font-semibold text-[#93C5FD] whitespace-nowrap shrink-0">
+                {modeBadge}
               </span>
-              <span className="text-xs text-slate-400 truncate">{actionLabel}</span>
-            </>
+            ) : (
+              <>
+                <span className="text-slate-600" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-xs text-slate-400 truncate">{actionLabel}</span>
+              </>
+            )
           )}
         </div>
 

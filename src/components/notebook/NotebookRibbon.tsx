@@ -35,7 +35,6 @@ import {
   List,
   ListOrdered,
   Lock,
-  NotebookPen,
   Outdent,
   PaintBucket,
   PanelLeft,
@@ -127,9 +126,78 @@ export type RibbonSection =
   | 'exibir';
 
 const RIBBON_FLAT_BTN =
-  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-white/15 rounded transition-colors cursor-pointer';
+  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-[#1E293B] dark:text-[#E2E8F0] hover:bg-[#E2E8F0] dark:hover:bg-white/15 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0';
 const RIBBON_FLAT_BTN_ACTIVE =
-  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#DCE9FF] dark:bg-[#1E2E4A] rounded transition-colors cursor-pointer';
+  'inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#DCE9FF] dark:bg-[#1E2E4A] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0';
+
+interface RibbonPopoverPortalProps {
+  children: React.ReactNode;
+}
+
+/**
+ * Anchors floating ribbon menus and tooltips in a fixed document.body portal
+ * matching the trigger element's screen rect so Row 2 horizontal scrolling never clips them.
+ */
+const RibbonPopoverPortal: React.FC<RibbonPopoverPortalProps> = ({ children }) => {
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [anchorRect, setAnchorRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const update = () => {
+      const parent = probeRef.current?.parentElement;
+      if (!parent) return;
+      const r = parent.getBoundingClientRect();
+      setAnchorRect((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.top - r.top) < 0.5 &&
+          Math.abs(prev.left - r.left) < 0.5 &&
+          Math.abs(prev.width - r.width) < 0.5 &&
+          Math.abs(prev.height - r.height) < 0.5
+        ) {
+          return prev;
+        }
+        return { top: r.top, left: r.left, width: r.width, height: r.height };
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, []);
+
+  return (
+    <>
+      <span ref={probeRef} className="hidden" aria-hidden="true" />
+      {anchorRect &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-ribbon-popover="true"
+            style={{
+              position: 'fixed',
+              top: anchorRect.top,
+              left: anchorRect.left,
+              width: anchorRect.width,
+              height: anchorRect.height,
+            }}
+            className="z-[9999] pointer-events-none"
+          >
+            {children}
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 
 interface RibbonFloatingBoxProps {
   role?: 'menu' | 'tooltip';
@@ -554,8 +622,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       const inRibbon = ribbonRef.current?.contains(target);
+      const inRibbonPopover = Boolean(
+        target instanceof Element && target.closest('[data-ribbon-popover="true"]')
+      );
       const inNbPortal = notebookPortalRef.current?.contains(target);
-      if (!inRibbon && !inNbPortal) {
+      if (!inRibbon && !inRibbonPopover && !inNbPortal) {
         setOpenMenu(null);
         setNotebookMenuAnchor(null);
         setConfirmDeleteNotebookId(null);
@@ -564,7 +635,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           setIsRibbonExpanded(false);
           setRibbonDirection('none');
         }
-      } else if (openMenu && !inRibbon) {
+      } else if (openMenu && !inRibbon && !inRibbonPopover) {
         setOpenMenu(null);
       } else if (notebookMenuAnchor && !inNbPortal && !notebookBtnRef.current?.contains(target)) {
         setNotebookMenuAnchor(null);
@@ -730,16 +801,16 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         }}
       />
 
-      {/* Row 1: Responsive bar — 2 clean sub-rows below xl, single 3-column grid row on xl+ with BasisNote centered */}
+      {/* Row 1: Clean responsive bar — notebook selector + scrollable tabs + always-visible sync status & search */}
       <div
-        className={`px-3 sm:px-4 xl:h-12 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 bg-white dark:bg-[#161F30] relative z-20 ${
+        className={`px-3 sm:px-4 xl:h-12 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-2 sm:gap-x-3 bg-white dark:bg-[#161F30] relative z-20 ${
           isFullPageMode ? '' : 'rounded-t-[7px]'
         }`}
       >
-        {/* Left group: Notebook Switcher + Nav (contents below xl so Nav wraps to row 2; flex in col 1 on xl+) */}
-        <div className="contents xl:flex xl:items-center xl:gap-1.5 xl:min-w-0 xl:col-start-1 xl:row-start-1">
+        {/* Left group: Notebook Switcher + Nav (tabs wrap to scrollable row 2 below xl, inline on xl+) */}
+        <div className="contents xl:flex xl:items-center xl:gap-2 xl:min-w-0 xl:flex-1">
           {/* Notebook name & selector */}
-          <div className="col-start-1 row-start-1 flex items-center gap-1.5 sm:gap-2 min-w-0 xl:shrink-0 py-2 xl:py-0">
+          <div className="order-1 flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-[68vw] sm:max-w-none xl:shrink-0 py-2 xl:py-0">
             <span
               aria-hidden="true"
               className="w-6 h-6 inline-flex items-center justify-center shrink-0"
@@ -775,7 +846,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }
                 }}
                 aria-label="Nome do caderno"
-                className="h-7 w-full max-w-[120px] sm:max-w-[165px] min-w-0 px-2 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] bg-white dark:bg-[#111927] border border-[#0F62FE] rounded focus:outline-none"
+                className="h-7 w-full max-w-[180px] sm:max-w-[240px] min-w-0 px-2 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] bg-white dark:bg-[#111927] border border-[#0F62FE] rounded focus:outline-none"
               />
             ) : (
               <button
@@ -792,7 +863,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }
                 }}
                 title="Gerenciar cadernos (trocar, criar, excluir ou recuperar)"
-                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity whitespace-nowrap min-w-0 max-w-full sm:max-w-[180px] xl:max-w-[120px] 2xl:max-w-[160px] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#003865] dark:text-[#7CC4FF] hover:text-[#0F62FE] hover:opacity-70 active:opacity-50 transition-opacity whitespace-nowrap min-w-0 max-w-full sm:max-w-[260px] xl:max-w-[210px] 2xl:max-w-[260px] cursor-pointer"
               >
                 <span className="truncate">{hasActiveNotebook ? notebookTitle : 'Sem caderno ativo'}</span>
                 <ChevronDown
@@ -802,14 +873,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 />
               </button>
             )}
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden xl:block ml-0.5" />
+            <div className="h-4 w-px bg-slate-200 dark:bg-slate-700 shrink-0 hidden xl:block ml-1" />
           </div>
 
-          {/* Ribbon section navigation tabs: own scrollable row below xl, inline in col 1 on xl+ */}
+          {/* Ribbon section navigation tabs: smooth horizontal scrollable row below xl, inline on xl+ */}
           <nav
             ref={navRef}
             aria-label="Faixa de opções do Bloco de Notas"
-            className="relative col-span-3 row-start-2 w-full xl:w-auto xl:flex-1 flex items-center gap-0.5 overflow-x-auto min-w-0 border-t border-slate-100 dark:border-[#233046] xl:border-t-0 py-1.5 xl:py-1"
+            className="nb-scroll order-3 xl:order-2 relative w-full xl:w-auto xl:flex-1 flex items-center gap-0.5 overflow-x-auto scroll-smooth min-w-0 border-t border-slate-100 dark:border-[#233046] xl:border-t-0 py-1.5 xl:py-1"
           >
             {navIndicator.ready && showActiveTabHighlight && (
               <span
@@ -864,7 +935,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     onSelectRibbon(tab.id);
                     setIsRibbonExpanded(true);
                   }}
-                  className={`relative px-2 xl:px-1.5 2xl:px-2.5 py-1 text-xs xl:text-[11px] 2xl:text-xs font-semibold rounded transition-[color,background-color] duration-200 ease-out whitespace-nowrap shrink-0 inline-flex items-center gap-1 !opacity-100 cursor-pointer ${
+                  className={`relative px-2.5 xl:px-2 2xl:px-2.5 py-1 text-xs font-semibold rounded transition-[color,background-color] duration-200 ease-out whitespace-nowrap shrink-0 inline-flex items-center gap-1 !opacity-100 cursor-pointer ${
                     isActive
                       ? 'bg-[#EFF5FF] dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] font-bold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/10'
@@ -877,19 +948,8 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
           </nav>
         </div>
 
-        {/* Center: Program Title BasisNote always centered in column 2 */}
-        <div className="col-start-2 row-start-1 justify-self-center shrink-0 px-1.5 sm:px-2 py-2 xl:py-0 flex items-center justify-center">
-          <h1 className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003865] dark:text-[#7CC4FF] tracking-tight whitespace-nowrap">
-            <NotebookPen
-              className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
-              aria-hidden="true"
-            />
-            <span>BasisNote</span>
-          </h1>
-        </div>
-
-        {/* Right: utilities (Save status, Search, Bell) */}
-        <div className="col-start-3 row-start-1 justify-self-end flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 py-2 xl:py-0">
+        {/* Right: utilities (always-visible cloud sync status + Search) */}
+        <div className="order-2 xl:order-3 flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 py-2 xl:py-0">
           {(() => {
             const isSyncing = saveStatus === 'saving' || cloudStatus === 'syncing';
             const isIssue =
@@ -924,10 +984,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               : null;
 
             return (
-              <div className={`relative ${isIssue ? 'inline-flex' : 'hidden xl:inline-flex'} items-center`}>
+              <div className="relative inline-flex items-center">
                 <button
                   type="button"
                   data-list-row-btn="true"
+                  aria-label={statusLabel}
                   onClick={() => {
                     setCopiedCloudSql(false);
                     setOpenMenu((prev) => (prev === 'cloudStatus' ? null : 'cloudStatus'));
@@ -936,30 +997,32 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     cloudError?.message ||
                     (cloudStatus === 'cloud'
                       ? 'Sincronizado com a nuvem (clique para detalhes)'
-                      : 'Clique para ver status da sincronização')
+                      : statusLabel)
                   }
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-md text-[11px] font-medium tabular-nums whitespace-nowrap transition-colors cursor-pointer ${
                     isSyncing
-                      ? 'text-[#0F62FE] dark:text-[#7CC4FF]'
+                      ? 'text-[#0F62FE] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#0F62FE]/15 border border-[#0F62FE]/25'
                       : cloudStatus === 'error' || cloudStatus === 'table_missing'
                         ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/50'
                         : cloudStatus === 'offline'
                           ? 'text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 hover:bg-amber-100/80'
                           : cloudStatus === 'cloud'
-                            ? 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
-                            : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+                            ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-700/50 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40'
+                            : 'text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-[#1E293B]/70 border border-slate-200 dark:border-[#334155] hover:bg-slate-200/60 dark:hover:bg-[#1E293B]'
                   }`}
                 >
                   {isSyncing ? (
-                    <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                   ) : cloudStatus === 'cloud' ? (
-                    <Cloud className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : cloudStatus === 'offline' ? (
-                    <CloudOff className="w-3 h-3 shrink-0" />
+                    <CloudOff className="w-3.5 h-3.5 shrink-0" />
                   ) : isIssue ? (
-                    <AlertTriangle className="w-3 h-3 shrink-0" />
-                  ) : null}
-                  <span className="truncate max-w-[175px]">{statusLabel}</span>
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Cloud className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  )}
+                  <span className="hidden sm:inline truncate max-w-[175px]">{statusLabel}</span>
                 </button>
 
                 {openMenu === 'cloudStatus' && (
@@ -1111,11 +1174,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Active Ribbon Commands (shown only when a tab is clicked; floats smoothly over the top edge without shifting the note canvas) */}
+      {/* Row 2: Active Ribbon Commands (single non-wrapping horizontally scrollable bar in normal flow so it never covers section tabs) */}
       {isRow2Visible && (
       <div
         key={activeRibbon}
-        className={`nb-ribbon-row2 absolute left-0 right-0 top-full z-20 px-3 py-2 flex flex-wrap items-center gap-1.5 min-h-[46px] bg-[#F8FAFC] dark:bg-[#0F172A] border-b border-[#CBD5E1] dark:border-[#233046] shadow-[0_10px_24px_-6px_rgba(15,23,42,0.18)] dark:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] ${
+        className={`relative z-30 border-t border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0F172A] shadow-xs ${
           ribbonDirection === 'backward'
             ? 'nb-ribbon-switch-backward'
             : ribbonDirection === 'forward'
@@ -1123,10 +1186,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               : 'nb-backstage-enter'
         }`}
       >
+      <div
+        className="nb-ribbon-row2 nb-scroll px-3 py-1.5 flex flex-nowrap items-center gap-1.5 min-h-[44px] overflow-x-auto scroll-smooth"
+      >
         {activeRibbon === 'inicio' && (
           <>
             {/* Clipboard: Paste / Cut / Copy + Undo / Redo / Clear formatting */}
-            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1]">
+            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1] dark:border-slate-700 shrink-0">
               {onPasteSelection && (
                 <button
                   type="button"
@@ -1175,7 +1241,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('undo')}
                 title="Desfazer (Ctrl+Z)"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
@@ -1185,7 +1251,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('redo')}
                 title="Refazer (Ctrl+Y)"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
@@ -1195,7 +1261,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('removeFormat')}
                 title="Limpar formatação"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Eraser className="w-3.5 h-3.5" />
               </button>
@@ -1223,7 +1289,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   className={`relative p-1.5 rounded transition-colors !opacity-100 ${
                     formatPainterMode !== 'off'
                       ? 'bg-[#DCE9FF] dark:bg-[#0F62FE]/30 text-[#003865] dark:text-[#7CC4FF] ring-1 ring-[#0F62FE]/60 dark:ring-[#38BDF8]/60'
-                      : 'hover:bg-white text-slate-700 dark:text-slate-200'
+                      : 'hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   <FormatPainterIcon className="w-3.5 h-3.5" />
@@ -1235,6 +1301,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   )}
                 </button>
                 {showFormatPainterTip && (
+                  <RibbonPopoverPortal>
                   <RibbonFloatingBox
                     role="tooltip"
                     allowFlipVertical={false}
@@ -1269,17 +1336,18 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       <span>Dê-me mais informações</span>
                     </div>
                   </RibbonFloatingBox>
+                  </RibbonPopoverPortal>
                 )}
               </div>
             </div>
 
             {/* Font family & size */}
-            <div className="flex items-center gap-1 pr-1.5 border-r border-[#CBD5E1]">
+            <div className="flex items-center gap-1 pr-1.5 border-r border-[#CBD5E1] dark:border-slate-700 shrink-0">
               <select
                 aria-label="Fonte"
                 defaultValue={WORD_FONT_FAMILIES[0].value}
                 onChange={(e) => onExecCommand('fontName', e.target.value)}
-                className="h-7 max-w-[155px] rounded border border-[#CBD5E1] bg-white px-2 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                className="h-7 max-w-[155px] rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161F30] px-2 text-xs text-[#1E293B] dark:text-slate-100 focus:border-[#0F62FE] focus:outline-none"
               >
                 {WORD_FONT_FAMILIES.map((f) => (
                   <option key={f.label} value={f.value} style={{ fontFamily: f.value }}>
@@ -1292,7 +1360,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 aria-label="Tamanho da fonte"
                 defaultValue="11"
                 onChange={(e) => onExecCommand('fontSize', `${e.target.value}pt`)}
-                className="h-7 w-[54px] rounded border border-[#CBD5E1] bg-white px-1.5 text-xs text-[#1E293B] tabular-nums focus:border-[#0F62FE] focus:outline-none"
+                className="h-7 w-[54px] rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161F30] px-1.5 text-xs text-[#1E293B] dark:text-slate-100 tabular-nums focus:border-[#0F62FE] focus:outline-none"
               >
                 {WORD_FONT_SIZES.map((size) => (
                   <option key={size} value={size}>
@@ -1303,14 +1371,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             </div>
 
             {/* B / I / U / S */}
-            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1]">
+            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1] dark:border-slate-700 shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('bold')}
                 title="Negrito (Ctrl+B)"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Bold className="w-3.5 h-3.5" />
               </button>
@@ -1320,7 +1388,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('italic')}
                 title="Itálico (Ctrl+I)"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Italic className="w-3.5 h-3.5" />
               </button>
@@ -1330,7 +1398,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('underline')}
                 title="Sublinhado (Ctrl+U)"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Underline className="w-3.5 h-3.5" />
               </button>
@@ -1344,11 +1412,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   onMouseDown={keepFocus}
                   onClick={() => onExecCommand('hiliteColor', lastHighlightColor)}
                   title="Realçar texto selecionado"
-                  className="inline-flex flex-col items-center justify-center px-1.5 py-1 rounded-l hover:bg-white text-slate-700"
+                  className="inline-flex flex-col items-center justify-center px-1.5 py-1 rounded-l hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
                 >
-                  <Highlighter className="w-3.5 h-3.5 text-slate-700" />
+                  <Highlighter className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200" />
                   <span
-                    className="w-4 h-1 rounded-[1px] mt-0.5 border border-slate-300/60"
+                    className="w-4 h-1 rounded-[1px] mt-0.5 border border-slate-300/60 dark:border-slate-600/80"
                     style={{
                       backgroundColor:
                         lastHighlightColor === 'transparent' ? '#CBD5E1' : lastHighlightColor,
@@ -1362,11 +1430,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   onClick={() => setOpenMenu((m) => (m === 'highlight' ? null : 'highlight'))}
                   title="Escolher cor do realce"
                   aria-label="Escolher cor do realce"
-                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white text-slate-600"
+                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
                 >
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 {openMenu === 'highlight' && (
+                  <RibbonPopoverPortal>
                   <HighlightColorDropdown
                     activeColor={lastHighlightColor}
                     onKeepFocus={keepFocus}
@@ -1376,12 +1445,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                     }}
                   />
+                  </RibbonPopoverPortal>
                 )}
               </div>
             </div>
 
             {/* Lists, indent & alignment */}
-            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1]">
+            <div className="flex items-center gap-0.5 pr-1.5 border-r border-[#CBD5E1] dark:border-slate-700 shrink-0">
               {/* Marcadores (split button + Biblioteca de Marcadores) */}
               <div className="relative inline-flex items-center">
                 <button
@@ -1399,7 +1469,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }}
                   title="Marcadores"
                   aria-label="Marcadores"
-                  className="p-1.5 rounded-l hover:bg-white text-slate-700"
+                  className="p-1.5 rounded-l hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
@@ -1410,11 +1480,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   onClick={() => setOpenMenu((m) => (m === 'bullets' ? null : 'bullets'))}
                   title="Biblioteca de Marcadores"
                   aria-label="Abrir Biblioteca de Marcadores"
-                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white text-slate-600"
+                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
                 >
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 {openMenu === 'bullets' && (
+                  <RibbonPopoverPortal>
                   <BulletLibraryDropdown
                     activeBullet={activeBulletStyle}
                     onKeepFocus={keepFocus}
@@ -1428,6 +1499,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                     }}
                   />
+                  </RibbonPopoverPortal>
                 )}
               </div>
 
@@ -1448,7 +1520,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   }}
                   title="Numeração"
                   aria-label="Numeração"
-                  className="p-1.5 rounded-l hover:bg-white text-slate-700"
+                  className="p-1.5 rounded-l hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                 </button>
@@ -1459,11 +1531,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   onClick={() => setOpenMenu((m) => (m === 'numbering' ? null : 'numbering'))}
                   title="Biblioteca de Numeração"
                   aria-label="Abrir Biblioteca de Numeração"
-                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white text-slate-600"
+                  className="inline-flex items-center px-0.5 py-1.5 rounded-r hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300"
                 >
                   <ChevronDown className="w-3 h-3" />
                 </button>
                 {openMenu === 'numbering' && (
+                  <RibbonPopoverPortal>
                   <NumberingLibraryDropdown
                     activeNumbering={activeNumberingStyle}
                     onKeepFocus={keepFocus}
@@ -1477,6 +1550,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                     }}
                   />
+                  </RibbonPopoverPortal>
                 )}
               </div>
 
@@ -1486,7 +1560,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('outdent')}
                 title="Diminuir recuo"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Outdent className="w-3.5 h-3.5" />
               </button>
@@ -1496,7 +1570,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('indent')}
                 title="Aumentar recuo"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <Indent className="w-3.5 h-3.5" />
               </button>
@@ -1506,7 +1580,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('justifyLeft')}
                 title="Alinhar à esquerda"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <AlignLeft className="w-3.5 h-3.5" />
               </button>
@@ -1516,7 +1590,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('justifyCenter')}
                 title="Centralizar"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <AlignCenter className="w-3.5 h-3.5" />
               </button>
@@ -1526,7 +1600,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 onMouseDown={keepFocus}
                 onClick={() => onExecCommand('justifyRight')}
                 title="Alinhar à direita"
-                className="p-1.5 rounded hover:bg-white text-slate-700"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200"
               >
                 <AlignRight className="w-3.5 h-3.5" />
               </button>
@@ -1534,9 +1608,9 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             </div>
 
             {/* Tags & Styles */}
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
-            <div className="flex items-center gap-0.5">
-              <div className="relative">
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
+            <div className="flex items-center gap-0.5 shrink-0">
+              <div className="relative shrink-0">
                 <button
                   type="button"
                   data-list-row-btn="true"
@@ -1546,9 +1620,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 >
                   <NoteTagButtonIcon className="w-4 h-4 text-[#003865] dark:text-[#7CC4FF]" />
                   <span>Rótulos</span>
-                  <ChevronDown className="w-3 h-3 text-slate-500" />
+                  <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                 </button>
                 {openMenu === 'tags' && (
+                  <RibbonPopoverPortal>
                   <NoteTagsDropdown
                     customTags={customTags}
                     personAName={personAName}
@@ -1571,10 +1646,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                     }}
                   />
+                  </RibbonPopoverPortal>
                 )}
               </div>
 
-              <div className="relative">
+              <div className="relative shrink-0">
                 <button
                   type="button"
                   data-list-row-btn="true"
@@ -1584,9 +1660,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 >
                   <NoteStyleButtonIcon className="w-4 h-4 text-[#003865] dark:text-[#7CC4FF]" />
                   <span>Estilos</span>
-                  <ChevronDown className="w-3 h-3 text-slate-500" />
+                  <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                 </button>
                 {openMenu === 'styles' && (
+                  <RibbonPopoverPortal>
                   <NoteStylesDropdown
                     onKeepFocus={keepFocus}
                     onSelectStyle={(styleId) => {
@@ -1594,6 +1671,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       setOpenMenu(null);
                     }}
                   />
+                  </RibbonPopoverPortal>
                 )}
               </div>
             </div>
@@ -1603,7 +1681,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         {activeRibbon === 'inserir' && (
           <>
             {/* Table grid picker */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -1613,9 +1691,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <Table2 className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Tabela</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'table' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Inserir tabela"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl p-3 w-48"
@@ -1664,6 +1743,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     )}
                   </div>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
@@ -1679,11 +1759,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Inserir Espaço / Divisor</span>
             </button>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* File Printout (Cópia Impressa de Arquivo) */}
             <div
-              className="relative"
+              className="relative shrink-0"
               onMouseEnter={() => setShowPrintoutTip(true)}
               onMouseLeave={() => setShowPrintoutTip(false)}
             >
@@ -1715,6 +1795,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <span>Cópia Impressa de Arquivo</span>
               </button>
               {showPrintoutTip && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   role="tooltip"
                   allowFlipVertical={false}
@@ -1731,6 +1812,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     O BasisNote pode procurar texto nas impressões.
                   </p>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
@@ -1758,7 +1840,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             </button>
 
             {/* Images */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -1768,9 +1850,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <ImageIcon className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Imagens</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'image' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Inserir imagem"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl p-3 w-72 space-y-2.5"
@@ -1807,13 +1890,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </div>
                   </form>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Page Templates */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -1822,9 +1906,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <FileText className="w-3.5 h-3.5 text-[#7719AA]" />
                 <span>Modelos de Página</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'templates' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Modelos de página"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-xl py-1 w-72"
@@ -1845,11 +1930,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   ))}
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
             {/* Link */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -1861,6 +1947,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <span>Link</span>
               </button>
               {openMenu === 'link' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingForm
                   ariaLabel="Inserir link"
                   onSubmit={handleInsertLinkSubmit}
@@ -1897,13 +1984,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   </div>
                 </RibbonFloatingForm>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Date & Time */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -1933,9 +2021,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   <path d="M13 11.2v2l1.2.8" stroke="#ffffff" strokeWidth="1.1" strokeLinecap="round" />
                 </svg>
                 <span>Data e Hora</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'datetime' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Opções de Data e Hora"
                   className="bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] rounded-md shadow-xl py-1 w-44"
@@ -2024,11 +2113,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </span>
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
             {/* Symbol (Símbolo) */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2045,9 +2135,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                   Ω
                 </span>
                 <span>Símbolo</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'symbol' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Símbolos rápidos"
                   className="bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] rounded-md shadow-xl w-[224px] overflow-hidden"
@@ -2089,6 +2180,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   </div>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
           </>
@@ -2097,7 +2189,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         {activeRibbon === 'historico' && (
           <>
             {/* Versões de Página */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2113,13 +2205,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <Layers className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Versões de Página</span>
                 {activePageVersionCount > 0 && (
-                  <span className="px-1 rounded bg-[#EFF5FF] text-[#0F62FE] text-[10px] font-bold tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[10px] font-bold tabular-nums">
                     {activePageVersionCount}
                   </span>
                 )}
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'histVersions' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Versões de Página"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-80"
@@ -2148,7 +2241,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </span>
                     </span>
                     {activePageVersionCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] text-[10px] font-bold tabular-nums shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[10px] font-bold tabular-nums shrink-0">
                         {activePageVersionCount}
                       </span>
                     )}
@@ -2219,11 +2312,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {historyDisabled && <Check className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" />}
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
             {/* Lixeira do Bloco de Anotações */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2237,9 +2331,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {trashedPageCount + trashedNotebooks.length}
                   </span>
                 )}
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'histTrash' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Lixeira do Bloco de Anotações"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
@@ -2272,13 +2367,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     <span>Esvaziar Lixeira</span>
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Edições Recentes */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2287,9 +2383,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <History className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Edições Recentes</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'histRecent' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Edições Recentes"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-72"
@@ -2310,6 +2407,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   ))}
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
@@ -2339,10 +2437,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Ocultar Autores</span>
             </button>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Marcar como Lida */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2351,9 +2449,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Marcar como Lida</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'histUnread' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Marcar como Lida"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-80"
@@ -2407,6 +2506,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     <span>Mostrar Alterações Não Lidas deste Bloco de Anotações</span>
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
           </>
@@ -2444,10 +2544,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Dicionário de Sinônimos</span>
             </button>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Traduzir */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2457,9 +2557,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <Languages className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Traduzir</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'revTranslate' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Traduzir"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-56"
@@ -2490,11 +2591,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     Traduzir Página Inteira
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
             {/* Idioma */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2506,9 +2608,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <span className="text-[10px] font-bold text-[#0F62FE]">
                   {SPELL_LANGUAGE_OPTIONS.find((l) => l.id === spellLanguage)?.short}
                 </span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'revLanguage' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Idioma de revisão"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
@@ -2530,10 +2633,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   ))}
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Senha */}
             <button
@@ -2550,7 +2654,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               <span>Senha</span>
             </button>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Anotações Vinculadas */}
             <button
@@ -2571,7 +2675,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         {activeRibbon === 'exibir' && (
           <>
             {/* Guias Layout */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2580,9 +2684,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <LayoutPanelLeft className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Guias Layout</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'viewLayout' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Layout das guias"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-48"
@@ -2620,14 +2725,15 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     {tabsLayout === 'horizontal' && <Check className="w-3.5 h-3.5 text-[#0F62FE]" />}
                   </button>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Zoom group */}
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium px-0.5">
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium px-0.5 whitespace-nowrap">
                 Zoom:
               </span>
               <select
@@ -2640,7 +2746,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     onSetZoomPercent(Number(e.target.value));
                   }
                 }}
-                className="h-7 rounded border border-[#CBD5E1] bg-white px-1.5 text-xs text-[#1E293B] focus:border-[#0F62FE] focus:outline-none"
+                className="h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#161F30] px-1.5 text-xs text-[#1E293B] dark:text-slate-100 focus:border-[#0F62FE] focus:outline-none"
               >
                 {ZOOM_PRESETS.map((pct) => (
                   <option key={pct} value={String(pct)}>
@@ -2681,10 +2787,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               </button>
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Linhas da Régua (matching screenshot) */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2696,9 +2802,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <Ruler className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Linhas da Régua</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'viewRuleLines' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Linhas da Régua"
                   constrainHeight={false}
@@ -2876,11 +2983,12 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     </button>
                   </div>
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
             {/* Cor da Página */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-list-row-btn="true"
@@ -2889,9 +2997,10 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <PaintBucket className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Cor da Página</span>
-                <ChevronDown className="w-3 h-3 text-slate-500" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
               </button>
               {openMenu === 'viewPageColor' && (
+                <RibbonPopoverPortal>
                 <RibbonFloatingBox
                   ariaLabel="Cor da Página"
                   className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-xl py-1 w-52"
@@ -2924,10 +3033,11 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                     );
                   })}
                 </RibbonFloatingBox>
+                </RibbonPopoverPortal>
               )}
             </div>
 
-            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5" />
+            <div className="h-5 w-px bg-[#CBD5E1] dark:bg-slate-700 mx-0.5 shrink-0" />
 
             {/* Nova Anotação Rápida */}
             <button
@@ -2960,6 +3070,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
         >
           <ChevronUp className="w-3.5 h-3.5" />
         </button>
+      </div>
       </div>
       )}
 
@@ -3003,7 +3114,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
             {/* Active notebooks list */}
             <div className="max-h-52 overflow-y-auto space-y-1">
               {notebooks.length === 0 ? (
-                <p className="text-[11px] text-slate-500 py-2 text-center">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 py-2 text-center">
                   Nenhum caderno ativo. Crie um novo abaixo ou restaure da lixeira.
                 </p>
               ) : (
@@ -3019,7 +3130,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border transition-colors ${
                         isActive
                           ? 'bg-[#EFF5FF] dark:bg-[#1C273A] border-[#0F62FE]/40'
-                          : 'bg-white dark:bg-[#111927] border-transparent hover:border-[#CBD5E1] hover:bg-slate-50'
+                          : 'bg-white dark:bg-[#111927] border-transparent hover:border-[#CBD5E1] dark:hover:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#172133]'
                       }`}
                     >
                       {isRenaming ? (
@@ -3035,20 +3146,20 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                               if (e.key === 'Escape') setRenamingNotebookId(null);
                             }}
                             aria-label="Novo nome do caderno"
-                            className="flex-1 h-7 px-2 text-xs bg-white border border-[#0F62FE] rounded text-[#1E293B] focus:outline-none"
+                            className="flex-1 h-7 px-2 text-xs bg-white dark:bg-[#0F172A] border border-[#0F62FE] rounded text-[#1E293B] dark:text-slate-100 focus:outline-none"
                           />
                           <button
                             type="button"
                             data-list-row-btn="true"
                             onClick={() => commitRenameNotebookItem(nb.id)}
-                            className="p-1 text-emerald-600 !opacity-100"
+                            className="p-1 text-emerald-600 dark:text-emerald-400 !opacity-100"
                           >
                             <Check className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       ) : isConfirmDelete ? (
                         <div className="flex-1 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-rose-600 truncate">
+                          <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 truncate">
                             Mover para lixeira?
                           </span>
                           <div className="flex items-center gap-1 shrink-0">
@@ -3059,7 +3170,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                                 onDeleteNotebook(nb.id);
                                 setConfirmDeleteNotebookId(null);
                               }}
-                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-semibold !opacity-100"
+                              className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold !opacity-100"
                             >
                               Excluir
                             </button>
@@ -3067,7 +3178,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                               type="button"
                               data-list-row-btn="true"
                               onClick={() => setConfirmDeleteNotebookId(null)}
-                              className="px-2 py-0.5 rounded border border-[#CBD5E1] text-slate-600 text-[11px] !opacity-100"
+                              className="px-2 py-0.5 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#1C273A] text-slate-600 dark:text-slate-200 text-[11px] !opacity-100"
                             >
                               Não
                             </button>

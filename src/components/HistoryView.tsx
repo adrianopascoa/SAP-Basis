@@ -9,10 +9,11 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { LogHistoryEntry } from '../types/sapLogs';
-import { copyTextToClipboard } from '../utils/clipboard';
 import { MAX_HISTORY_ENTRIES, parseImportedHistoryBackup } from '../utils/storageValidation';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 const ITEMS_PER_PAGE = 25;
 const MAX_BACKUP_FILE_BYTES = 5 * 1024 * 1024;
@@ -47,6 +48,40 @@ export function buildHistoryBackupJson(
   );
 }
 
+function getModuleBadgeMeta(area: LogHistoryEntry['area']): {
+  label: string;
+  className: string;
+  viewerClassName: string;
+} {
+  switch (area) {
+    case 'ARM':
+      return {
+        label: 'ARM',
+        className:
+          'bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#27416B]',
+        viewerClassName:
+          'bg-[#17263E] text-[#93C5FD] border border-[#27416B]',
+      };
+    case 'BRM':
+      return {
+        label: 'BRM',
+        className:
+          'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70',
+        viewerClassName:
+          'bg-amber-950/60 text-amber-300 border border-amber-800/70',
+      };
+    case 'GERAIS':
+    default:
+      return {
+        label: 'Logs Gerais',
+        className:
+          'bg-emerald-50 dark:bg-emerald-950/50 text-[#198038] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70',
+        viewerClassName:
+          'bg-emerald-950/60 text-emerald-300 border border-emerald-800/70',
+      };
+  }
+}
+
 export const HistoryView: React.FC<HistoryViewProps> = ({
   entries,
   onCopyEntry,
@@ -60,6 +95,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [query, setQuery] = useState('');
   const [areaFilter, setAreaFilter] = useState<'ALL' | 'ARM' | 'BRM' | 'GERAIS'>('ALL');
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [pendingDeleteEntry, setPendingDeleteEntry] = useState<LogHistoryEntry | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(
     entries.length > 0 ? entries[0].id : null
@@ -102,6 +138,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const activeEntry =
     filtered.find((e) => e.id === selectedId) ||
     (paginatedEntries.length > 0 ? paginatedEntries[0] : filtered.length > 0 ? filtered[0] : null);
+
+  const activeBadge = activeEntry ? getModuleBadgeMeta(activeEntry.area) : null;
 
   const handleExportHistory = () => {
     if (entries.length === 0) return;
@@ -166,6 +204,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             />
             <span>Histórico de Logs Gerados</span>
           </h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Consulte, filtre, reabra no formulário ou faça backup dos logs salvos localmente.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -200,46 +241,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <span>Exportar Histórico</span>
           </button>
 
-          {entries.length > 0 &&
-            (confirmClearAll ? (
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#DA1E28]/40 bg-red-50 dark:bg-rose-950/35 px-2.5 py-1">
-                <span className="text-xs font-medium text-[#DA1E28] dark:text-rose-300 whitespace-nowrap tabular-nums">
-                  Limpar todos ({entries.length})?
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClearAll();
-                    setConfirmClearAll(false);
-                  }}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Confirmar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearAll(false)}
-                  className="px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmClearAll(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DA1E28] dark:text-rose-300 bg-white dark:bg-[#161F30] border border-[#DA1E28]/60 dark:border-rose-500/40 hover:bg-[#DA1E28] hover:text-white dark:hover:bg-rose-600 dark:hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Limpar Histórico</span>
-              </button>
-            ))}
+          {entries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setConfirmClearAll(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DA1E28] dark:text-rose-300 bg-white dark:bg-[#161F30] border border-[#DA1E28]/60 dark:border-rose-500/40 hover:bg-[#DA1E28] hover:text-white dark:hover:bg-rose-600 dark:hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Limpar Histórico</span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="bg-white border border-[#CBD5E1] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:shrink-0">
+      <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:shrink-0">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search
+            className="w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
           <input
             type="text"
             autoComplete="off"
@@ -247,21 +267,31 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filtrar por chamado, solicitante ou conteúdo..."
             aria-label="Filtrar histórico de logs"
-            className="w-full h-9 pl-9 pr-3 text-sm bg-white border border-[#CBD5E1] rounded focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+            className="w-full h-9 pl-9 pr-8 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 transition-colors"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Limpar busca no histórico"
+              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 absolute right-1.5 top-1/2 -translate-y-1/2 rounded cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0F172A] border border-transparent dark:border-[#233046] rounded-md">
           {(['ALL', 'ARM', 'BRM', 'GERAIS'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setAreaFilter(tab)}
               aria-pressed={areaFilter === tab}
-              className={`px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 areaFilter === tab
-                  ? 'bg-white text-[#003865] shadow-xs'
-                  : 'text-slate-600 hover:bg-white/70 hover:text-[#003865]'
+                  ? 'bg-white dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#161F30] hover:text-[#003865] dark:hover:text-white'
               }`}
             >
               {tab === 'ALL' ? 'Todos' : tab === 'GERAIS' ? 'Logs Gerais' : tab}
@@ -271,11 +301,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white border border-[#CBD5E1] rounded-lg p-12 text-center shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-          <h2 className="text-base font-semibold text-[#1E293B]">
+        <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-12 text-center shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <h2 className="text-base font-semibold text-[#1E293B] dark:text-slate-100">
             Nenhum log registrado no histórico
           </h2>
-          <p className="text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-md mx-auto">
             Os logs gerados e copiados nas telas de ARM, BRM e Logs Gerais ficam armazenados aqui para consulta rápida.
           </p>
           <button
@@ -288,41 +318,51 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:pb-1">
-          <div className="lg:col-span-6 bg-white border border-[#CBD5E1] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:flex lg:flex-col lg:min-h-0 lg:h-full">
-            <div className="px-4 py-3 border-b border-[#E0E4EC] flex items-center justify-between gap-2 lg:shrink-0">
-              <span className="text-xs font-semibold text-slate-700 tabular-nums">
+          <div className="lg:col-span-6 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:flex lg:flex-col lg:min-h-0 lg:h-full">
+            <div className="px-4 py-3 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#161F30] flex items-center justify-between gap-2 lg:shrink-0">
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
                 Registros ({filtered.length})
               </span>
-              <span className="text-[11px] text-slate-500 tabular-nums">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                 Armazenados: {entries.length}/{MAX_HISTORY_ENTRIES}
               </span>
             </div>
-            <div className="divide-y divide-[#E0E4EC] max-h-[480px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
+            <div className="divide-y divide-[#E0E4EC] dark:divide-[#1D293D] max-h-[480px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
               {paginatedEntries.map((entry) => {
                 const isActive = activeEntry?.id === entry.id;
+                const badge = getModuleBadgeMeta(entry.area);
                 return (
                   <div
                     key={entry.id}
                     className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
-                      isActive ? 'bg-[#F0F4FF]' : 'hover:bg-slate-50'
+                      isActive
+                        ? 'bg-[#EFF5FF] dark:bg-[#17263E]'
+                        : 'bg-white dark:bg-[#111927] hover:bg-slate-50 dark:hover:bg-[#172133]'
                     }`}
                   >
                     <button
                       type="button"
                       data-list-row-btn="true"
                       onClick={() => setSelectedId(entry.id)}
-                      className="text-left flex-1 min-w-0"
+                      className="text-left flex-1 min-w-0 cursor-pointer"
                     >
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
-                        <span className="font-semibold text-[#003865]">{entry.area}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono text-[#1E293B]">{entry.chamado || 'Sem chamado'}</span>
-                        <span aria-hidden="true">·</span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                        <span className="font-mono text-[#1E293B] dark:text-slate-200">
+                          {entry.chamado || 'Sem chamado'}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+                          ·
+                        </span>
                         <span className="tabular-nums">
                           {HISTORY_DATE_FORMATTER.format(new Date(entry.createdAt))}
                         </span>
                       </div>
-                      <p className="text-sm font-medium text-[#1E293B] truncate mt-0.5">
+                      <p className="text-sm font-medium text-[#1E293B] dark:text-slate-100 truncate mt-1">
                         {entry.actionLabel} — {entry.solicitante || 'Não informado'}
                       </p>
                     </button>
@@ -333,7 +373,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         onClick={() => onReopenEntry(entry)}
                         title="Carregar no formulário"
                         aria-label={`Carregar log ${entry.chamado || entry.actionLabel} no formulário`}
-                        className="p-1.5 text-slate-500 hover:text-[#0F62FE] rounded transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#60A5FA] rounded transition-colors cursor-pointer"
                       >
                         <FileInput className="w-4 h-4" />
                       </button>
@@ -342,16 +382,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         onClick={() => onCopyEntry(entry)}
                         title="Copiar log"
                         aria-label={`Copiar log ${entry.chamado}`}
-                        className="p-1.5 text-slate-500 hover:text-[#0F62FE] rounded transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#60A5FA] rounded transition-colors cursor-pointer"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteEntry(entry.id)}
+                        onClick={() => setPendingDeleteEntry(entry)}
                         title="Remover do histórico"
                         aria-label={`Remover log ${entry.chamado}`}
-                        className="p-1.5 text-slate-400 hover:text-[#DA1E28] rounded transition-colors cursor-pointer"
+                        className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -361,8 +401,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               })}
             </div>
             {totalPages > 1 && (
-              <div className="px-4 py-2.5 border-t border-[#E0E4EC] bg-[#F8FAFC] flex items-center justify-between gap-3 lg:shrink-0">
-                <span className="text-xs text-slate-600 tabular-nums">
+              <div className="px-4 py-2.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#161F30] flex items-center justify-between gap-3 lg:shrink-0">
+                <span className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                   Página {currentPage} de {totalPages}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -370,7 +410,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={currentPage <= 1}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded disabled:opacity-40 disabled:pointer-events-none"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Anterior</span>
@@ -379,7 +419,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={currentPage >= totalPages}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] bg-white border border-[#CBD5E1] hover:bg-slate-50 rounded disabled:opacity-40 disabled:pointer-events-none"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                   >
                     <span>Próxima</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -390,14 +430,21 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           <div className="lg:col-span-6 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden lg:flex lg:flex-col lg:min-h-0 lg:h-full">
-            {activeEntry && (
+            {activeEntry && activeBadge && (
               <>
-                <div className="px-4 py-3 border-b border-slate-800 bg-[#0B1120] flex items-center justify-between gap-3 lg:shrink-0">
+                <div className="px-4 py-3 border-b border-slate-800 bg-[#0B1120] flex flex-wrap items-center justify-between gap-3 lg:shrink-0">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-200 truncate">
-                      {activeEntry.moduleLabel} — {activeEntry.actionLabel}
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none ${activeBadge.viewerClassName}`}
+                      >
+                        {activeBadge.label}
+                      </span>
+                      <p className="text-xs font-semibold text-slate-200 truncate">
+                        {activeEntry.actionLabel}
+                      </p>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate mt-1">
                       Chamado: {activeEntry.chamado || '-'} · Solicitante: {activeEntry.solicitante || '-'}
                     </p>
                   </div>
@@ -428,6 +475,40 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmActionModal
+        isOpen={confirmClearAll}
+        title="Limpar todo o histórico?"
+        description={`Todos os ${entries.length} registros salvos localmente serão removidos permanentemente. Considere exportar um backup antes de continuar.`}
+        confirmLabel="Limpar Histórico"
+        variant="danger"
+        icon="trash"
+        onConfirm={() => {
+          onClearAll();
+          setConfirmClearAll(false);
+        }}
+        onCancel={() => setConfirmClearAll(false)}
+      />
+
+      <ConfirmActionModal
+        isOpen={Boolean(pendingDeleteEntry)}
+        title="Remover registro do histórico?"
+        description={
+          pendingDeleteEntry
+            ? `O log "${pendingDeleteEntry.chamado || pendingDeleteEntry.actionLabel}" será excluído permanentemente do histórico local.`
+            : ''
+        }
+        confirmLabel="Remover"
+        variant="danger"
+        icon="trash"
+        onConfirm={() => {
+          if (pendingDeleteEntry) {
+            onDeleteEntry(pendingDeleteEntry.id);
+          }
+          setPendingDeleteEntry(null);
+        }}
+        onCancel={() => setPendingDeleteEntry(null)}
+      />
     </div>
   );
 };

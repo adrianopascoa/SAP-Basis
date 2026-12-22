@@ -3,6 +3,7 @@ import { BookOpen, Clock, FileSearch, SlidersHorizontal } from 'lucide-react';
 import { ResultWorkspace, type Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
 import type { SavedExtractionSession } from './extratorSu53/SessionHistoryModal';
 import { UploadQueueSection } from './extratorSu53/UploadQueueSection';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import {
   BatchExtractionResult,
   BatchProgressState,
@@ -176,6 +177,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCriticalRulesOpen, setIsCriticalRulesOpen] = useState(false);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [criticalItems, setCriticalItems] = useState<string[]>(() => loadCriticalItems());
   const [sessions, setSessions] = useState<SavedExtractionSession[]>([]);
 
@@ -1135,6 +1137,9 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
             />
             <span>Consolidador de Logs de Autorização SU53</span>
           </h1>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Importe HTMLs, PDFs ou prints da SU53 para consolidar objetos, auditar itens críticos e enviar ao BRM.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1180,7 +1185,7 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           extractionProgress={extractionProgress}
           onAddFiles={handleAddFiles}
           onRemoveFile={handleRemoveFile}
-          onClearAll={handleClearAll}
+          onClearAll={() => setIsClearConfirmOpen(true)}
           onExecute={handleExecute}
           onCancel={handleCancelExtraction}
         />
@@ -1248,6 +1253,20 @@ export const ExtratorSu53View: React.FC<ExtratorSu53ViewProps> = ({
           />
         )}
       </Suspense>
+
+      <ConfirmActionModal
+        isOpen={isClearConfirmOpen}
+        title="Limpar fila e resultado da SU53?"
+        description="Todos os arquivos carregados na fila e o log consolidado exibido atualmente serão removidos da tela."
+        confirmLabel="Limpar"
+        variant="danger"
+        icon="warning"
+        onConfirm={() => {
+          setIsClearConfirmOpen(false);
+          handleClearAll();
+        }}
+        onCancel={() => setIsClearConfirmOpen(false)}
+      />
     </div>
   );
 };

@@ -1,0 +1,483 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoramento GRC — Proposta de Melhorias</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+      .nb-scroll::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+      }
+      .nb-scroll::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body class="min-h-[1024px] bg-[#F4F6F9] dark:bg-[#0B111D] text-[#1E293B] dark:text-slate-100 antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- App Top Bar (src/App.tsx) -->
+    <header class="shrink-0 sticky top-0 z-40 bg-white/90 dark:bg-[#111927]/95 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand Logo -->
+        <button type="button" class="inline-flex items-center gap-2.5 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]" aria-label="BASIS - Monitoramento GRC">
+          <span class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#003865] to-[#0F62FE] text-white font-display font-extrabold text-sm flex items-center justify-center shadow-sm">
+            SB
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight text-[#003865] dark:text-[#7CC4FF]">
+            SAP BASIS
+          </span>
+        </button>
+
+        <!-- Segmented Pill Navigation -->
+        <nav aria-label="Navegação principal" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] overflow-x-auto max-w-full">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BasisNote</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>ARM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BRM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Logs Gerais</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Extrator SU53</span>
+          </button>
+          <button type="button" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-sm">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+            <span>Monitoramento</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Links</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Histórico</span>
+          </button>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle + Reminders + User -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-3.5 h-3.5 text-amber-400 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="w-3.5 h-3.5 text-slate-700 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="hidden sm:inline dark:hidden">Escuro</span>
+            <span class="hidden dark:sm:inline">Claro</span>
+          </button>
+
+          <button type="button" title="Lembretes" class="relative p-2 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+            </svg>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0F62FE] text-white text-[10px] font-bold flex items-center justify-center">2</span>
+          </button>
+
+          <div class="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#1E3A5F] text-white text-xs font-semibold flex items-center justify-center border border-[#0F62FE]/40">
+            AP
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-4">
+      <!-- Sub-header (Standardized modal-confirm Limpar Resultados) -->
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-3.5 border-b border-[#E0E4EC] dark:border-[#233046]">
+        <div class="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 class="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="m9 12 2 2 4-4"></path>
+            </svg>
+            <span>Monitoramento GRC</span>
+          </h1>
+          <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            12 ativos · 7 pendentes ·
+            <strong class="font-semibold text-[#003865] dark:text-[#7CC4FF]">2 executados</strong>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Trocar Planilha</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+              <path d="M22 21H7"></path>
+              <path d="m5 11 9 9"></path>
+            </svg>
+            <span>Limpar Resultados</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main 2-column Workspace (4 / 8) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- Left Column (4 cols): Catalog of 19 Tests (NO Compatível badge) -->
+        <aside class="xl:col-span-4 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-sm dark:shadow-none overflow-hidden">
+          <div class="p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] space-y-2.5">
+            <div class="relative">
+              <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input type="text" placeholder="Buscar teste, título ou aba (ex.: ZBO108, SAP_ALL)..." class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D1420] pl-8 pr-3 text-xs text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <div class="flex items-center gap-1 bg-[#F1F5F9] dark:bg-[#182234] p-1 rounded-md border border-[#E0E4EC] dark:border-[#233046]">
+              <button type="button" class="flex-1 py-1 px-2 rounded text-[11px] font-semibold bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-xs tabular-nums whitespace-nowrap">
+                Todos (19)
+              </button>
+              <button type="button" class="flex-1 py-1 px-2 rounded text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-slate-200 tabular-nums whitespace-nowrap">
+                Ativos (12)
+              </button>
+              <button type="button" class="flex-1 py-1 px-2 rounded text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-slate-200 tabular-nums whitespace-nowrap">
+                Pendentes (7)
+              </button>
+            </div>
+          </div>
+
+          <div class="divide-y divide-[#EEF2F6] dark:divide-[#1D293D]">
+            <!-- Selected Test -->
+            <button type="button" class="w-full text-left px-4 py-3 bg-[#EFF5FF] dark:bg-[#17263E] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-[#0F62FE] dark:text-[#60A5FA] tabular-nums">
+                  ZBO108
+                </span>
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                  </svg>
+                  <span>24</span>
+                </span>
+              </div>
+              <p class="text-xs font-semibold leading-snug text-[#003865] dark:text-white">
+                Usuários com perfis críticos (SAP_ALL / SAP_NEW)
+              </p>
+              <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                <span class="text-[#198038] dark:text-emerald-400 font-medium">USR02</span>
+                <span class="mx-1 text-slate-400 dark:text-slate-400">·</span>
+                <span class="text-[#198038] dark:text-emerald-400 font-medium">UST04</span>
+              </p>
+            </button>
+
+            <!-- Executed OK Test -->
+            <button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-[#172133] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-[#003865] dark:text-slate-300 tabular-nums">
+                  ZBO112
+                </span>
+                <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#198038] dark:text-emerald-400">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="m9 12 2 2 4-4"></path>
+                  </svg>
+                  <span>OK</span>
+                </span>
+              </div>
+              <p class="text-xs font-medium leading-snug text-[#1E293B] dark:text-slate-200">
+                Usuários demitidos ou desligados com acesso ativo
+              </p>
+              <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                USR02 · RH_ATIVOS
+              </p>
+            </button>
+
+            <!-- Active Not Executed -->
+            <button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-[#172133] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-[#003865] dark:text-slate-300 tabular-nums">
+                  ZBO115
+                </span>
+              </div>
+              <p class="text-xs font-medium leading-snug text-[#1E293B] dark:text-slate-200">
+                Parâmetros de senha e bloqueio por tentativas inválidas
+              </p>
+              <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                RSPFPAR · USR02
+              </p>
+            </button>
+
+            <!-- Active Not Executed -->
+            <button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-[#172133] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-[#003865] dark:text-slate-300 tabular-nums">
+                  ZBO120
+                </span>
+              </div>
+              <p class="text-xs font-medium leading-snug text-[#1E293B] dark:text-slate-200">
+                Contas de serviço e usuários padrão com senha inicial
+              </p>
+              <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                USR02 · USR40
+              </p>
+            </button>
+
+            <!-- Pending Test -->
+            <button type="button" class="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-[#172133] space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 tabular-nums">
+                  ZBO124
+                </span>
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Pendente
+                </span>
+              </div>
+              <p class="text-xs font-normal leading-snug text-slate-500 dark:text-slate-400">
+                Conferência de acessos temporários expirados no GRC
+              </p>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right Column (8 cols): Compacted Runner + Spacious Table Result -->
+        <section class="xl:col-span-8 flex flex-col gap-3.5">
+          <!-- Compacted Test Runner Bar (frees vertical space for results) -->
+          <div class="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-3 shadow-sm dark:shadow-none">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-baseline gap-2 flex-wrap">
+                  <span class="font-mono text-xs font-bold uppercase tracking-wide text-[#0F62FE] dark:text-[#60A5FA]">
+                    ZBO108
+                  </span>
+                  <span class="text-slate-300 dark:text-slate-600">·</span>
+                  <h2 class="text-sm sm:text-base font-bold text-[#003865] dark:text-[#F1F5F9]">
+                    Usuários com perfis críticos (SAP_ALL / SAP_NEW)
+                  </h2>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Abas exigidas:
+                  <span class="font-mono font-semibold text-[#198038] dark:text-emerald-400">USR02</span> ·
+                  <span class="font-mono font-semibold text-[#198038] dark:text-emerald-400">UST04</span>
+                </p>
+              </div>
+
+              <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-slate-50 dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-100 dark:hover:bg-[#1E2E4A] whitespace-nowrap shrink-0">
+                <span>Expandir detalhes</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="m6 9 6 6 6-6"></path>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Compact Active Workbook + Execute Row -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[#E0E4EC] dark:border-[#233046]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-[#198038] dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h8"></path>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-[#1E293B] dark:text-slate-100 truncate">
+                    GRC_Monitoramento_Nov2026.xlsx
+                  </p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                    1.8 MB · 6 abas carregadas
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] whitespace-nowrap">
+                  <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polygon points="10 8 16 12 10 16 10 8"></polygon>
+                  </svg>
+                  <span>Executar compatíveis (4)</span>
+                </button>
+                <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] whitespace-nowrap">
+                  <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  </svg>
+                  <span>Executar ZBO108</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unified Result Card (Summary Bar + Table) -->
+          <div class="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-sm dark:shadow-none flex flex-col">
+            <!-- Result Header -->
+            <div class="px-4 py-3 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#141D2E] flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300 tabular-nums">
+                  <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                  </svg>
+                  <span>24 registros encontrados</span>
+                </span>
+                <span class="text-slate-300 dark:text-slate-600">·</span>
+                <span class="text-slate-500 dark:text-slate-400 tabular-nums">
+                  Analisados: <strong class="font-semibold text-[#1E293B] dark:text-slate-200">1.420</strong>
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="inline-flex items-center p-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#182234] border border-[#E0E4EC] dark:border-[#233046]">
+                  <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-[#003865] dark:hover:text-slate-200">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span>Console</span>
+                  </button>
+                  <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-xs tabular-nums">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                      <path d="M3 9h18"></path>
+                      <path d="M9 21V9"></path>
+                    </svg>
+                    <span>Tabela (24)</span>
+                  </button>
+                </div>
+
+                <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-[#198038] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/80 whitespace-nowrap">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h8"></path>
+                  </svg>
+                  <span>Exportar .xlsx</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Table Filter Bar -->
+            <div class="p-3 border-b border-[#E0E4EC] dark:border-[#233046] flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] dark:bg-[#0D1420]">
+              <div class="relative flex-1 min-w-[200px] max-w-sm">
+                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input type="text" placeholder="Filtrar linhas na tabela..." class="w-full h-8 pl-8 pr-3 text-xs rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#111927] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 focus:border-[#0F62FE]">
+              </div>
+              <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                Exibindo 6 de 24
+              </span>
+            </div>
+
+            <!-- Data Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-[#F8FAFC] dark:bg-[#162032] border-b border-[#CBD5E1] dark:border-[#233046]">
+                  <tr>
+                    <th class="py-2.5 px-3 font-semibold text-slate-500 dark:text-slate-400 text-[11px] w-10 text-right tabular-nums">#</th>
+                    <th class="py-2.5 px-3 font-semibold text-[#003865] dark:text-slate-200 whitespace-nowrap">Usuário SAP</th>
+                    <th class="py-2.5 px-3 font-semibold text-[#003865] dark:text-slate-200 whitespace-nowrap">Perfil Crítico</th>
+                    <th class="py-2.5 px-3 font-semibold text-[#003865] dark:text-slate-200 whitespace-nowrap">Tipo</th>
+                    <th class="py-2.5 px-3 font-semibold text-[#003865] dark:text-slate-200 whitespace-nowrap">Validade</th>
+                    <th class="py-2.5 px-3 font-semibold text-[#003865] dark:text-slate-200 whitespace-nowrap">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#EEF2F6] dark:divide-[#1D293D] font-mono text-[11.5px]">
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">1</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">DDIC_BACKUP</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_ALL</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">S (Sistema)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">31.12.9999</td>
+                    <td class="py-2.5 px-3 text-[#198038] dark:text-emerald-400">Desbloqueado</td>
+                  </tr>
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">2</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">BASIS_ADMIN01</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_ALL</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">A (Diálogo)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">31.12.2026</td>
+                    <td class="py-2.5 px-3 text-[#198038] dark:text-emerald-400">Desbloqueado</td>
+                  </tr>
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">3</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">RFC_SOLMAN</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_NEW</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">C (Comunicação)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">31.12.9999</td>
+                    <td class="py-2.5 px-3 text-[#198038] dark:text-emerald-400">Desbloqueado</td>
+                  </tr>
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">4</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">SUPORTE_EXT02</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_ALL</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">A (Diálogo)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">15.01.2027</td>
+                    <td class="py-2.5 px-3 text-[#198038] dark:text-emerald-400">Desbloqueado</td>
+                  </tr>
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">5</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">BATCH_FI_JOB</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_NEW</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">B (Batch)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">31.12.9999</td>
+                    <td class="py-2.5 px-3 text-[#198038] dark:text-emerald-400">Desbloqueado</td>
+                  </tr>
+                  <tr class="hover:bg-[#F8FAFC] dark:hover:bg-[#172133]">
+                    <td class="py-2.5 px-3 text-right text-[11px] text-slate-400 tabular-nums">6</td>
+                    <td class="py-2.5 px-3 text-[#1E293B] dark:text-slate-200">CONSULTOR_MM</td>
+                    <td class="py-2.5 px-3 text-amber-700 dark:text-amber-300 font-semibold">SAP_ALL</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">A (Diálogo)</td>
+                    <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300">28.12.2026</td>
+                    <td class="py-2.5 px-3 text-rose-600 dark:text-rose-400">Bloqueado (Admin)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+    </script>
+  
+
+</body></html>

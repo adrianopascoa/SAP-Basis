@@ -960,14 +960,48 @@ html:not(.dark) .nb-ribbon-row2 > div > div > button:active:not(:disabled):not([
   background-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-/* Menus suspensos e seus itens permanecem nítidos e legíveis quando abertos */
+/* Menus suspensos e seus itens permanecem nítidos e legíveis quando abertos (incluindo menus em portal) */
 .nb-ribbon-row2 [role="menu"],
 .nb-ribbon-row2 [role="menu"] *,
 .nb-ribbon-row2 [role="menu"] button,
 .nb-ribbon-row2 [role="menu"] button:hover,
 .nb-ribbon-row2 [role="menuitem"],
-.nb-ribbon-row2 [role="menuitem"]:hover {
+.nb-ribbon-row2 [role="menuitem"]:hover,
+[data-ribbon-popover="true"] [role="menu"],
+[data-ribbon-popover="true"] [role="menu"] *,
+[data-ribbon-popover="true"] [role="menu"] button,
+[data-ribbon-popover="true"] [role="menu"] button:hover,
+[data-ribbon-popover="true"] [role="menuitem"],
+[data-ribbon-popover="true"] [role="menuitem"]:hover {
   opacity: 1 !important;
+}
+
+[data-ribbon-popover="true"] > [role="menu"],
+[data-ribbon-popover="true"] > [role="dialog"] {
+  pointer-events: auto;
+}
+
+.nb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.nb-scroll::-webkit-scrollbar {
+  height: 5px;
+  width: 5px;
+}
+
+.nb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nb-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+
+.nb-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
 }
 
 /* Realce ortográfico ondulado vermelho (estilo Microsoft OneNote) sem modificar o DOM */

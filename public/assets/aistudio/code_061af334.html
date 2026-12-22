@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BasisNote — Menu Arquivo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+      .nb-scroll::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+      }
+      .nb-scroll::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body class="min-h-[1024px] bg-[#F4F6F9] dark:bg-[#0B111D] text-[#1E293B] dark:text-slate-100 antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- App Top Bar (src/App.tsx) -->
+    <header class="shrink-0 sticky top-0 z-40 bg-white/90 dark:bg-[#111927]/95 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <button type="button" class="inline-flex items-center gap-2.5 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]" aria-label="BASIS - BasisNote">
+          <span class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#003865] to-[#0F62FE] text-white font-display font-extrabold text-sm flex items-center justify-center shadow-sm">
+            SB
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight text-[#003865] dark:text-[#7CC4FF]">
+            SAP BASIS
+          </span>
+        </button>
+
+        <nav aria-label="Navegação principal" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] overflow-x-auto max-w-full">
+          <button type="button" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-sm">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"></path>
+              <path d="M2 6h4"></path><path d="M2 10h4"></path><path d="M2 14h4"></path><path d="M2 18h4"></path>
+              <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"></path>
+            </svg>
+            <span>BasisNote</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>ARM</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>BRM</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>Logs Gerais</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>Extrator SU53</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>Monitoramento</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>Links</span></button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80"><span>Histórico</span></button>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-3.5 h-3.5 text-amber-400 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="w-3.5 h-3.5 text-slate-700 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="hidden sm:inline" id="themeLabel">Escuro</span>
+          </button>
+
+          <button type="button" class="relative p-2 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]" aria-label="Lembretes rápidos">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+            </svg>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0F62FE]"></span>
+          </button>
+
+          <div class="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#0F62FE] text-white text-xs font-bold flex items-center justify-center">
+            AP
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Fullscreen Backstage View (FileBackstageView.tsx) -->
+    <main class="flex-1 min-h-0 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col">
+      <div class="flex-1 min-h-[760px] flex flex-col md:flex-row rounded-lg border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#111927] shadow-sm overflow-hidden">
+
+        <!-- Left Backstage Navigation Rail -->
+        <aside class="w-full md:w-56 shrink-0 bg-[#003865] dark:bg-[#0B1220] text-white border-b md:border-b-0 md:border-r border-[#002849] dark:border-[#233046] flex flex-col select-none">
+          <div class="px-4 pt-4 pb-3 flex items-center justify-between md:justify-start gap-3">
+            <button type="button" title="Voltar para as anotações (Esc)" aria-label="Voltar para o Bloco de Notas" class="w-8 h-8 rounded-full border border-white/60 hover:bg-white/15 active:bg-white/25 inline-flex items-center justify-center transition-colors cursor-pointer">
+              <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path>
+              </svg>
+            </button>
+            <span class="text-xs font-semibold text-white/80 md:hidden">Menu Arquivo</span>
+          </div>
+
+          <nav aria-label="Navegação do Menu Arquivo" class="flex md:flex-col overflow-x-auto md:overflow-visible px-2 pb-3 md:pb-6 gap-0.5 nb-scroll">
+            <button type="button" aria-current="page" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] whitespace-nowrap border border-white/85 dark:border-[#7CC4FF]/80 bg-white/14 dark:bg-[#1E2E4A] text-white font-semibold shadow-[inset_3px_0_0_0_#7CC4FF] text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>
+              </svg>
+              <span>Informações</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+              </svg>
+              <span>Novo</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path>
+              </svg>
+              <span>Abrir</span>
+            </button>
+
+            <div class="hidden md:block my-2 mx-3 border-t border-white/15"></div>
+
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+                <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path>
+              </svg>
+              <span>Salvar uma Cópia</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect width="12" height="8" x="6" y="14"></rect>
+              </svg>
+              <span>Imprimir</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle>
+                <line x1="8.59" x2="15.42" y1="13.51" y2="17.49"></line><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"></line>
+              </svg>
+              <span>Compartilhar</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M9 15h6"></path><path d="m12 12 3 3-3 3"></path>
+              </svg>
+              <span>Exportar</span>
+            </button>
+            <button type="button" class="flex items-center gap-3 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium whitespace-nowrap border border-transparent text-white/85 hover:bg-white/10 hover:text-white text-left">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+              </svg>
+              <span>Enviar</span>
+            </button>
+          </nav>
+        </aside>
+
+        <!-- Right Content Canvas -->
+        <div class="flex-1 min-w-0 p-5 sm:p-8 overflow-y-auto">
+          <div class="max-w-3xl space-y-6">
+            <div>
+              <h1 class="font-display text-xl font-bold text-[#003865] dark:text-[#7CC4FF]">
+                Informações do Bloco de Anotações
+              </h1>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Resumo estrutural, sincronização em conta e ferramentas de manutenção.
+              </p>
+            </div>
+
+            <!-- Notebook Summary Card -->
+            <div class="rounded-lg border border-[#CBD5E1] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#161F30] p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <span class="w-10 h-10 rounded-lg bg-[#003865] dark:bg-[#0F62FE] text-white font-bold text-base inline-flex items-center justify-center shrink-0">
+                    B
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <h2 class="text-base font-bold text-[#003865] dark:text-white truncate">
+                        Caderno SAP Basis
+                      </h2>
+                      <button type="button" title="Renomear bloco" aria-label="Renomear bloco" class="p-1 text-slate-400 hover:text-[#0F62FE] rounded">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                        </svg>
+                      </button>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      Armazenamento da Conta · adriano.pascoa@empresa.com
+                    </p>
+                  </div>
+                </div>
+
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                  </svg>
+                  Sincronizado na nuvem (12:35)
+                </span>
+              </div>
+
+              <!-- Stats Grid -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
+                <div class="bg-white dark:bg-[#111927] border border-[#E0E4EC] dark:border-[#233046] rounded p-3">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Seções (Abas)</p>
+                  <p class="text-lg font-bold text-[#003865] dark:text-[#7CC4FF] tabular-nums">4</p>
+                </div>
+                <div class="bg-white dark:bg-[#111927] border border-[#E0E4EC] dark:border-[#233046] rounded p-3">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Páginas</p>
+                  <p class="text-lg font-bold text-[#003865] dark:text-[#7CC4FF] tabular-nums">12</p>
+                </div>
+                <div class="bg-white dark:bg-[#111927] border border-[#E0E4EC] dark:border-[#233046] rounded p-3">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Itens de Checklist</p>
+                  <p class="text-lg font-bold text-[#003865] dark:text-[#7CC4FF] tabular-nums">28</p>
+                </div>
+                <div class="bg-white dark:bg-[#111927] border border-[#E0E4EC] dark:border-[#233046] rounded p-3">
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Lembretes Ativos</p>
+                  <p class="text-lg font-bold text-[#003865] dark:text-[#7CC4FF] tabular-nums">3</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Maintenance Action Tiles -->
+            <div class="space-y-3">
+              <div class="flex items-start gap-4">
+                <button type="button" class="w-28 h-24 shrink-0 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#161F30] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:border-[#0F62FE] flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors cursor-pointer">
+                  <svg class="w-6 h-6 text-[#003865] dark:text-[#7CC4FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line>
+                  </svg>
+                  <span class="text-xs font-semibold text-[#003865] dark:text-[#E2E8F0]">Backup Geral</span>
+                </button>
+                <div class="pt-2">
+                  <p class="text-sm font-semibold text-[#003865] dark:text-white">
+                    Exportar Todos os Blocos (.json)
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Salva uma cópia completa de todos os seus cadernos, seções, páginas, anexos e lembretes em um arquivo portátil.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-4">
+                <button type="button" class="w-28 h-24 shrink-0 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#161F30] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:border-[#0F62FE] flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors cursor-pointer">
+                  <svg class="w-6 h-6 text-[#003865] dark:text-[#7CC4FF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <span class="text-xs font-semibold text-[#003865] dark:text-[#E2E8F0]">Rótulos</span>
+                </button>
+                <div class="pt-2">
+                  <p class="text-sm font-semibold text-[#003865] dark:text-white">
+                    Personalizar Rótulos de Notas
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Gerencie marcadores de prioridade, tarefas SAP Basis, chamados GRC e alertas de produção.
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-4">
+                <button type="button" class="w-28 h-24 shrink-0 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#161F30] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:border-[#0F62FE] flex flex-col items-center justify-center gap-1.5 px-2 text-center transition-colors cursor-pointer">
+                  <svg class="w-6 h-6 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                  <span class="text-xs font-semibold text-[#003865] dark:text-[#E2E8F0]">Lixeira (2)</span>
+                </button>
+                <div class="pt-2">
+                  <p class="text-sm font-semibold text-[#003865] dark:text-white">
+                    Lixeira de Blocos e Páginas
+                  </p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Restaure páginas ou cadernos excluídos nos últimos 60 dias ou faça a limpeza definitiva.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const btn = document.getElementById('themeToggleBtn');
+      const label = document.getElementById('themeLabel');
+      btn?.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        if (label) label.textContent = isDark ? 'Escuro' : 'Claro';
+      });
+    </script>
+  
+
+</body></html>

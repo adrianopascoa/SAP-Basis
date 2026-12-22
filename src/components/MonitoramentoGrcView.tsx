@@ -34,6 +34,7 @@ import {
 } from '../utils/monitoramentoGrcEngine';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { LogConsole } from './LogConsole';
+import { ConfirmActionModal } from './ConfirmActionModal';
 
 interface LoadedWorkbookItem {
   id: string;
@@ -174,11 +175,6 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
   const activeWorkbook = useMemo(
     () => workbooks.find((wb) => wb.id === activeWorkbookId) ?? null,
     [workbooks, activeWorkbookId]
-  );
-
-  const activeSheetSet = useMemo(
-    () => new Set((activeWorkbook?.sheetNames ?? []).map((name) => name.trim().toLowerCase())),
-    [activeWorkbook]
   );
 
   const configuredCount = useMemo(
@@ -539,25 +535,30 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
 
       {/* Sub-header — standardized with ARM, BRM, Logs Gerais & Histórico */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] xl:shrink-0">
-        <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
-            <ShieldCheck
-              className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
-              aria-hidden="true"
-            />
-            <span>Monitoramento GRC</span>
-          </h1>
-          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            {configuredCount} ativos · {pendingCount} pendentes
-            {executedCount > 0 && (
-              <>
-                {' · '}
-                <strong className="font-semibold text-[#003865] dark:text-[#7CC4FF]">
-                  {executedCount} executado{executedCount === 1 ? '' : 's'}
-                </strong>
-              </>
-            )}
-          </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+              <ShieldCheck
+                className="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0"
+                aria-hidden="true"
+              />
+              <span>Monitoramento GRC</span>
+            </h1>
+            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {configuredCount} ativos · {pendingCount} pendentes
+              {executedCount > 0 && (
+                <>
+                  {' · '}
+                  <strong className="font-semibold text-[#003865] dark:text-[#7CC4FF]">
+                    {executedCount} executado{executedCount === 1 ? '' : 's'}
+                  </strong>
+                </>
+              )}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Execute verificações de conformidade em planilhas Excel locais e exporte evidências.
+          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -571,37 +572,16 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
             <span>{activeWorkbook ? 'Trocar Planilha' : 'Carregar Planilha'}</span>
           </button>
 
-          {executedCount > 0 &&
-            (confirmClearResults ? (
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-[#DA1E28]/40 bg-red-50 dark:bg-rose-950/35 px-2.5 py-1">
-                <span className="text-xs font-medium text-[#DA1E28] dark:text-rose-300 whitespace-nowrap">
-                  Limpar resultados?
-                </span>
-                <button
-                  type="button"
-                  onClick={handleClearSessionResults}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Confirmar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearResults(false)}
-                  className="px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmClearResults(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Limpar Resultados</span>
-              </button>
-            ))}
+          {executedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setConfirmClearResults(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Limpar Resultados</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -754,34 +734,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
 
                     {test.requiredSheets.length > 0 && (
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                        {test.requiredSheets.map((sheet, index) => {
-                          const isPresentInActive =
-                            isSelected &&
-                            Boolean(activeWorkbook) &&
-                            (selectedCompatibility?.presentSheets.includes(sheet) ??
-                              activeSheetSet.has(sheet.trim().toLowerCase()));
-                          return (
-                            <React.Fragment key={sheet}>
-                              {index > 0 && (
-                                <span
-                                  className="mx-1 text-slate-300 dark:text-slate-600"
-                                  aria-hidden="true"
-                                >
-                                  ·
-                                </span>
-                              )}
-                              <span
-                                className={
-                                  isPresentInActive
-                                    ? 'text-[#198038] dark:text-emerald-400 font-medium'
-                                    : undefined
-                                }
-                              >
-                                {sheet}
-                              </span>
-                            </React.Fragment>
-                          );
-                        })}
+                        {test.requiredSheets.join(' · ')}
                       </p>
                     )}
                   </button>
@@ -852,11 +805,11 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Test Details + File Upload Card */}
-              <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 sm:p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none shrink-0">
-                {/* Test Title & Description */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0 flex-1">
+              {/* Test Details + File Upload Card (compact to maximize results height) */}
+              <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3.5 sm:p-4 space-y-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none shrink-0">
+                {/* Test Title & Execution Actions */}
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="space-y-0.5 min-w-0 flex-1">
                     <div className="flex items-baseline gap-2 flex-wrap">
                       <span className="font-mono text-xs font-bold uppercase tracking-wide text-[#0F62FE] dark:text-[#60A5FA] tabular-nums shrink-0">
                         {selectedTest.code}
@@ -864,15 +817,15 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                       <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                         ·
                       </span>
-                      <h2 className="text-base sm:text-lg font-bold text-[#003865] dark:text-[#F1F5F9]">
+                      <h2 className="text-sm sm:text-base font-bold text-[#003865] dark:text-[#F1F5F9]">
                         {selectedTest.title}
                       </h2>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-snug">
                       {selectedTest.description}
                     </p>
                     {selectedTest.rulesSummary && (
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
                         <strong className="font-semibold text-slate-600 dark:text-slate-300">
                           Regras aplicadas:
                         </strong>{' '}
@@ -882,19 +835,50 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                   </div>
 
                   {selectedTest.configured && (
-                    <button
-                      type="button"
-                      aria-expanded={showColumnsSpec}
-                      onClick={() => setShowColumnsSpec((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Abas e colunas</span>
-                      {showColumnsSpec ? (
-                        <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleExecuteSelected}
+                        disabled={!activeWorkbook || isRunning || isReadingFile}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-[#233046] dark:disabled:text-slate-400 disabled:pointer-events-none"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                        <span>
+                          {isRunning ? 'Processando...' : `Executar ${selectedTest.code}`}
+                        </span>
+                      </button>
+
+                      {activeWorkbook && compatibleTestsForActiveWorkbook.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleExecuteAllCompatible}
+                          disabled={isRunning || isReadingFile}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums disabled:opacity-45 disabled:pointer-events-none"
+                        >
+                          <PlayCircle
+                            className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            Compatíveis ({compatibleTestsForActiveWorkbook.length})
+                          </span>
+                        </button>
                       )}
-                    </button>
+
+                      <button
+                        type="button"
+                        aria-expanded={showColumnsSpec}
+                        onClick={() => setShowColumnsSpec((prev) => !prev)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <span>Abas</span>
+                        {showColumnsSpec ? (
+                          <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -971,7 +955,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     <div
                       onDragOver={(e) => {
                         e.preventDefault();
@@ -984,7 +968,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                         setIsDragging(false);
                       }}
                       onDrop={handleDrop}
-                      className={`rounded-lg border border-dashed p-3.5 transition-colors ${
+                      className={`rounded-lg border border-dashed px-3 py-2.5 transition-colors ${
                         isDragging
                           ? 'border-[#0F62FE] bg-[#EFF5FF] dark:bg-[#17263E]'
                           : activeWorkbook
@@ -993,9 +977,9 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                       }`}
                     >
                       {activeWorkbook ? (
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
                               <FileSpreadsheet
                                 className="w-4 h-4 text-[#198038] dark:text-emerald-400"
                                 aria-hidden="true"
@@ -1021,7 +1005,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                               type="button"
                               onClick={() => fileInputRef.current?.click()}
                               disabled={isReadingFile}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                             >
                               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Trocar</span>
@@ -1042,9 +1026,9 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           disabled={isReadingFile}
-                          className="w-full flex flex-col sm:flex-row items-center justify-center gap-3 py-2 text-center sm:text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] cursor-pointer"
+                          className="w-full flex flex-col sm:flex-row items-center justify-center gap-2.5 py-1 text-center sm:text-left rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] cursor-pointer"
                         >
-                          <div className="w-9 h-9 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center shrink-0">
                             <Upload
                               className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA]"
                               aria-hidden="true"
@@ -1056,9 +1040,8 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                                 ? 'Lendo planilha Excel...'
                                 : 'Arraste a planilha Excel aqui ou clique para selecionar'}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              Aceita arquivos .xlsx, .xls, .xlsm e .xlsb · processamento local no
-                              navegador
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              .xlsx, .xls, .xlsm e .xlsb · processamento local no navegador
                             </p>
                           </div>
                         </button>
@@ -1066,7 +1049,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
 
                       {/* Quick Switcher for Recently Loaded Workbooks in Session */}
                       {workbooks.length > 1 && (
-                        <div className="mt-3 pt-2.5 border-t border-[#E0E4EC] dark:border-[#233046] flex flex-wrap items-center gap-1.5">
+                        <div className="mt-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046] flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
                             Planilhas na sessão:
                           </span>
@@ -1076,7 +1059,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                               type="button"
                               data-list-row-btn="true"
                               onClick={() => setActiveWorkbookId(wb.id)}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                 wb.id === activeWorkbookId
                                   ? 'bg-[#0F62FE] text-white'
                                   : 'bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 border border-[#CBD5E1] dark:border-[#2D3B52] hover:border-[#0F62FE]'
@@ -1090,48 +1073,14 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                       )}
                     </div>
 
-                    {/* Action Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleExecuteSelected}
-                          disabled={!activeWorkbook || isRunning || isReadingFile}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                          <span>
-                            {isRunning ? 'Processando...' : `Executar ${selectedTest.code}`}
-                          </span>
-                        </button>
-
-                        {activeWorkbook && compatibleTestsForActiveWorkbook.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={handleExecuteAllCompatible}
-                            disabled={isRunning || isReadingFile}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums disabled:opacity-45 disabled:pointer-events-none"
-                          >
-                            <PlayCircle
-                              className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]"
-                              aria-hidden="true"
-                            />
-                            <span>
-                              Executar compatíveis ({compatibleTestsForActiveWorkbook.length})
-                            </span>
-                          </button>
-                        )}
-                      </div>
-
-                      {selectedCompatibility && !selectedCompatibility.compatible && (
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          <span>
-                            Falta(m) aba(s): {selectedCompatibility.missingSheets.join(', ')}
-                          </span>
+                    {selectedCompatibility && !selectedCompatibility.compatible && (
+                      <span className="text-xs font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          Falta(m) aba(s): {selectedCompatibility.missingSheets.join(', ')}
                         </span>
-                      )}
-                    </div>
+                      </span>
+                    )}
 
                     {/* Inline Error Alert */}
                     {currentError && (
@@ -1367,6 +1316,17 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
           )}
         </section>
       </div>
+
+      <ConfirmActionModal
+        isOpen={confirmClearResults}
+        title="Limpar resultados da sessão?"
+        description="Todos os resultados executados nesta sessão serão removidos da tela. As planilhas carregadas permanecerão disponíveis."
+        confirmLabel="Limpar Resultados"
+        variant="danger"
+        icon="warning"
+        onConfirm={handleClearSessionResults}
+        onCancel={() => setConfirmClearResults(false)}
+      />
     </div>
   );
 };

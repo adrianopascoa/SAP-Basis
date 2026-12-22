@@ -1,0 +1,639 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Links — Proposta de Melhorias</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+      .nb-scroll::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+      }
+      .nb-scroll::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body class="min-h-[1024px] bg-[#F4F6F9] dark:bg-[#0B111D] text-[#1E293B] dark:text-slate-100 antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- App Top Bar (src/App.tsx) -->
+    <header class="shrink-0 sticky top-0 z-40 bg-white/90 dark:bg-[#111927]/95 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand Logo -->
+        <button type="button" class="inline-flex items-center gap-2.5 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]" aria-label="BASIS - Links Importantes">
+          <span class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#003865] to-[#0F62FE] text-white font-display font-extrabold text-sm flex items-center justify-center shadow-sm">
+            SB
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight text-[#003865] dark:text-[#7CC4FF]">
+            SAP BASIS
+          </span>
+        </button>
+
+        <!-- Segmented Pill Navigation -->
+        <nav aria-label="Navegação principal" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] overflow-x-auto max-w-full">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BasisNote</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>ARM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BRM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Logs Gerais</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Extrator SU53</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Monitoramento</span>
+          </button>
+          <button type="button" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-sm">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <span>Links</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Histórico</span>
+          </button>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle + Reminders + User -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-3.5 h-3.5 text-amber-400 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="w-3.5 h-3.5 text-slate-700 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="hidden sm:inline dark:hidden">Escuro</span>
+            <span class="hidden dark:sm:inline">Claro</span>
+          </button>
+
+          <button type="button" title="Lembretes" class="relative p-2 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+            </svg>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0F62FE] text-white text-[10px] font-bold flex items-center justify-center">2</span>
+          </button>
+
+          <div class="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#1E3A5F] text-white text-xs font-semibold flex items-center justify-center border border-[#0F62FE]/40">
+            AP
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+      <!-- Sub-header with context subtitle -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+        <div>
+          <h1 class="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+            <span>Links Importantes</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Acesso rápido a portais SAP, SharePoint, ServiceNow e atalhos personalizados.
+          </p>
+        </div>
+      </div>
+
+      <!-- 2-Column Layout (4/8) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column (4 cols): Add New Link Form with explicit dark tokens -->
+        <div class="lg:col-span-4">
+          <form id="addLinkForm" autocomplete="off" novalidate class="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <div class="flex items-center justify-between pb-2.5 border-b border-[#E0E4EC] dark:border-[#233046]">
+              <h2 class="text-sm font-semibold text-[#003865] dark:text-[#F1F5F9]">
+                Adicionar Novo Link
+              </h2>
+              <button type="button" id="resetFormBtn" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-[#003865] dark:hover:text-white transition-colors">
+                Limpar
+              </button>
+            </div>
+
+            <div>
+              <label for="link-label" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Título do Link <span class="text-[#DA1E28] dark:text-rose-400">*</span>
+              </label>
+              <input id="link-label" type="text" autocomplete="off" placeholder="Ex.: Portal SAP Basis" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 text-sm text-[#1E293B] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <div>
+              <label for="link-url" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                URL (Endereço web) <span class="text-[#DA1E28] dark:text-rose-400">*</span>
+              </label>
+              <input id="link-url" type="url" autocomplete="off" placeholder="https://..." class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] px-3 text-sm font-mono text-[#1E293B] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Inicie com <span class="font-mono">https://</span> ou <span class="font-mono">http://</span>.
+              </p>
+            </div>
+
+            <button id="saveLinkBtn" type="submit" disabled class="w-full inline-flex items-center justify-center gap-1.5 h-10 px-4 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-[#233046] dark:disabled:text-slate-400 disabled:cursor-not-allowed rounded transition-colors whitespace-nowrap shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M5 12h14"></path>
+                <path d="M12 5v14"></path>
+              </svg>
+              <span>Salvar Link</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Right Column (8 cols): Searchable Shortcuts List with Copy URL + Dark Mode Tokens -->
+        <div class="lg:col-span-8">
+          <div class="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden">
+            <!-- Card Header: Title + Scope Tabs + Search -->
+            <div class="p-5 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold text-[#003865] dark:text-[#F1F5F9]">
+                    Atalhos Disponíveis (<span id="visibleCount">9</span>)
+                  </h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Clique em qualquer atalho para abrir em nova aba ou copie a URL diretamente.
+                  </p>
+                </div>
+
+                <!-- Scope Filter Pills -->
+                <div class="inline-flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-[#1C273A] rounded-md border border-slate-200/70 dark:border-[#233046]">
+                  <button type="button" data-scope="all" aria-pressed="true" class="scope-tab px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-sm">
+                    Todos (9)
+                  </button>
+                  <button type="button" data-scope="default" aria-pressed="false" class="scope-tab px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white">
+                    Padrão (7)
+                  </button>
+                  <button type="button" data-scope="custom" aria-pressed="false" class="scope-tab px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white">
+                    Personalizados (2)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Search Input -->
+              <div class="relative">
+                <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input id="links-search-input" type="text" autocomplete="off" placeholder="Buscar por nome ou endereço do link..." aria-label="Buscar links importantes" class="w-full h-9 pl-9 pr-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-xs sm:text-sm text-[#1E293B] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+            </div>
+
+            <!-- Links List -->
+            <div id="linksList" class="divide-y divide-[#E0E4EC] dark:divide-[#233046]">
+              <!-- Custom Link 1 -->
+              <div data-item-scope="custom" data-search="8) servicenow — fila basis suporteprd.service-now.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#servicenow-basis" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="truncate font-semibold text-sm">
+                          8) ServiceNow — Fila Basis
+                        </span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#003865] dark:text-[#7CC4FF] border border-[#BFDBFE] dark:border-[#2E4A73]">
+                          Personalizado
+                        </span>
+                      </div>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        suporteprd.service-now.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+
+                <div class="flex items-center gap-0.5 pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://suporteprd.service-now.com/now/nav/ui/classic/params/target/task_list.do" title="Copiar URL" aria-label="Copiar URL de ServiceNow — Fila Basis" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                  <button type="button" title="Editar link" aria-label="Editar link ServiceNow — Fila Basis" class="p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" title="Remover link personalizado" aria-label="Remover link ServiceNow — Fila Basis" class="p-2 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 6h18"></path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Custom Link 2 -->
+              <div data-item-scope="custom" data-search="9) solman — monitoramento prd solmanprd.hypera.com.br" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#solman-prd" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="truncate font-semibold text-sm">
+                          9) SolMan — Monitoramento PRD
+                        </span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#003865] dark:text-[#7CC4FF] border border-[#BFDBFE] dark:border-[#2E4A73]">
+                          Personalizado
+                        </span>
+                      </div>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        solmanprd.hypera.com.br
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+
+                <div class="flex items-center gap-0.5 pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://solmanprd.hypera.com.br/sap/bc/ui5_ui5/ui2/ushell/shells/abap/FioriLaunchpad.html" title="Copiar URL" aria-label="Copiar URL de SolMan — Monitoramento PRD" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                  <button type="button" title="Editar link" aria-label="Editar link SolMan — Monitoramento PRD" class="p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" title="Remover link personalizado" aria-label="Remover link SolMan — Monitoramento PRD" class="p-2 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 6h18"></path>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Default Links (7 items from DEFAULT_IMPORTANT_LINKS) -->
+              <div data-item-scope="default" data-search="1) repositório onesofttek.sharepoint.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#repositorio" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">1) Repositório</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        onesofttek.sharepoint.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://onesofttek.sharepoint.com/teams/BRAMSDEDICADO-Hypera/Shared%20Documents" title="Copiar URL" aria-label="Copiar URL de 1) Repositório" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="2) monitoramento its onesofttek-my.sharepoint.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#monitoramento-its" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">2) Monitoramento ITs</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        onesofttek-my.sharepoint.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://onesofttek-my.sharepoint.com/:f:/g/personal/adriano_pascoa_softtek_com" title="Copiar URL" aria-label="Copiar URL de 2) Monitoramento ITs" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="3) portal prd sapportalprd.hypera.com.br" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#portal-prd" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">3) Portal PRD</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        sapportalprd.hypera.com.br
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://sapportalprd.hypera.com.br/irj/portal/" title="Copiar URL" aria-label="Copiar URL de 3) Portal PRD" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="4) rm emergencial suporteprd.service-now.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#rm-emergencial" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">4) RM emergencial</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        suporteprd.service-now.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://suporteprd.service-now.com/now/nav/ui/classic/params/target/wizard_view.do" title="Copiar URL" aria-label="Copiar URL de 4) RM emergencial" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="5) sap fiori kt onesofttek.sharepoint.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#sap-fiori-kt" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">5) SAP Fiori KT</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        onesofttek.sharepoint.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://onesofttek.sharepoint.com/teams/BRAMSDEDICADO-Hypera/FIORI" title="Copiar URL" aria-label="Copiar URL de 5) SAP Fiori KT" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="6) sap fiori biblioteca fioriappslibrary.hana.ondemand.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#sap-fiori-biblioteca" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">6) SAP Fiori Biblioteca</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        fioriappslibrary.hana.ondemand.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://fioriappslibrary.hana.ondemand.com/sap/fix/externalViewer/" title="Copiar URL" aria-label="Copiar URL de 6) SAP Fiori Biblioteca" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div data-item-scope="default" data-search="7) sap btp ae1tmgugt.accounts.ondemand.com" class="link-row group flex items-center hover:bg-[#EFF5FF]/70 dark:hover:bg-[#172133] transition-colors">
+                <a href="#sap-btp" class="flex-1 flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-[#1E293B] dark:text-slate-100 group-hover:text-[#003865] dark:group-hover:text-[#7CC4FF] min-w-0">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-8 h-8 rounded-md bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#0F62FE] dark:text-[#7CC4FF] flex items-center justify-center shrink-0">
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                      </svg>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block truncate font-semibold text-sm">7) SAP BTP</span>
+                      <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        ae1tmgugt.accounts.ondemand.com
+                      </div>
+                    </div>
+                  </div>
+                  <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-[#0F62FE] dark:group-hover:text-[#7CC4FF] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M15 3h6v6"></path>
+                    <path d="M10 14 21 3"></path>
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                  </svg>
+                </a>
+                <div class="flex items-center pr-3 pl-1 shrink-0">
+                  <button type="button" data-copy-url="https://ae1tmgugt.accounts.ondemand.com/admin/" title="Copiar URL" aria-label="Copiar URL de 7) SAP BTP" class="copy-url-btn p-2 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+
+      const labelInput = document.getElementById('link-label');
+      const urlInput = document.getElementById('link-url');
+      const saveBtn = document.getElementById('saveLinkBtn');
+      const resetBtn = document.getElementById('resetFormBtn');
+
+      const syncSaveState = () => {
+        if (!saveBtn || !labelInput || !urlInput) return;
+        saveBtn.disabled = !labelInput.value.trim() || !urlInput.value.trim();
+      };
+
+      labelInput?.addEventListener('input', syncSaveState);
+      urlInput?.addEventListener('input', syncSaveState);
+      resetBtn?.addEventListener('click', () => {
+        if (labelInput) labelInput.value = '';
+        if (urlInput) urlInput.value = '';
+        syncSaveState();
+      });
+
+      let activeScope = 'all';
+      const searchInput = document.getElementById('links-search-input');
+      const rows = Array.from(document.querySelectorAll('.link-row'));
+      const countEl = document.getElementById('visibleCount');
+      const scopeTabs = Array.from(document.querySelectorAll('.scope-tab'));
+
+      const applyFilters = () => {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        let visible = 0;
+        rows.forEach((row) => {
+          const scope = row.getAttribute('data-item-scope');
+          const text = row.getAttribute('data-search') || '';
+          const matchesScope = activeScope === 'all' || scope === activeScope;
+          const matchesSearch = !q || text.includes(q);
+          const show = matchesScope && matchesSearch;
+          row.classList.toggle('hidden', !show);
+          if (show) visible += 1;
+        });
+        if (countEl) countEl.textContent = String(visible);
+      };
+
+      scopeTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeScope = tab.getAttribute('data-scope') || 'all';
+          scopeTabs.forEach((t) => {
+            const isSelected = t === tab;
+            t.setAttribute('aria-pressed', String(isSelected));
+            t.className = isSelected
+              ? 'scope-tab px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-sm'
+              : 'scope-tab px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white';
+          });
+          applyFilters();
+        });
+      });
+
+      searchInput?.addEventListener('input', applyFilters);
+
+      document.querySelectorAll('.copy-url-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const url = btn.getAttribute('data-copy-url') || '';
+          if (navigator.clipboard && url) {
+            navigator.clipboard.writeText(url).catch(() => {});
+          }
+          const originalHtml = btn.innerHTML;
+          btn.classList.add('text-[#198038]', 'dark:text-emerald-400');
+          btn.innerHTML =
+            '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>';
+          setTimeout(() => {
+            btn.classList.remove('text-[#198038]', 'dark:text-emerald-400');
+            btn.innerHTML = originalHtml;
+          }, 1400);
+        });
+      });
+    </script>
+  
+
+</body></html>

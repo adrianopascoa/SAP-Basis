@@ -162,13 +162,13 @@ export function UploadQueueSection({
           />
 
           <div className="flex flex-col items-center justify-center space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex items-center justify-center text-sap-500 dark:text-sky-400">
+            <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2B3B54] shadow-xs flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA]">
               <CloudUpload className="w-6 h-6" aria-hidden="true" />
             </div>
 
             <div className="space-y-1">
               <p className="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-200">
-                <span className="text-sap-600 dark:text-sky-400 font-semibold">Clique para selecionar</span> ou arraste seus arquivos aqui
+                <span className="text-[#0F62FE] dark:text-[#60A5FA] font-semibold">Clique para selecionar</span> ou arraste seus arquivos aqui
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
                 Arraste relatórios exportados do SAP GUI, PDFs de chamados ou cole uma captura de tela (
@@ -199,7 +199,7 @@ export function UploadQueueSection({
         <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-sap-50 dark:bg-sky-950/60 border border-sap-100 dark:border-sky-800/60 flex items-center justify-center text-sap-600 dark:text-sky-400 shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA] shrink-0">
                 <Layers className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
@@ -223,7 +223,7 @@ export function UploadQueueSection({
                 type="button"
                 onClick={openFilePicker}
                 disabled={isProcessing}
-                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500 cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] disabled:opacity-50 border border-[#CBD5E1] dark:border-[#2D3B52] rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] cursor-pointer"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Adicionar</span>
@@ -276,11 +276,11 @@ export function UploadQueueSection({
             {isProcessing && extractionProgress && (
               <div
                 aria-live="polite"
-                className="p-3.5 rounded-xl bg-sap-50/70 dark:bg-sky-950/30 border border-sap-200/80 dark:border-sky-900/60 space-y-2"
+                className="p-3.5 rounded-xl bg-[#EFF5FF]/80 dark:bg-[#17263E]/60 border border-[#BFDBFE] dark:border-[#27416B] space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                     <span className="font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap">
                       Arquivo {extractionProgress.currentFileIndex} de {extractionProgress.totalFiles}
                     </span>
@@ -295,7 +295,7 @@ export function UploadQueueSection({
                       ({extractionProgress.stageLabel})
                     </span>
                   </div>
-                  <span className="font-mono font-bold tabular-nums text-sap-700 dark:text-sky-300 shrink-0">
+                  <span className="font-mono font-bold tabular-nums text-[#003865] dark:text-[#93C5FD] shrink-0">
                     {Math.min(
                       100,
                       Math.max(
@@ -324,7 +324,7 @@ export function UploadQueueSection({
                   )}
                   max={100}
                   aria-label={`Progresso da extração: arquivo ${extractionProgress.currentFileIndex} de ${extractionProgress.totalFiles}`}
-                  className="block w-full h-2 overflow-hidden rounded-full appearance-none [&::-webkit-progress-bar]:bg-slate-200/90 dark:[&::-webkit-progress-bar]:bg-slate-800 [&::-webkit-progress-value]:bg-sap-500 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-200 [&::-moz-progress-bar]:bg-sap-500"
+                  className="block w-full h-2 overflow-hidden rounded-full appearance-none [&::-webkit-progress-bar]:bg-slate-200/90 dark:[&::-webkit-progress-bar]:bg-slate-800 [&::-webkit-progress-value]:bg-[#0F62FE] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:transition-all [&::-webkit-progress-value]:duration-200 [&::-moz-progress-bar]:bg-[#0F62FE]"
                 />
                 <p className="sm:hidden text-[11px] text-slate-500 dark:text-slate-400">
                   {extractionProgress.stageLabel}
@@ -350,11 +350,11 @@ export function UploadQueueSection({
                           className="w-8 h-8 rounded-md object-cover border border-slate-300 dark:border-slate-600 shrink-0 bg-white dark:bg-slate-900"
                         />
                       ) : file.kind === 'image' ? (
-                        <ImageIcon className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                        <ImageIcon className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       ) : file.kind === 'pdf' ? (
                         <FileText className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" aria-hidden="true" />
                       ) : (
-                        <FileCode2 className="w-4 h-4 text-sap-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                        <FileCode2 className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       )}
                       <div className="min-w-0">
                         <span className="font-medium truncate block text-slate-800 dark:text-slate-100" title={file.name}>

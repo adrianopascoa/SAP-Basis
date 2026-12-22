@@ -39,7 +39,7 @@ export function Su53GuideModal({
       >
         <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-sap-50 dark:bg-sky-950/60 border border-sap-100 dark:border-sky-800/60 text-sap-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] text-[#0F62FE] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -56,7 +56,7 @@ export function Su53GuideModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar guia"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sap-500"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -65,7 +65,7 @@ export function Su53GuideModal({
         <div className="p-6 overflow-y-auto space-y-6 text-sm text-slate-600 dark:text-slate-300">
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <FileCode2 className="w-4 h-4 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+              <FileCode2 className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA]" aria-hidden="true" />
               <span>1. Exportar relatório HTML pelo SAP GUI</span>
             </h3>
             <p className="text-xs sm:text-sm leading-relaxed">
@@ -77,7 +77,7 @@ export function Su53GuideModal({
 
           <div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+              <ImageIcon className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA]" aria-hidden="true" />
               <span>2. Capturas de tela (Print + OCR local)</span>
             </h3>
             <p className="text-xs sm:text-sm leading-relaxed">
@@ -89,7 +89,7 @@ export function Su53GuideModal({
 
           <div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <FileText className="w-4 h-4 text-sap-600 dark:text-sky-400" aria-hidden="true" />
+              <FileText className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA]" aria-hidden="true" />
               <span>3. Documentos PDF (texto ou print embutido)</span>
             </h3>
             <p className="text-xs sm:text-sm leading-relaxed">
@@ -110,7 +110,7 @@ export function Su53GuideModal({
                     onClose();
                     onOpenCriticalRules();
                   }}
-                  className="text-xs font-semibold text-sap-600 dark:text-sky-400 hover:text-sap-700 dark:hover:text-sky-300 hover:underline underline-offset-2"
+                  className="text-xs font-semibold text-[#0F62FE] dark:text-[#60A5FA] hover:text-[#0043CE] dark:hover:text-[#93C5FD] hover:underline underline-offset-2"
                 >
                   Personalizar lista
                 </button>

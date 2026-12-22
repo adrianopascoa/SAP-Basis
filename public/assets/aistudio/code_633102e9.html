@@ -1,0 +1,573 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Histórico — Proposta de Melhorias</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+      .nb-scroll::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+      }
+      .nb-scroll::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body class="min-h-[1024px] bg-[#F4F6F9] dark:bg-[#0B111D] text-[#1E293B] dark:text-slate-100 antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- App Top Bar (src/App.tsx) -->
+    <header class="shrink-0 sticky top-0 z-40 bg-white/90 dark:bg-[#111927]/95 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand Logo -->
+        <button type="button" class="inline-flex items-center gap-2.5 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]" aria-label="BASIS - Histórico">
+          <span class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#003865] to-[#0F62FE] text-white font-display font-extrabold text-sm flex items-center justify-center shadow-sm">
+            SB
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight text-[#003865] dark:text-[#7CC4FF]">
+            SAP BASIS
+          </span>
+        </button>
+
+        <!-- Segmented Pill Navigation -->
+        <nav aria-label="Navegação principal" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] overflow-x-auto max-w-full">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BasisNote</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>ARM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BRM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Logs Gerais</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Extrator SU53</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Monitoramento</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Links</span>
+          </button>
+          <button type="button" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-sm">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M12 7v5l4 2"></path>
+            </svg>
+            <span>Histórico</span>
+          </button>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle + Reminders + User -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-3.5 h-3.5 text-amber-400 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="w-3.5 h-3.5 text-slate-700 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="hidden sm:inline dark:hidden">Escuro</span>
+            <span class="hidden dark:sm:inline">Claro</span>
+          </button>
+
+          <button type="button" title="Lembretes" class="relative p-2 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+            </svg>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0F62FE] text-white text-[10px] font-bold flex items-center justify-center">2</span>
+          </button>
+
+          <div class="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#1E3A5F] text-white text-xs font-semibold flex items-center justify-center border border-[#0F62FE]/40">
+            AP
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-4">
+      <!-- Sub-header with context subtitle & modal-standardized Limpar Histórico -->
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-3.5 border-b border-[#E0E4EC] dark:border-[#233046]">
+        <div>
+          <h1 class="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M12 7v5l4 2"></path>
+            </svg>
+            <span>Histórico de Logs Gerados</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Consulte, reabra no formulário ou exporte logs gerados nas telas de ARM, BRM e Logs Gerais.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" x2="12" y1="3" y2="15"></line>
+            </svg>
+            <span>Importar Backup</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" x2="12" y1="15" y2="3"></line>
+            </svg>
+            <span>Exportar Histórico</span>
+          </button>
+
+          <button id="openClearAllModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#DA1E28] dark:text-rose-300 bg-white dark:bg-[#161F30] border border-[#DA1E28]/60 dark:border-rose-500/40 hover:bg-[#DA1E28] hover:text-white dark:hover:bg-rose-600 dark:hover:text-white rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18"></path>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            </svg>
+            <span>Limpar Histórico</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar with explicit dark mode tokens + Clear Search button -->
+      <div class="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+        <div class="relative flex-1 min-w-[240px]">
+          <svg class="w-4 h-4 text-slate-400 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input id="historySearchInput" type="text" autocomplete="off" placeholder="Filtrar por chamado, solicitante ou conteúdo..." aria-label="Filtrar histórico de logs" class="w-full h-9 pl-9 pr-8 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] text-[#1E293B] dark:text-[#F1F5F9] placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+          <button id="clearHistorySearchBtn" type="button" title="Limpar busca" aria-label="Limpar busca" class="hidden p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white absolute right-1.5 top-1/2 -translate-y-1/2 rounded">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#1C273A] border border-slate-200/70 dark:border-[#233046] rounded-md">
+          <button type="button" data-area="ALL" aria-pressed="true" class="area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-sm">
+            Todos
+          </button>
+          <button type="button" data-area="ARM" aria-pressed="false" class="area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white">
+            ARM
+          </button>
+          <button type="button" data-area="BRM" aria-pressed="false" class="area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white">
+            BRM
+          </button>
+          <button type="button" data-area="GERAIS" aria-pressed="false" class="area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white">
+            Logs Gerais
+          </button>
+        </div>
+      </div>
+
+      <!-- 2-Column Split: History List (6 cols) + Log Viewer Console (6 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1 min-h-0">
+        <!-- Left: Records List -->
+        <div class="lg:col-span-6 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none flex flex-col min-h-0">
+          <div class="px-4 py-3 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-2 shrink-0">
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+              Registros (<span id="recordsCount">5</span>)
+            </span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              Armazenados: 5/200
+            </span>
+          </div>
+
+          <div id="historyEntriesList" class="divide-y divide-[#E0E4EC] dark:divide-[#233046] flex-1 overflow-y-auto nb-scroll">
+            <!-- Entry 1 (Selected) -->
+            <div data-entry-id="1" data-area="BRM" data-search="brm ritm0492811 joão silva gerar log técnico" class="history-row px-4 py-3 flex items-center justify-between gap-3 transition-colors bg-[#EFF5FF] dark:bg-[#17263E] border-l-2 border-[#0F62FE]">
+              <button type="button" class="select-entry-btn text-left flex-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-white dark:bg-[#1E2E4A] text-[#003865] dark:text-[#7CC4FF] border border-[#BFDBFE] dark:border-[#2E4A73]">
+                    BRM
+                  </span>
+                  <span class="font-mono font-semibold text-[#1E293B] dark:text-slate-100">RITM0492811</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">22/12/2026 17:42</span>
+                </div>
+                <p class="text-sm font-semibold text-[#003865] dark:text-white truncate mt-1">
+                  Gerar log técnico — João Silva (JOAOSILVA)
+                </p>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="Carregar no formulário" aria-label="Carregar log RITM0492811 no formulário" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M2 15h10"></path>
+                    <path d="m9 18 3-3-3-3"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Copiar log" aria-label="Copiar log RITM0492811" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Remover do histórico" aria-label="Remover log RITM0492811" class="delete-entry-btn p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Entry 2 -->
+            <div data-entry-id="2" data-area="ARM" data-search="arm req0198422 maria oliveira gerar log serv. now" class="history-row px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50 dark:hover:bg-[#172133]">
+              <button type="button" class="select-entry-btn text-left flex-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] border border-slate-200 dark:border-[#2D3B52]">
+                    ARM
+                  </span>
+                  <span class="font-mono font-semibold text-[#1E293B] dark:text-slate-200">REQ0198422</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">22/12/2026 16:15</span>
+                </div>
+                <p class="text-sm font-medium text-[#1E293B] dark:text-slate-200 truncate mt-1">
+                  Gerar Log Serv. Now — Maria Oliveira (MOLIVEIRA)
+                </p>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="Carregar no formulário" aria-label="Carregar log REQ0198422 no formulário" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M2 15h10"></path>
+                    <path d="m9 18 3-3-3-3"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Copiar log" aria-label="Copiar log REQ0198422" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Remover do histórico" aria-label="Remover log REQ0198422" class="delete-entry-btn p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Entry 3 -->
+            <div data-entry-id="3" data-area="GERAIS" data-search="gerais inc0834120 carlos mendes reset de senha sap" class="history-row px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50 dark:hover:bg-[#172133]">
+              <button type="button" class="select-entry-btn text-left flex-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 dark:bg-[#1C273A] text-emerald-700 dark:text-emerald-300 border border-slate-200 dark:border-[#2D3B52]">
+                    Logs Gerais
+                  </span>
+                  <span class="font-mono font-semibold text-[#1E293B] dark:text-slate-200">INC0834120</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">22/12/2026 14:08</span>
+                </div>
+                <p class="text-sm font-medium text-[#1E293B] dark:text-slate-200 truncate mt-1">
+                  Reset de Senha SAP — Carlos Mendes
+                </p>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="Carregar no formulário" aria-label="Carregar log INC0834120 no formulário" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M2 15h10"></path>
+                    <path d="m9 18 3-3-3-3"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Copiar log" aria-label="Copiar log INC0834120" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Remover do histórico" aria-label="Remover log INC0834120" class="delete-entry-btn p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Entry 4 -->
+            <div data-entry-id="4" data-area="BRM" data-search="brm ritm0491904 ana paula gerar e-mail cobrança" class="history-row px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50 dark:hover:bg-[#172133]">
+              <button type="button" class="select-entry-btn text-left flex-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] border border-slate-200 dark:border-[#2D3B52]">
+                    BRM
+                  </span>
+                  <span class="font-mono font-semibold text-[#1E293B] dark:text-slate-200">RITM0491904</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">21/12/2026 11:30</span>
+                </div>
+                <p class="text-sm font-medium text-[#1E293B] dark:text-slate-200 truncate mt-1">
+                  Gerar e-mail cobrança — Ana Paula (APAULA)
+                </p>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="Carregar no formulário" aria-label="Carregar log RITM0491904 no formulário" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M2 15h10"></path>
+                    <path d="m9 18 3-3-3-3"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Copiar log" aria-label="Copiar log RITM0491904" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Remover do histórico" aria-label="Remover log RITM0491904" class="delete-entry-btn p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Entry 5 -->
+            <div data-entry-id="5" data-area="ARM" data-search="arm req0197810 fernando costa gerar e-mail evidência" class="history-row px-4 py-3 flex items-center justify-between gap-3 transition-colors hover:bg-slate-50 dark:hover:bg-[#172133]">
+              <button type="button" class="select-entry-btn text-left flex-1 min-w-0">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 dark:bg-[#1C273A] text-[#003865] dark:text-[#7CC4FF] border border-slate-200 dark:border-[#2D3B52]">
+                    ARM
+                  </span>
+                  <span class="font-mono font-semibold text-[#1E293B] dark:text-slate-200">REQ0197810</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">20/12/2026 09:54</span>
+                </div>
+                <p class="text-sm font-medium text-[#1E293B] dark:text-slate-200 truncate mt-1">
+                  Gerar e-mail evidência — Fernando Costa (FCOSTA)
+                </p>
+              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" title="Carregar no formulário" aria-label="Carregar log REQ0197810 no formulário" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                    <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                    <path d="M2 15h10"></path>
+                    <path d="m9 18 3-3-3-3"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Copiar log" aria-label="Copiar log REQ0197810" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0F62FE] dark:hover:text-[#7CC4FF] rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                </button>
+                <button type="button" title="Remover do histórico" aria-label="Remover log REQ0197810" class="delete-entry-btn p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#DA1E28] dark:hover:text-rose-400 rounded hover:bg-white dark:hover:bg-[#233046] transition-colors">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pagination Footer with explicit dark mode tokens -->
+          <div class="px-4 py-2.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1524] flex items-center justify-between gap-3 shrink-0">
+            <span class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+              Página 1 de 1
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" disabled class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] rounded disabled:opacity-40 disabled:pointer-events-none">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="m15 18-6-6 6-6"></path>
+                </svg>
+                <span>Anterior</span>
+              </button>
+              <button type="button" disabled class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] rounded disabled:opacity-40 disabled:pointer-events-none">
+                <span>Próxima</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="m9 18 6-6-6-6"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Log Viewer Console -->
+        <div class="lg:col-span-6 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden flex flex-col min-h-0">
+          <div class="px-4 py-3 border-b border-slate-800 bg-[#0B1120] flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span id="viewerAreaBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-[#1E2E4A] text-[#7CC4FF] border border-[#2E4A73]">
+                  BRM
+                </span>
+                <p id="viewerTitle" class="text-xs font-semibold text-slate-100 truncate">
+                  BRM — Gerar log técnico
+                </p>
+              </div>
+              <p id="viewerMeta" class="text-[11px] text-slate-400 truncate mt-1">
+                Chamado: RITM0492811 · Solicitante: João Silva (JOAOSILVA) · 22/12/2026 17:42
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-100 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded transition-colors whitespace-nowrap shrink-0">
+                <svg class="w-3.5 h-3.5 text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path>
+                  <path d="M14 2v4a2 2 0 0 0 2 2h4"></path>
+                  <path d="M2 15h10"></path>
+                  <path d="m9 18 3-3-3-3"></path>
+                </svg>
+                <span>Carregar no formulário</span>
+              </button>
+              <button id="copyViewerBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                </svg>
+                <span>Copiar</span>
+              </button>
+            </div>
+          </div>
+
+          <pre id="viewerContent" class="p-4 text-[12.5px] font-mono leading-[1.65] text-slate-100 whitespace-pre-wrap break-words flex-1 overflow-auto nb-scroll">============================================================
+REGISTRO TÉCNICO BRM — AMBIENTE DE TESTE (QAS)
+============================================================
+Chamado      : RITM0492811
+Usuário SAP  : JOAOSILVA (João Silva)
+Ambiente     : SQA - 300
+Data/Hora    : 22/12/2026 17:42
+
+Objetos de Autorização Validados (SU53):
+- S_TCODE    : TCD = FB03, FBL1N, FBL5N
+- F_BKPF_BUK : ACTVT = 03 | BUKRS = 1000
+- F_LFA1_BUK : ACTVT = 03 | BUKRS = 1000
+
+Ação Executada:
+Perfil Z:FI_CONSULTA_SQA ajustado na função de negócio.
+Solicitado teste funcional ao usuário solicitante no ambiente SQA.
+============================================================</pre>
+        </div>
+      </div>
+    </main>
+
+    <!-- Standardized Clear All Confirmation Modal -->
+    <div id="clearAllModal" role="dialog" aria-modal="true" aria-labelledby="clearModalTitle" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4">
+      <div class="w-full max-w-md bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-xl shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
+          <h2 id="clearModalTitle" class="text-sm font-bold text-[#003865] dark:text-[#F1F5F9]">
+            Limpar todo o histórico?
+          </h2>
+          <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">
+            Esta ação removerá permanentemente os 5 registros armazenados neste navegador. Recomendamos exportar um backup antes de continuar.
+          </p>
+        </div>
+        <div class="px-5 py-3 bg-[#F8FAFC] dark:bg-[#111927] flex items-center justify-end gap-2">
+          <button id="cancelClearModalBtn" type="button" class="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E293B] rounded-md">
+            Cancelar
+          </button>
+          <button id="confirmClearModalBtn" type="button" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-red-700 rounded-md">
+            Confirmar limpeza
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+
+      const searchInput = document.getElementById('historySearchInput');
+      const clearSearchBtn = document.getElementById('clearHistorySearchBtn');
+      const rows = Array.from(document.querySelectorAll('.history-row'));
+      const countEl = document.getElementById('recordsCount');
+      const areaTabs = Array.from(document.querySelectorAll('.area-tab'));
+      let activeArea = 'ALL';
+
+      const applyFilters = () => {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !q);
+        let visible = 0;
+        rows.forEach((row) => {
+          const area = row.getAttribute('data-area');
+          const text = row.getAttribute('data-search') || '';
+          const matchArea = activeArea === 'ALL' || area === activeArea;
+          const matchQuery = !q || text.includes(q);
+          const show = matchArea && matchQuery;
+          row.classList.toggle('hidden', !show);
+          if (show) visible += 1;
+        });
+        if (countEl) countEl.textContent = String(visible);
+      };
+
+      searchInput?.addEventListener('input', applyFilters);
+      clearSearchBtn?.addEventListener('click', () => {
+        if (searchInput) searchInput.value = '';
+        applyFilters();
+      });
+
+      areaTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeArea = tab.getAttribute('data-area') || 'ALL';
+          areaTabs.forEach((t) => {
+            const selected = t === tab;
+            t.setAttribute('aria-pressed', String(selected));
+            t.className = selected
+              ? 'area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] shadow-sm'
+              : 'area-tab px-3 py-1.5 text-xs font-semibold rounded whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white';
+          });
+          applyFilters();
+        });
+      });
+
+      const modal = document.getElementById('clearAllModal');
+      document.getElementById('openClearAllModalBtn')?.addEventListener('click', () => {
+        modal?.classList.remove('hidden');
+      });
+      document.getElementById('cancelClearModalBtn')?.addEventListener('click', () => {
+        modal?.classList.add('hidden');
+      });
+      document.getElementById('confirmClearModalBtn')?.addEventListener('click', () => {
+        modal?.classList.add('hidden');
+      });
+    </script>
+  
+
+</body></html>

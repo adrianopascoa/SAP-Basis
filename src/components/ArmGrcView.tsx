@@ -36,6 +36,7 @@ import {
   saveAmbienteToHistory,
 } from '../utils/ambienteHistory';
 import { LogConsole } from './LogConsole';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import { MiniCalendarPopover } from './MiniCalendarPopover';
 import {
   PlaceholderWarningBanner,
@@ -333,16 +334,30 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     return end.getTime() < start.getTime();
   }, [showValidityOptions, form.porData, form.dataDe, form.dataAte]);
 
-  const isUsuarioSapTooLong = form.usuarioSap.trim().length > 12;
+  const usuarioSapLength = form.usuarioSap.trim().length;
+  const isUsuarioSapTooLong = usuarioSapLength > 12;
 
   const hasError = (field: string) => missingFields.includes(field);
 
   const inputClass = (field: string) =>
-    `w-full h-9 rounded border px-3 text-sm text-[#1E293B] bg-white focus:outline-none focus:ring-2 ${
+    `w-full h-9 rounded border px-3 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 ${
       hasError(field)
-        ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-        : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+        ? 'border-[#DA1E28] dark:border-rose-500 focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+        : 'border-[#CBD5E1] dark:border-[#334155] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
     }`;
+
+  const textareaClass = (field: string) =>
+    `w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 resize-y ${
+      hasError(field)
+        ? 'border-[#DA1E28] dark:border-rose-500 focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+        : 'border-[#CBD5E1] dark:border-[#334155] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+    }`;
+
+  const labelClass = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
+  const cardClass =
+    'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none';
+  const cardHeadingClass =
+    'text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2.5 border-b border-[#E0E4EC] dark:border-[#233046]';
 
   const handleGenerate = async (mode: 'log' | 'anexo' | 'servnow' | 'encerramento' | 'snc') => {
     if (mode !== 'snc' && isDateRangeInvalid) {
@@ -532,6 +547,9 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             />
             <span>Solicitação de Acesso (ARM — GRC AC)</span>
           </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Preencha os dados do chamado para gerar logs padronizados de Anexo, GRC, ServiceNow e SNC.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -617,8 +635,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Column 1 (3 cols): Tipo de solicitação, Opções temporárias & SNC */}
         <div className="xl:col-span-3 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
+          <section className={cardClass}>
+            <h2 className={cardHeadingClass}>
               Tipo de Solicitação
             </h2>
 
@@ -631,8 +649,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     key={type}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded border text-sm cursor-pointer transition-colors ${
                       checked
-                        ? 'bg-[#EFF5FF] border-[#0F62FE] text-[#003865] font-medium'
-                        : 'bg-white border-[#E0E4EC] text-[#1E293B] hover:bg-slate-50'
+                        ? 'bg-[#EFF5FF] dark:bg-[#17263E] border-[#0F62FE] text-[#003865] dark:text-[#93C5FD] font-medium'
+                        : 'bg-white dark:bg-[#111927] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]'
                     }`}
                   >
                     <input
@@ -655,8 +673,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               })}
             </fieldset>
 
-            <div className="pt-3 border-t border-[#E0E4EC] space-y-3">
-              <label className="flex items-center gap-2.5 text-sm text-[#1E293B] cursor-pointer">
+            <div className="pt-3 border-t border-[#E0E4EC] dark:border-[#233046] space-y-3">
+              <label className="flex items-center gap-2.5 text-sm text-[#1E293B] dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.terceiro}
@@ -667,7 +685,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               </label>
 
               {form.requestType === 'Atribuição de perfil' && (
-                <label className="flex items-center gap-2.5 text-sm text-[#1E293B] cursor-pointer">
+                <label className="flex items-center gap-2.5 text-sm text-[#1E293B] dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.temporario}
@@ -681,7 +699,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               {showValidityOptions && (
                 <div className="pl-2 space-y-3 pt-1">
                   <div className="flex items-center gap-5">
-                    <label className="flex items-center gap-2 text-sm text-[#1E293B] cursor-pointer">
+                    <label className="flex items-center gap-2 text-sm text-[#1E293B] dark:text-slate-200 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={form.porData}
@@ -698,7 +716,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       <span>Por data</span>
                     </label>
 
-                    <label className="flex items-center gap-2 text-sm text-[#1E293B] cursor-pointer">
+                    <label className="flex items-center gap-2 text-sm text-[#1E293B] dark:text-slate-200 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={form.emDias}
@@ -721,7 +739,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       <div ref={deContainerRef} className="relative">
                         <label
                           htmlFor="arm-data-de"
-                          className="block text-xs font-medium text-slate-600 mb-1"
+                          className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
                         >
                           De
                         </label>
@@ -735,7 +753,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                           onClick={() => setActiveCalendar('de')}
                           onFocus={() => setActiveCalendar('de')}
                           onChange={(e) => updateField('dataDe', e.target.value)}
-                          className="w-full h-9 rounded border border-[#CBD5E1] pl-2.5 pr-7 text-sm font-mono tabular-nums cursor-pointer focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                          className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 pl-2.5 pr-7 text-sm font-mono tabular-nums cursor-pointer focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                         />
                         <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-[29px]" />
                         {activeCalendar === 'de' && (
@@ -751,7 +769,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       <div ref={ateContainerRef} className="relative">
                         <label
                           htmlFor="arm-data-ate"
-                          className="block text-xs font-medium text-slate-600 mb-1"
+                          className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
                         >
                           Até
                         </label>
@@ -766,10 +784,10 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                           onClick={() => setActiveCalendar('ate')}
                           onFocus={() => setActiveCalendar('ate')}
                           onChange={(e) => updateField('dataAte', e.target.value)}
-                          className={`w-full h-9 rounded border pl-2.5 pr-7 text-sm font-mono tabular-nums cursor-pointer focus:outline-none focus:ring-2 ${
+                          className={`w-full h-9 rounded border pl-2.5 pr-7 text-sm font-mono tabular-nums bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 cursor-pointer focus:outline-none focus:ring-2 ${
                             isDateRangeInvalid
-                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
+                              ? 'border-[#DA1E28] dark:border-rose-500 focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                              : 'border-[#CBD5E1] dark:border-[#334155] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
                           }`}
                         />
                         <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2 top-[29px]" />
@@ -800,7 +818,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     <div>
                       <label
                         htmlFor="arm-dias"
-                        className="block text-xs font-medium text-slate-600 mb-1"
+                        className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
                       >
                         Dias
                       </label>
@@ -812,7 +830,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         placeholder="30"
                         value={form.dias}
                         onChange={(e) => updateField('dias', e.target.value)}
-                        className="w-28 h-9 rounded border border-[#CBD5E1] px-2.5 text-sm font-mono tabular-nums focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                        className="w-28 h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 px-2.5 text-sm font-mono tabular-nums focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
                       />
                     </div>
                   )}
@@ -822,16 +840,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </section>
 
           {/* Gerador SNC */}
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
               Gerador SNC (AD)
             </h2>
 
             <div>
-              <label
-                htmlFor="arm-usuario-ad"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="arm-usuario-ad" className={labelClass}>
                 Usuário AD
               </label>
               <input
@@ -843,14 +858,14 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 className={inputClass('usuarioAd')}
               />
               {hasError('usuarioAd') && (
-                <p className="text-xs text-[#DA1E28] mt-1">Informe o Usuário AD.</p>
+                <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe o Usuário AD.</p>
               )}
             </div>
 
             <div>
               <label
                 htmlFor="arm-ad-domain"
-                className="block text-xs font-medium text-slate-600 mb-1"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
               >
                 Domínio padrão (quando omitido)
               </label>
@@ -859,14 +874,14 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 type="text"
                 value={form.adDomain}
                 onChange={(e) => updateField('adDomain', e.target.value)}
-                className="w-full h-9 rounded border border-[#CBD5E1] px-3 text-xs font-mono text-slate-700 bg-slate-50 focus:border-[#0F62FE] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-xs font-mono text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#0F172A] focus:border-[#0F62FE] focus:bg-white dark:focus:bg-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
               />
             </div>
 
             <button
               type="button"
               onClick={() => handleGenerate('snc')}
-              className="w-full inline-flex items-center justify-center gap-2 h-9 px-4 text-xs font-semibold text-[#003865] bg-white border border-[#003865] hover:bg-[#003865] hover:text-white rounded transition-colors whitespace-nowrap shrink-0"
+              className="w-full inline-flex items-center justify-center gap-2 h-9 px-4 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#003865]/70 dark:border-[#3B82F6]/60 hover:bg-[#003865] hover:text-white dark:hover:bg-[#0F62FE] dark:hover:border-[#0F62FE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span>Gerar SNC</span>
@@ -875,16 +890,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
           {/* Aprovadores (Serv. Now) */}
           {form.requestType !== 'Delegação de aprovações' && (
-            <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-              <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
+            <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+              <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
                 Aprovadores (Serv. Now)
               </h2>
 
               <div>
-                <label
-                  htmlFor="arm-aprovador-1"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-aprovador-1" className={labelClass}>
                   1º Aprovador
                 </label>
                 <input
@@ -898,10 +910,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               </div>
 
               <div>
-                <label
-                  htmlFor="arm-aprovador-2"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-aprovador-2" className={labelClass}>
                   2º Aprovador
                 </label>
                 <input
@@ -919,16 +928,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
         {/* Column 2 (4 cols): Dados do Solicitante, Chamado & Usuário */}
         <div className="xl:col-span-4 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <h2 className="text-sm font-semibold text-[#003865] pb-2.5 border-b border-[#E0E4EC]">
+          <section className={cardClass}>
+            <h2 className={cardHeadingClass}>
               Dados do Solicitante e Chamado
             </h2>
 
             <div>
-              <label
-                htmlFor="arm-aberto-por"
-                className="block text-xs font-semibold text-slate-700 mb-1"
-              >
+              <label htmlFor="arm-aberto-por" className={labelClass}>
                 Aberto Por:
               </label>
               <input
@@ -941,16 +947,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 className={inputClass('abertoPor')}
               />
               {hasError('abertoPor') && (
-                <p className="text-xs text-[#DA1E28] mt-1">Informe quem abriu o chamado.</p>
+                <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe quem abriu o chamado.</p>
               )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label
-                  htmlFor="arm-cargo-solicitante"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-cargo-solicitante" className={labelClass}>
                   Cargo Solicitante:
                 </label>
                 <input
@@ -965,10 +968,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               </div>
 
               <div>
-                <label
-                  htmlFor="arm-dept-solicitante"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-dept-solicitante" className={labelClass}>
                   Dept. Solicitante:
                 </label>
                 <input
@@ -985,10 +985,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label
-                  htmlFor="arm-chamado"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-chamado" className={labelClass}>
                   Chamado
                 </label>
                 <input
@@ -1000,15 +997,12 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   className={`${inputClass('chamado')} font-mono`}
                 />
                 {hasError('chamado') && (
-                  <p className="text-xs text-[#DA1E28] mt-1">Número do chamado obrigatório.</p>
+                  <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Número do chamado obrigatório.</p>
                 )}
               </div>
 
               <div>
-                <label
-                  htmlFor="arm-grc-number"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
-                >
+                <label htmlFor="arm-grc-number" className={labelClass}>
                   Nº solicitação GRC
                 </label>
                 <input
@@ -1020,20 +1014,17 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   className={`${inputClass('grcRequestNumber')} font-mono tabular-nums`}
                 />
                 {hasError('grcRequestNumber') && (
-                  <p className="text-xs text-[#DA1E28] mt-1">Obrigatório para Log Serv. Now.</p>
+                  <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Obrigatório para Log Serv. Now.</p>
                 )}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#E0E4EC] space-y-3.5">
+            <div className="pt-2 border-t border-[#E0E4EC] dark:border-[#233046] space-y-3.5">
               {form.requestType === 'Delegação de aprovações' ? (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label
-                        htmlFor="arm-atual-aprovador"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-atual-aprovador" className={labelClass}>
                         Usuário do Atual aprovador
                       </label>
                       <input
@@ -1046,10 +1037,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       />
                     </div>
                     <div>
-                      <label
-                        htmlFor="arm-novo-aprovador"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-novo-aprovador" className={labelClass}>
                         Usuário do Novo aprovador
                       </label>
                       <input
@@ -1064,10 +1052,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="arm-nome-atual-cargo"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
+                    <label htmlFor="arm-nome-atual-cargo" className={labelClass}>
                       Nome Atual aprovador/Cargo
                     </label>
                     <input
@@ -1081,10 +1066,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="arm-nome-novo-cargo"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
+                    <label htmlFor="arm-nome-novo-cargo" className={labelClass}>
                       Nome Novo aprovador/cargo
                     </label>
                     <input
@@ -1098,10 +1080,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="arm-delegar-perfil"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
+                    <label htmlFor="arm-delegar-perfil" className={labelClass}>
                       Delegar perfil
                     </label>
                     <textarea
@@ -1110,11 +1089,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       placeholder="Perfil / função de aprovação"
                       value={form.delegarPerfil}
                       onChange={(e) => updateField('delegarPerfil', e.target.value)}
-                      className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
-                        hasError('delegarPerfil')
-                          ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                          : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
-                      }`}
+                      className={textareaClass('delegarPerfil')}
                     />
                   </div>
                 </>
@@ -1122,10 +1097,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label
-                        htmlFor="arm-usuario-copia"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-usuario-copia" className={labelClass}>
                         Usuário Copia SAP
                       </label>
                       <input
@@ -1139,12 +1111,26 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="arm-usuario-sap"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
-                        Usuário SAP
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label
+                          htmlFor="arm-usuario-sap"
+                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                        >
+                          Usuário SAP
+                        </label>
+                        <span
+                          aria-live="polite"
+                          className={`text-[11px] font-mono font-semibold tabular-nums ${
+                            isUsuarioSapTooLong
+                              ? 'text-[#DA1E28] dark:text-rose-400'
+                              : usuarioSapLength >= 10
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        >
+                          {usuarioSapLength}/12
+                        </span>
+                      </div>
                       <input
                         id="arm-usuario-sap"
                         type="text"
@@ -1164,12 +1150,12 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         aria-invalid={hasError('usuarioSap') || isUsuarioSapTooLong || undefined}
                         className={`${
                           isUsuarioSapTooLong
-                            ? 'w-full h-9 rounded border px-3 text-sm text-[#1E293B] bg-white focus:outline-none focus:ring-2 border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
+                            ? 'w-full h-9 rounded border px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:outline-none focus:ring-2 border-[#DA1E28] dark:border-rose-500 focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
                             : inputClass('usuarioSap')
                         } font-mono`}
                       />
                       {hasError('usuarioSap') && (
-                        <p className="text-xs text-[#DA1E28] mt-1">Informe o Usuário SAP.</p>
+                        <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe o Usuário SAP.</p>
                       )}
                     </div>
 
@@ -1180,17 +1166,14 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       >
                         <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-rose-400 shrink-0 mt-0.5" />
                         <span>
-                          Usuário SAP com {form.usuarioSap.trim().length} caracteres (o padrão SAP permite no máximo 12 caracteres).
+                          Usuário SAP com {usuarioSapLength} caracteres (o padrão SAP permite no máximo 12 caracteres).
                         </span>
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="arm-nome-completo"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
+                    <label htmlFor="arm-nome-completo" className={labelClass}>
                       Nome completo
                     </label>
                     <input
@@ -1202,16 +1185,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       className={inputClass('nomeCompleto')}
                     />
                     {hasError('nomeCompleto') && (
-                      <p className="text-xs text-[#DA1E28] mt-1">Informe o nome completo.</p>
+                      <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe o nome completo.</p>
                     )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label
-                        htmlFor="arm-cargo"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-cargo" className={labelClass}>
                         Cargo
                       </label>
                       <input
@@ -1225,10 +1205,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="arm-departamento"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-departamento" className={labelClass}>
                         Departamento
                       </label>
                       <input
@@ -1245,10 +1222,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                   {form.requestType === 'Troca de perfil' ? (
                     <div className="grid grid-cols-1 gap-3">
                       <div>
-                        <label
-                          htmlFor="arm-de-perfil"
-                          className="block text-xs font-semibold text-slate-700 mb-1"
-                        >
+                        <label htmlFor="arm-de-perfil" className={labelClass}>
                           De perfil:
                         </label>
                         <textarea
@@ -1257,18 +1231,11 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                           placeholder="Perfil atual a remover"
                           value={form.dePerfil}
                           onChange={(e) => updateField('dePerfil', e.target.value)}
-                          className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
-                            hasError('dePerfil')
-                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
-                          }`}
+                          className={textareaClass('dePerfil')}
                         />
                       </div>
                       <div>
-                        <label
-                          htmlFor="arm-para-perfil"
-                          className="block text-xs font-semibold text-slate-700 mb-1"
-                        >
+                        <label htmlFor="arm-para-perfil" className={labelClass}>
                           Para perfil:
                         </label>
                         <textarea
@@ -1277,20 +1244,13 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                           placeholder="Novo perfil a atribuir"
                           value={form.paraPerfil}
                           onChange={(e) => updateField('paraPerfil', e.target.value)}
-                          className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
-                            hasError('paraPerfil')
-                              ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                              : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
-                          }`}
+                          className={textareaClass('paraPerfil')}
                         />
                       </div>
                     </div>
                   ) : form.requestType === 'Prorrogação de acesso' ? (
                     <div>
-                      <label
-                        htmlFor="arm-prorrogar-perfil"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-prorrogar-perfil" className={labelClass}>
                         Prorrogar perfil
                       </label>
                       <textarea
@@ -1299,19 +1259,12 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         placeholder="Perfil(is) a prorrogar"
                         value={form.prorrogarPerfil}
                         onChange={(e) => updateField('prorrogarPerfil', e.target.value)}
-                        className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
-                          hasError('prorrogarPerfil')
-                            ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                            : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
-                        }`}
+                        className={textareaClass('prorrogarPerfil')}
                       />
                     </div>
                   ) : (
                     <div>
-                      <label
-                        htmlFor="arm-perfil"
-                        className="block text-xs font-semibold text-slate-700 mb-1"
-                      >
+                      <label htmlFor="arm-perfil" className={labelClass}>
                         {form.requestType === 'Remoção de perfil' ? 'Remover perfil' : 'Perfil'}
                       </label>
                       <textarea
@@ -1324,14 +1277,10 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                         }
                         value={form.perfil}
                         onChange={(e) => updateField('perfil', e.target.value)}
-                        className={`w-full rounded border px-3 py-2 text-sm font-mono text-[#1E293B] bg-white focus:outline-none focus:ring-2 resize-y ${
-                          hasError('perfil')
-                            ? 'border-[#DA1E28] focus:border-[#DA1E28] focus:ring-[#DA1E28]/20'
-                            : 'border-[#CBD5E1] focus:border-[#0F62FE] focus:ring-[#0F62FE]/20'
-                        }`}
+                        className={textareaClass('perfil')}
                       />
                       {hasError('perfil') && (
-                        <p className="text-xs text-[#DA1E28] mt-1">Informe o perfil SAP.</p>
+                        <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe o perfil SAP.</p>
                       )}
                     </div>
                   )}
@@ -1496,12 +1445,33 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                       )}
                   </div>
                 )}
+                {ambienteHistory.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    {ambienteHistory.slice(0, 5).map((opt) => {
+                      const active = form.ambiente.trim().toUpperCase() === opt.toUpperCase();
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleSelectAmbiente(opt)}
+                          className={`px-2 py-0.5 rounded border text-[11px] font-mono transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#EFF5FF] dark:bg-[#17263E] border-[#0F62FE] text-[#003865] dark:text-[#93C5FD] font-semibold'
+                              : 'bg-slate-50 dark:bg-[#0F172A] border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300 hover:border-[#0F62FE] hover:text-[#003865] dark:hover:text-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </section>
 
-          <section className="bg-white border border-[#CBD5E1] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <h2 className="text-sm font-semibold text-[#003865] pb-2 border-b border-[#E0E4EC]">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
               Questionário
             </h2>
 
@@ -1515,7 +1485,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 placeholder="Insira aqui o texto do questionário (incluído apenas no Log Anexo)..."
                 value={form.questionario || ''}
                 onChange={(e) => updateField('questionario', e.target.value)}
-                className="w-full rounded border border-[#CBD5E1] px-3 py-2 text-sm text-[#1E293B] bg-white focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 resize-y"
+                className="w-full rounded border border-[#CBD5E1] dark:border-[#334155] px-3 py-2 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 resize-y"
               />
             </div>
           </section>
@@ -1523,34 +1493,36 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
         {/* Column 3 (5 cols): Botões de Geração & Console de Log */}
         <div className="xl:col-span-5 space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:min-h-0 xl:h-full xl:pb-1">
-          {/* Primary Action Buttons */}
-          <div className="shrink-0 bg-white border border-[#CBD5E1] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
-            <button
-              type="button"
-              onClick={() => handleGenerate('anexo')}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Gerar Log Anexo</span>
-            </button>
+          {/* Action Buttons Card */}
+          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleGenerate('anexo')}
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
+                <span>Gerar Log Anexo</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleGenerate('log')}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#003865] bg-white border border-[#003865] hover:bg-slate-50 rounded transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Gerar Log GRC</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleGenerate('log')}
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
+                <span>Gerar Log GRC</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleGenerate('servnow')}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#003865] hover:bg-[#002241] rounded transition-colors whitespace-nowrap shrink-0"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Gerar Log Serv. Now</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => handleGenerate('servnow')}
+                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Gerar Log Serv. Now</span>
+              </button>
+            </div>
           </div>
 
           <PlaceholderWarningBanner check={placeholderCheck} />
@@ -1558,6 +1530,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           <LogConsole
             title="Saída do Log (ARM)"
             actionLabel={lastActionLabel}
+            modeBadge={lastActionLabel}
             fillHeight
             value={output}
             onChange={setOutput}
@@ -1570,129 +1543,27 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         </div>
       </div>
 
-      {isClearConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="arm-clear-confirm-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsClearConfirmOpen(false);
-            }
-          }}
-        >
-          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 flex items-center justify-center text-[#DA1E28] shrink-0">
-                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h2
-                  id="arm-clear-confirm-title"
-                  className="text-sm font-semibold text-[#003865] dark:text-slate-100"
-                >
-                  Confirmar limpeza dos campos
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsClearConfirmOpen(false)}
-                aria-label="Fechar confirmação"
-                className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <ConfirmActionModal
+        isOpen={isClearConfirmOpen}
+        title="Confirmar limpeza dos campos"
+        description="Tem certeza que deseja limpar todos os campos preenchidos, o rascunho salvo e o log gerado no menu ARM?"
+        confirmLabel="Sim, limpar tudo"
+        variant="danger"
+        icon="warning"
+        onConfirm={handleClear}
+        onCancel={() => setIsClearConfirmOpen(false)}
+      />
 
-            <div className="px-5 py-4">
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Tem certeza que deseja limpar todos os campos preenchidos, o rascunho salvo e o log gerado no menu ARM?
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111927] border-t border-[#E0E4EC] dark:border-[#233046]">
-              <button
-                type="button"
-                onClick={() => setIsClearConfirmOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleClear}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#DA1E28] hover:bg-[#B81922] rounded transition-colors whitespace-nowrap shrink-0"
-              >
-                <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sim, limpar tudo</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isLoadExampleConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="arm-load-example-confirm-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setIsLoadExampleConfirmOpen(false);
-            }
-          }}
-        >
-          <div className="w-full max-w-md bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA] shrink-0">
-                  <FileInput className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <h2
-                  id="arm-load-example-confirm-title"
-                  className="text-sm font-semibold text-[#003865] dark:text-slate-100"
-                >
-                  Confirmar carregamento de exemplo
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsLoadExampleConfirmOpen(false)}
-                aria-label="Fechar confirmação"
-                className="p-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 rounded transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="px-5 py-4">
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Tem certeza que deseja carregar os dados fictícios de exemplo? Os campos preenchidos atualmente, o rascunho salvo e o log gerado no menu ARM serão substituídos.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#111927] border-t border-[#E0E4EC] dark:border-[#233046]">
-              <button
-                type="button"
-                onClick={() => setIsLoadExampleConfirmOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleLoadExample}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <FileInput className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sim, carregar exemplo</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmActionModal
+        isOpen={isLoadExampleConfirmOpen}
+        title="Confirmar carregamento de exemplo"
+        description="Tem certeza que deseja carregar os dados fictícios de exemplo? Os campos preenchidos atualmente, o rascunho salvo e o log gerado no menu ARM serão substituídos."
+        confirmLabel="Sim, carregar exemplo"
+        variant="primary"
+        icon="example"
+        onConfirm={handleLoadExample}
+        onCancel={() => setIsLoadExampleConfirmOpen(false)}
+      />
     </div>
   );
 };

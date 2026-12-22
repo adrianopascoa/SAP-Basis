@@ -1,0 +1,508 @@
+<!DOCTYPE html><html lang="pt-BR" class="dark"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARM — Proposta de Melhorias</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Public+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+              sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Public Sans', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-display {
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      }
+      .nb-scroll::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+      }
+      .nb-scroll::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+      }
+    </style>
+  </head>
+  <body class="min-h-[1024px] bg-[#F4F6F9] dark:bg-[#0B111D] text-[#1E293B] dark:text-slate-100 antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- App Top Bar (src/App.tsx) -->
+    <header class="shrink-0 sticky top-0 z-40 bg-white/90 dark:bg-[#111927]/95 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046]">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <!-- Brand Logo -->
+        <button type="button" class="inline-flex items-center gap-2.5 shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]" aria-label="BASIS - ARM">
+          <span class="w-9 h-9 rounded-lg bg-gradient-to-br from-[#003865] to-[#0F62FE] text-white font-display font-extrabold text-sm flex items-center justify-center shadow-sm">
+            SB
+          </span>
+          <span class="font-display font-bold text-sm tracking-tight text-[#003865] dark:text-[#7CC4FF]">
+            SAP BASIS
+          </span>
+        </button>
+
+        <!-- Segmented Pill Navigation -->
+        <nav aria-label="Navegação principal" class="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] overflow-x-auto max-w-full">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BasisNote</span>
+          </button>
+          <button type="button" aria-current="page" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-sm">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path>
+              <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
+              <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
+            </svg>
+            <span>ARM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>BRM</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Logs Gerais</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Extrator SU53</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Monitoramento</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Links</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] rounded-full whitespace-nowrap font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80">
+            <span>Histórico</span>
+          </button>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle + Reminders + User -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="themeToggleBtn" type="button" title="Alternar tema claro/escuro" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-3.5 h-3.5 text-amber-400 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="w-3.5 h-3.5 text-slate-700 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="hidden sm:inline dark:hidden">Escuro</span>
+            <span class="hidden dark:sm:inline">Claro</span>
+          </button>
+
+          <button type="button" title="Lembretes" class="relative p-2 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+            </svg>
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0F62FE] text-white text-[10px] font-bold flex items-center justify-center">2</span>
+          </button>
+
+          <div class="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#1E3A5F] text-white text-xs font-semibold flex items-center justify-center border border-[#0F62FE]/40">
+            AP
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-4">
+      <!-- Sub-header -->
+      <div class="shrink-0 flex flex-wrap items-center justify-between gap-4 pb-3.5 border-b border-[#E0E4EC] dark:border-[#233046]">
+        <div class="flex items-center gap-3">
+          <h1 class="inline-flex items-center gap-2.5 text-xl sm:text-2xl font-bold tracking-tight text-[#003865] dark:text-[#F1F5F9]">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path>
+              <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
+              <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
+            </svg>
+            <span>Solicitação de Acesso (ARM — GRC AC)</span>
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="M12 18v-6"></path>
+              <path d="m9 15 3-3 3 3"></path>
+            </svg>
+            <span>Carregar Exemplo</span>
+          </button>
+
+          <div class="inline-flex">
+            <button type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-l-md transition-colors whitespace-nowrap shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path>
+                <path d="M22 21H7"></path>
+                <path d="m5 11 9 9"></path>
+              </svg>
+              <span>Limpar</span>
+            </button>
+            <button type="button" aria-label="Mais opções de limpeza" class="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#161F30] border border-l-0 border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-r-md transition-colors shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main 12-column enterprise workspace -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <!-- Column 1 (3 cols): Tipo de Solicitação, SNC & Aprovadores -->
+        <div class="xl:col-span-3 space-y-4">
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-3.5 shadow-sm dark:shadow-none">
+            <h2 class="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
+              Tipo de Solicitação
+            </h2>
+
+            <fieldset class="space-y-2">
+              <label class="flex items-center gap-2.5 px-3 py-2 rounded-md border text-[13px] cursor-pointer transition-colors bg-[#EFF5FF] dark:bg-[#17263E] border-[#0F62FE] dark:border-[#60A5FA] text-[#003865] dark:text-[#93C5FD] font-semibold">
+                <input type="radio" name="arm-type" checked class="w-4 h-4 accent-[#0F62FE]">
+                <span>Atribuição de perfil</span>
+              </label>
+
+              <label class="flex items-center gap-2.5 px-3 py-2 rounded-md border text-[13px] cursor-pointer transition-colors bg-white dark:bg-[#0F172A] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]">
+                <input type="radio" name="arm-type" class="w-4 h-4 accent-[#0F62FE]">
+                <span>Remoção de perfil</span>
+              </label>
+
+              <label class="flex items-center gap-2.5 px-3 py-2 rounded-md border text-[13px] cursor-pointer transition-colors bg-white dark:bg-[#0F172A] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]">
+                <input type="radio" name="arm-type" class="w-4 h-4 accent-[#0F62FE]">
+                <span>Troca de perfil</span>
+              </label>
+
+              <label class="flex items-center gap-2.5 px-3 py-2 rounded-md border text-[13px] cursor-pointer transition-colors bg-white dark:bg-[#0F172A] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]">
+                <input type="radio" name="arm-type" class="w-4 h-4 accent-[#0F62FE]">
+                <span>Prorrogação de acesso</span>
+              </label>
+
+              <label class="flex items-center gap-2.5 px-3 py-2 rounded-md border text-[13px] cursor-pointer transition-colors bg-white dark:bg-[#0F172A] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]">
+                <input type="radio" name="arm-type" class="w-4 h-4 accent-[#0F62FE]">
+                <span>Delegação de aprovações</span>
+              </label>
+            </fieldset>
+
+            <div class="pt-2.5 border-t border-[#E0E4EC] dark:border-[#233046] flex items-center gap-5">
+              <label class="flex items-center gap-2 text-[13px] text-[#1E293B] dark:text-slate-200 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 rounded accent-[#0F62FE]">
+                <span>Terceiro</span>
+              </label>
+              <label class="flex items-center gap-2 text-[13px] text-[#1E293B] dark:text-slate-200 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 rounded accent-[#0F62FE]">
+                <span>Temporário</span>
+              </label>
+            </div>
+          </section>
+
+          <!-- Gerador SNC -->
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-3 shadow-sm dark:shadow-none">
+            <h2 class="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
+              Gerador SNC (AD)
+            </h2>
+
+            <div>
+              <label for="arm-ad" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Usuário AD
+              </label>
+              <input id="arm-ad" type="text" value="MARIANA.SANTOS" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-xs font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <div>
+              <label for="arm-domain" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Domínio padrão (quando omitido)
+              </label>
+              <input id="arm-domain" type="text" value="corp.empresa.com.br" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-xs font-mono text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#0F172A]/80 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <button type="button" class="w-full inline-flex items-center justify-center gap-2 h-9 px-4 text-xs font-semibold text-[#003865] dark:text-[#93C5FD] bg-white dark:bg-[#1C273A] border border-[#003865] dark:border-[#3B82F6]/50 hover:bg-[#003865] hover:text-white dark:hover:bg-[#1E3A5F] rounded transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="7.5" cy="15.5" r="5.5"></circle>
+                <path d="m21 2-9.6 9.6"></path>
+                <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
+              </svg>
+              <span>Gerar SNC</span>
+            </button>
+          </section>
+
+          <!-- Aprovadores (Serv. Now) -->
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-3 shadow-sm dark:shadow-none">
+            <h2 class="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
+              Aprovadores (Serv. Now)
+            </h2>
+
+            <div>
+              <label for="arm-ap1" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                1º Aprovador
+              </label>
+              <input id="arm-ap1" type="text" value="CARLOS ALMEIDA" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <div>
+              <label for="arm-ap2" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                2º Aprovador
+              </label>
+              <input id="arm-ap2" type="text" value="FERNANDA LIMA" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+          </section>
+        </div>
+
+        <!-- Column 2 (4 cols): Dados do Solicitante, Chamado & Usuário -->
+        <div class="xl:col-span-4 space-y-4">
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-3.5 shadow-sm dark:shadow-none">
+            <h2 class="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
+              Dados do Solicitante e Chamado
+            </h2>
+
+            <div>
+              <label for="arm-aberto" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Aberto Por:
+              </label>
+              <input id="arm-aberto" type="text" value="Ricardo Oliveira" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="arm-cargo-sol" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Cargo Solicitante:
+                </label>
+                <input id="arm-cargo-sol" type="text" value="Coordenador" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+              <div>
+                <label for="arm-dept-sol" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Dept. Solicitante:
+                </label>
+                <input id="arm-dept-sol" type="text" value="Controladoria" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="arm-chamado" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Chamado
+                </label>
+                <input id="arm-chamado" type="text" value="RITM0482910" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+              <div>
+                <label for="arm-grc" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Nº solicitação GRC
+                </label>
+                <input id="arm-grc" type="text" value="4821" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm font-mono tabular-nums text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+            </div>
+
+            <div class="pt-2.5 border-t border-[#E0E4EC] dark:border-[#233046] space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="arm-copia" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Usuário Copia SAP
+                  </label>
+                  <input id="arm-copia" type="text" value="USR_MODELO01" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label for="arm-sap" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      Usuário SAP
+                    </label>
+                    <span id="sapCharCount" class="text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                      11/12
+                    </span>
+                  </div>
+                  <input id="arm-sap" type="text" value="USR_MSANTOS" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+                </div>
+              </div>
+
+              <div>
+                <label for="arm-nome" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Nome completo
+                </label>
+                <input id="arm-nome" type="text" value="Mariana Santos" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="arm-cargo" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Cargo
+                  </label>
+                  <input id="arm-cargo" type="text" value="Analista Contábil Pleno" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+                </div>
+                <div>
+                  <label for="arm-dept" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Departamento
+                  </label>
+                  <input id="arm-dept" type="text" value="Contabilidade" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+                </div>
+              </div>
+
+              <div>
+                <label for="arm-perfil" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Perfil
+                </label>
+                <textarea id="arm-perfil" rows="3" class="w-full rounded border border-[#CBD5E1] dark:border-[#334155] px-3 py-2 text-sm font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 resize-y">Z:FI_CONTABIL_PLENO
+Z:FI_RELATORIOS_GERAIS</textarea>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="arm-ambiente" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Ambiente
+                  </label>
+                  <span class="text-[11px] font-medium text-[#0F62FE] dark:text-[#60A5FA]">
+                    Histórico / Sugestões
+                  </span>
+                </div>
+                <input id="arm-ambiente" type="text" value="ECP/EQ1/ED1" class="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] px-3 text-sm font-mono text-[#1E293B] dark:text-slate-100 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20">
+                <!-- Quick Chips for Ambiente -->
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <button type="button" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#93C5FD] border border-[#0F62FE]/40">
+                    ECP/EQ1/ED1
+                  </button>
+                  <button type="button" class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE]">
+                    ACP/ACQ/ACD
+                  </button>
+                  <button type="button" class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-100 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE]">
+                    ECP
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-2.5 shadow-sm dark:shadow-none">
+            <h2 class="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
+              Questionário
+            </h2>
+            <textarea id="arm-questionario" rows="2" placeholder="Insira aqui o texto do questionário (incluído apenas no Log Anexo)..." class="w-full rounded border border-[#CBD5E1] dark:border-[#334155] px-3 py-2 text-sm text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white dark:bg-[#0F172A] focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 resize-y">Aprovado pelo gestor imediato para fechamento contábil mensal.</textarea>
+          </section>
+        </div>
+
+        <!-- Column 3 (5 cols): Hierarquia de Botões & Console de Log -->
+        <div class="xl:col-span-5 flex flex-col gap-4">
+          <!-- Action Bar with Clear Visual Hierarchy -->
+          <div class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 space-y-2.5 shadow-sm dark:shadow-none">
+            <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span>Geradores de Saída</span>
+              <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium normal-case">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Campos obrigatórios preenchidos
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <!-- Secondary 1 -->
+              <button type="button" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap">
+                <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+                <span>Gerar Log Anexo</span>
+              </button>
+
+              <!-- Secondary 2 -->
+              <button type="button" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046] rounded transition-colors whitespace-nowrap">
+                <svg class="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+                <span>Gerar Log GRC</span>
+              </button>
+
+              <!-- Primary Action -->
+              <button type="button" class="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded shadow-sm transition-colors whitespace-nowrap">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+                <span>Gerar Log Serv. Now</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Log Console -->
+          <section class="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-sm dark:shadow-none flex flex-col">
+            <div class="px-4 py-3 bg-[#F8FAFC] dark:bg-[#111927] border-b border-[#E0E4EC] dark:border-[#233046] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-[#003865] dark:text-[#F1F5F9]">
+                  Saída do Log (ARM)
+                </span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#27416B]">
+                  Log Serv. Now
+                </span>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046]">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>Copiar</span>
+                </button>
+                <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#233046]">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>.txt</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="p-4 bg-[#F8FAFC] dark:bg-[#0B111D]">
+              <textarea rows="19" readonly class="w-full rounded-md border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0F172A] p-3.5 text-xs font-mono leading-relaxed text-[#1E293B] dark:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE]/40 resize-none nb-scroll">Chamado: RITM0482910
+Solicitação GRC: 4821
+Tipo: Atribuição de perfil
+Ambiente: ECP/EQ1/ED1
+
+Solicitante: Ricardo Oliveira (Coordenador - Controladoria)
+Colaborador: Mariana Santos (Analista Contábil Pleno - Contabilidade)
+Usuário SAP: USR_MSANTOS
+Usuário Cópia: USR_MODELO01
+
+Perfis atribuídos:
+- Z:FI_CONTABIL_PLENO
+- Z:FI_RELATORIOS_GERAIS
+
+Aprovadores:
+- 1º Aprovador: CARLOS ALMEIDA
+- 2º Aprovador: FERNANDA LIMA
+
+Status: Acesso liberado via GRC AC conforme aprovação.</textarea>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+
+      const sapInput = document.getElementById('arm-sap');
+      const sapCount = document.getElementById('sapCharCount');
+      sapInput?.addEventListener('input', () => {
+        const len = sapInput.value.trim().length;
+        sapCount.textContent = `${len}/12`;
+        sapCount.className =
+          len > 12
+            ? 'text-[11px] font-mono tabular-nums text-[#DA1E28] font-semibold'
+            : len >= 11
+              ? 'text-[11px] font-mono tabular-nums text-amber-600 dark:text-amber-400'
+              : 'text-[11px] font-mono tabular-nums text-emerald-600 dark:text-emerald-400';
+      });
+    </script>
+  
+
+</body></html>
