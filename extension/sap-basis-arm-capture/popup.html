@@ -50,7 +50,17 @@
         </p>
       </section>
 
-      <main class="content">
+      <nav class="tabs" role="tablist" aria-label="Seções da extensão">
+        <button type="button" id="tab-fields" class="tab-btn active" role="tab" aria-selected="true">
+          Campos (<span id="tab-field-count">0</span>)
+        </button>
+        <button type="button" id="tab-history" class="tab-btn" role="tab" aria-selected="false">
+          Histórico (<span id="tab-history-count">0</span>)
+        </button>
+      </nav>
+
+      <!-- Aba Campos -->
+      <main id="panel-fields" class="content">
         <div class="section-head">
           <span>Campos capturados (<strong id="field-count">0</strong>)</span>
           <button type="button" id="clear-all-btn" class="link-danger hidden">Limpar tudo</button>
@@ -61,12 +71,32 @@
           <p class="empty-desc">
             Ative a <strong>Captura no ServiceNow</strong> acima e selecione qualquer texto no chamado para escolher o campo da ARM.
           </p>
+          <p class="empty-tip">
+            Se o pop-up não aparecer ao selecionar o texto, libere <strong>Pop-ups e redirecionamentos</strong> no navegador e atualize a aba (F5).
+          </p>
         </div>
 
         <div id="fields-list" class="fields-list"></div>
       </main>
 
-      <footer class="footer">
+      <!-- Aba Histórico -->
+      <main id="panel-history" class="content hidden">
+        <div class="section-head">
+          <span>Envios recentes (<strong id="history-count">0</strong>)</span>
+          <button type="button" id="clear-history-btn" class="link-danger hidden">Limpar histórico</button>
+        </div>
+
+        <div id="history-empty" class="empty-state">
+          <p class="empty-title">Nenhum envio no histórico</p>
+          <p class="empty-desc">
+            Todo envio feito para a ARM ficará salvo aqui para você consultar ou reenviar quando precisar.
+          </p>
+        </div>
+
+        <div id="history-list" class="history-list"></div>
+      </main>
+
+      <footer id="footer-fields" class="footer">
         <button type="button" id="send-arm-btn" class="btn-primary" disabled>
           Enviar para ARM
         </button>

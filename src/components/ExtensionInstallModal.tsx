@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
@@ -243,6 +244,22 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
                 </div>
               </li>
             </ol>
+          </div>
+
+          {/* Popup permission warning */}
+          <div className="rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 p-3 flex items-start gap-2.5 text-[11.5px] text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Importante: libere os pop-ups no navegador se o menu não aparecer
+              </p>
+              <p className="text-[11px] text-amber-800/90 dark:text-amber-200/85">
+                Se ao selecionar um texto no ServiceNow o pop-up não abrir, clique no ícone de
+                bloqueio/configurações na barra de endereço do navegador (ou nas configurações do
+                site) e altere <strong>Pop-ups e redirecionamentos</strong> para{' '}
+                <strong>Permitir</strong>. Depois, atualize a aba do ServiceNow (<code>F5</code>).
+              </p>
+            </div>
           </div>
 
           {/* Quick tip */}
