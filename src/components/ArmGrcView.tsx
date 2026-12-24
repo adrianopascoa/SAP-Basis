@@ -42,11 +42,14 @@ import {
   PlaceholderWarningBanner,
   formatPlaceholderWarningDetails,
 } from './PlaceholderWarningBanner';
+import type { ArmExtensionImportPayload } from '../utils/armExtensionImport';
 
 interface ArmGrcViewProps {
   signature: string;
   pendingHistoryRestore?: { form: ArmFormState; fromSnapshot: boolean } | null;
   onConsumePendingHistoryRestore?: () => void;
+  pendingExtensionImport?: ArmExtensionImportPayload | null;
+  onConsumePendingExtensionImport?: () => void;
   onLogGenerated: (payload: {
     area: 'ARM';
     moduleLabel: string;
@@ -87,6 +90,8 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
   signature,
   pendingHistoryRestore,
   onConsumePendingHistoryRestore,
+  pendingExtensionImport,
+  onConsumePendingExtensionImport,
   onLogGenerated,
   onNotify,
 }) => {
@@ -188,6 +193,31 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     );
     onConsumePendingHistoryRestore?.();
   }, [pendingHistoryRestore, onConsumePendingHistoryRestore, onNotify]);
+
+  useEffect(() => {
+    if (!pendingExtensionImport) return;
+    clearDraft(DRAFT_KEYS.ARM_GRC);
+    const nextRequestType = pendingExtensionImport.requestType ?? DEFAULT_ARM_STATE.requestType;
+    setForm({
+      ...DEFAULT_ARM_STATE,
+      ...pendingExtensionImport.fields,
+      requestType: nextRequestType,
+    });
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
+    const fieldCount = Object.keys(pendingExtensionImport.fields).length;
+    const ticketSuffix = pendingExtensionImport.fields.chamado
+      ? ` (${pendingExtensionImport.fields.chamado})`
+      : '';
+    onNotify(
+      'success',
+      `Dados importados do ServiceNow${ticketSuffix}`,
+      `${fieldCount} campo(s) preenchido(s) em "${nextRequestType}".`
+    );
+    onConsumePendingExtensionImport?.();
+  }, [pendingExtensionImport, onConsumePendingExtensionImport, onNotify]);
 
   const updateField = <K extends keyof ArmFormState>(key: K, value: ArmFormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

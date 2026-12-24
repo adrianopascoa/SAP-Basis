@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SAP Basis — Captura ARM</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="BASIS" class="logo" />
+          <div>
+            <h1>SAP Basis · ARM</h1>
+            <p>Captura ServiceNow</p>
+          </div>
+        </div>
+        <button type="button" id="settings-toggle" class="icon-btn" title="Configurar URL do SAP Basis">
+          ⚙
+        </button>
+      </header>
+
+      <section class="capture-bar">
+        <div class="capture-info">
+          <span id="status-dot" class="dot"></span>
+          <div>
+            <div class="capture-title">Captura no ServiceNow</div>
+            <div id="status-text" class="capture-sub">Desativada</div>
+          </div>
+        </div>
+        <label class="switch" aria-label="Ativar captura no ServiceNow">
+          <input type="checkbox" id="capture-toggle" />
+          <span class="slider"></span>
+        </label>
+      </section>
+
+      <section id="settings-panel" class="settings-panel hidden">
+        <label for="app-url-input" class="settings-label">URL do aplicativo SAP Basis</label>
+        <div class="settings-row">
+          <input
+            id="app-url-input"
+            type="url"
+            placeholder="https://seu-app.vercel.app ou http://localhost:3001"
+          />
+          <button type="button" id="save-url-btn" class="btn-secondary">Salvar</button>
+        </div>
+        <p class="settings-hint">
+          Se uma aba do BASIS já estiver aberta, ela será usada automaticamente.
+        </p>
+      </section>
+
+      <main class="content">
+        <div class="section-head">
+          <span>Campos capturados (<strong id="field-count">0</strong>)</span>
+          <button type="button" id="clear-all-btn" class="link-danger hidden">Limpar tudo</button>
+        </div>
+
+        <div id="empty-state" class="empty-state">
+          <p class="empty-title">Nenhum campo capturado ainda</p>
+          <p class="empty-desc">
+            Ative a <strong>Captura no ServiceNow</strong> acima e selecione qualquer texto no chamado para escolher o campo da ARM.
+          </p>
+        </div>
+
+        <div id="fields-list" class="fields-list"></div>
+      </main>
+
+      <footer class="footer">
+        <button type="button" id="send-arm-btn" class="btn-primary" disabled>
+          Enviar para ARM
+        </button>
+      </footer>
+
+      <!-- Modal de escolha do tipo de solicitação da ARM -->
+      <div id="type-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h2>Escolha o tipo de solicitação</h2>
+            <button type="button" id="close-modal-btn" class="close-btn" aria-label="Fechar">×</button>
+          </div>
+          <p class="modal-sub">
+            Selecione para qual fluxo da ARM deseja enviar os dados capturados:
+          </p>
+          <div id="request-types-list" class="types-list"></div>
+          <label class="clear-after-row">
+            <input type="checkbox" id="clear-after-send" checked />
+            <span>Limpar campos capturados após enviar</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <script src="fields.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

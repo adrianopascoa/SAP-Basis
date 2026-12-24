@@ -73,7 +73,8 @@ export function parseRouteFromLocation(
         ? rawHash
         : `/${rawHash}`
       : location.pathname;
-  const clean = candidatePath.toLowerCase().replace(/\/+$/, '') || '/';
+  const pathWithoutQuery = candidatePath.split('?')[0] || '/';
+  const clean = pathWithoutQuery.toLowerCase().replace(/\/+$/, '') || '/';
 
   if (clean === '/cadastro' || clean === '/register' || clean === '/auth/cadastro') {
     return 'cadastro';

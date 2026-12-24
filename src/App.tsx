@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   NotebookPen,
+  Puzzle,
   Search,
   ShieldCheck,
 } from 'lucide-react';
@@ -53,7 +54,16 @@ import {
   isAuthRoute,
   parseRouteFromLocation,
 } from './utils/appRouting';
+import {
+  extractArmImportFromLocation,
+  stripArmImportQueryFromHash,
+  type ArmExtensionImportPayload,
+} from './utils/armExtensionImport';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
+import {
+  ExtensionInstallModal,
+  triggerExtensionZipDownload,
+} from './components/ExtensionInstallModal';
 import { prefetchNotebookWorkspaceLocal } from './utils/notebookCloudSync';
 import { useTheme } from './hooks/useTheme';
 import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
@@ -210,6 +220,11 @@ export default function App() {
     form: ArmFormState;
     fromSnapshot: boolean;
   } | null>(null);
+  const [pendingArmExtensionImport, setPendingArmExtensionImport] =
+    useState<ArmExtensionImportPayload | null>(() => {
+      if (typeof window === 'undefined') return null;
+      return extractArmImportFromLocation(window.location);
+    });
   const [pendingBrmRestore, setPendingBrmRestore] = useState<{
     form: BrmFormState;
     fromSnapshot: boolean;
@@ -222,6 +237,7 @@ export default function App() {
     fromSnapshot: boolean;
   } | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
+  const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
   const [installGuideMode, setInstallGuideMode] = useState<PWAInstallGuideMode | null>(null);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
@@ -453,6 +469,13 @@ export default function App() {
 
   useEffect(() => {
     const handleLocationChange = () => {
+      const incomingArmImport = extractArmImportFromLocation(window.location);
+      if (incomingArmImport) {
+        setPendingArmExtensionImport(incomingArmImport);
+        const cleanedHash = stripArmImportQueryFromHash(window.location.hash);
+        const nextUrl = `${window.location.pathname}${cleanedHash}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
       const hasSession = !!session;
       const matched = parseRouteFromLocation(window.location, hasSession);
       setRoute(matched);
@@ -464,6 +487,13 @@ export default function App() {
       window.removeEventListener('hashchange', handleLocationChange);
     };
   }, [session]);
+
+  useEffect(() => {
+    if (authLoading || !session || !pendingArmExtensionImport) return;
+    if (route !== 'arm-grc') {
+      setRoute('arm-grc');
+    }
+  }, [authLoading, session, pendingArmExtensionImport, route]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -901,9 +931,11 @@ export default function App() {
     setHasVisitedMonitoramento(false);
     setIsGlobalSearchOpen(false);
     setIsSignatureModalOpen(false);
+    setIsExtensionModalOpen(false);
     setIsProfileMenuOpen(false);
     setPendingBrmImport(null);
     setPendingArmRestore(null);
+    setPendingArmExtensionImport(null);
     setPendingBrmRestore(null);
     setPendingLogsGeraisRestore(null);
     setPendingReminderNav(null);
@@ -1165,6 +1197,21 @@ export default function App() {
                       <span>Assinatura E-mail</span>
                     </button>
 
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-list-row-btn="true"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        triggerExtensionZipDownload();
+                        setIsExtensionModalOpen(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                    >
+                      <Puzzle className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
+                      <span>Extensão ServiceNow</span>
+                    </button>
+
                     <PWAInstallButton
                       variant="menuItem"
                       onAction={() => setIsProfileMenuOpen(false)}
@@ -1346,6 +1393,8 @@ export default function App() {
                 signature={signature}
                 pendingHistoryRestore={pendingArmRestore}
                 onConsumePendingHistoryRestore={() => setPendingArmRestore(null)}
+                pendingExtensionImport={pendingArmExtensionImport}
+                onConsumePendingExtensionImport={() => setPendingArmExtensionImport(null)}
                 onLogGenerated={handleLogGenerated}
                 onNotify={notify}
                 onCloseToHub={() => setRoute('hub')}
@@ -1428,6 +1477,12 @@ export default function App() {
         isOpen={installGuideMode !== null}
         mode={installGuideMode || 'browser'}
         onClose={() => setInstallGuideMode(null)}
+      />
+
+      <ExtensionInstallModal
+        isOpen={isExtensionModalOpen}
+        onClose={() => setIsExtensionModalOpen(false)}
+        onNotify={notify}
       />
 
       <GlobalSearchModal
