@@ -935,19 +935,19 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
             <div>
               <label htmlFor="arm-aberto-por" className={labelClass}>
-                Aberto Por:
+                Solicitante:
               </label>
               <input
                 id="arm-aberto-por"
                 type="text"
                 autoComplete="off"
-                placeholder="Nome completo de quem abriu o chamado"
+                placeholder="Nome completo do solicitante"
                 value={form.abertoPor}
                 onChange={(e) => updateField('abertoPor', e.target.value)}
                 className={inputClass('abertoPor')}
               />
               {hasError('abertoPor') && (
-                <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe quem abriu o chamado.</p>
+                <p className="text-xs text-[#DA1E28] dark:text-rose-400 mt-1">Informe o solicitante.</p>
               )}
             </div>
 
