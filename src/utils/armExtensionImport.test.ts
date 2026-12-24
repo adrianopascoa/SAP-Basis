@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ARM_CLIPBOARD_PREFIX,
+  BRM_CLIPBOARD_PREFIX,
   decodeArmImportPayload,
   encodeArmImportPayload,
+  encodeBrmImportPayload,
   extractArmImportFromLocation,
+  extractBrmImportFromLocation,
+  parseArmClipboardText,
+  parseBrmClipboardText,
   stripArmImportQueryFromHash,
 } from './armExtensionImport';
 import { parseRouteFromLocation } from './appRouting';
@@ -67,4 +73,50 @@ test('extractArmImportFromLocation reads hash armImport and parseRouteFromLocati
   assert.equal(extracted.fields.abertoPor, 'Maria Silva');
 
   assert.equal(stripArmImportQueryFromHash(loc.hash), '#/arm-grc');
+});
+
+test('parseArmClipboardText parses SAPBASIS_ARM: tagged payload and rejects plain text', () => {
+  const encoded = encodeArmImportPayload({
+    requestType: 'Atribuição de perfil',
+    fields: {
+      chamado: 'TASK1535538',
+      abertoPor: 'Fernando Parra Honorato',
+    },
+  });
+
+  assert.equal(parseArmClipboardText('texto comum'), null);
+
+  const parsed = parseArmClipboardText(`  ${ARM_CLIPBOARD_PREFIX}${encoded}  `);
+  assert.ok(parsed);
+  assert.equal(parsed.requestType, 'Atribuição de perfil');
+  assert.equal(parsed.fields.chamado, 'TASK1535538');
+  assert.equal(parsed.fields.abertoPor, 'Fernando Parra Honorato');
+});
+
+test('BRM import helpers round-trip URL hash and clipboard payload', () => {
+  const encoded = encodeBrmImportPayload({
+    tipo: 'Modificar função derivada',
+    fields: {
+      nomeSolicitante: 'Fernando Parra Honorato',
+      numeroChamado: 'TASK1535538',
+      perfilDerivado: 'ZF:FI_ANALISTA_01',
+      usuarioSap: 'FHONORATO',
+      transacoes: 'FB03, FBL1N',
+    },
+  });
+
+  const loc = { pathname: '/', hash: `#/brm-manutencao?brmImport=${encoded}`, search: '' };
+  assert.equal(parseRouteFromLocation(loc, true), 'brm-manutencao');
+
+  const fromUrl = extractBrmImportFromLocation(loc);
+  assert.ok(fromUrl);
+  assert.equal(fromUrl.tipo, 'Modificar função derivada');
+  assert.equal(fromUrl.fields.numeroChamado, 'TASK1535538');
+  assert.equal(fromUrl.fields.perfilDerivado, 'ZF:FI_ANALISTA_01');
+  assert.equal(stripArmImportQueryFromHash(loc.hash), '#/brm-manutencao');
+
+  const fromClip = parseBrmClipboardText(`${BRM_CLIPBOARD_PREFIX}${encoded}`);
+  assert.ok(fromClip);
+  assert.equal(fromClip.fields.usuarioSap, 'FHONORATO');
+  assert.equal(parseBrmClipboardText('outro texto'), null);
 });

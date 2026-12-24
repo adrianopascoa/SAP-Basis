@@ -1,10 +1,41 @@
-import type { ArmFormState, ArmRequestType } from '../types/sapLogs';
+import type {
+  ArmFormState,
+  ArmRequestType,
+  BrmFormState,
+  BrmMaintenanceType,
+} from '../types/sapLogs';
 
 export interface ArmExtensionImportPayload {
   requestType?: ArmRequestType;
   fields: Partial<ArmFormState>;
   source?: string;
 }
+
+export interface BrmExtensionImportPayload {
+  tipo?: BrmMaintenanceType;
+  fields: Partial<BrmFormState>;
+  source?: string;
+}
+
+const VALID_BRM_TYPES = new Set<BrmMaintenanceType>([
+  'Modificar função Mestre',
+  'Modificar função derivada',
+  'Remediação CI',
+  'Remediação Keyuser',
+]);
+
+const ALLOWED_BRM_STRING_FIELD_LIMITS: Record<string, number> = {
+  nomeSolicitante: 300,
+  numeroChamado: 200,
+  usuarioSap: 200,
+  transacoesUtilizadas: 4000,
+  transacoes: 8000,
+  objetoNivelOrg: 12000,
+  perfilMestre: 1000,
+  perfilDerivado: 1000,
+  ambiente: 300,
+  detalhesServiceNow: 8000,
+};
 
 const VALID_ARM_REQUEST_TYPES = new Set<ArmRequestType>([
   'Criação de usuário',
@@ -130,6 +161,17 @@ export function decodeArmImportPayload(encoded: string): ArmExtensionImportPaylo
   }
 }
 
+export const ARM_CLIPBOARD_PREFIX = 'SAPBASIS_ARM:';
+
+export function parseArmClipboardText(rawText: string): ArmExtensionImportPayload | null {
+  const trimmed = rawText.trim();
+  if (!trimmed.startsWith(ARM_CLIPBOARD_PREFIX)) {
+    return null;
+  }
+  const encoded = trimmed.slice(ARM_CLIPBOARD_PREFIX.length).trim();
+  return decodeArmImportPayload(encoded);
+}
+
 export function extractArmImportFromLocation(
   location: Pick<Location, 'hash' | 'search'>
 ): ArmExtensionImportPayload | null {
@@ -175,10 +217,87 @@ export function stripArmImportQueryFromHash(rawHash: string): string {
   const base = rawHash.slice(0, qIdx);
   const params = new URLSearchParams(rawHash.slice(qIdx + 1));
   params.delete('armImport');
+  params.delete('brmImport');
   params.delete('requestType');
   for (const key of Object.keys(ALLOWED_STRING_FIELD_LIMITS)) {
     params.delete(key);
   }
   const rest = params.toString();
   return rest ? `${base}?${rest}` : base;
+}
+
+export const BRM_CLIPBOARD_PREFIX = 'SAPBASIS_BRM:';
+
+export function encodeBrmImportPayload(payload: BrmExtensionImportPayload): string {
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  return bytesToBase64Url(bytes);
+}
+
+export function decodeBrmImportPayload(encoded: string): BrmExtensionImportPayload | null {
+  const trimmed = encoded.trim();
+  if (!trimmed || trimmed.length > 64_000) return null;
+
+  try {
+    const bytes = base64UrlToBytes(trimmed);
+    const json = new TextDecoder().decode(bytes);
+    const parsed: unknown = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+
+    const record = parsed as Record<string, unknown>;
+    const rawTipo = record.tipo ?? record.requestType;
+    const tipo =
+      typeof rawTipo === 'string' && VALID_BRM_TYPES.has(rawTipo as BrmMaintenanceType)
+        ? (rawTipo as BrmMaintenanceType)
+        : undefined;
+
+    const rawFields =
+      record.fields && typeof record.fields === 'object' && !Array.isArray(record.fields)
+        ? (record.fields as Record<string, unknown>)
+        : record;
+
+    const fields: Partial<BrmFormState> = {};
+    for (const [key, maxLen] of Object.entries(ALLOWED_BRM_STRING_FIELD_LIMITS)) {
+      const sanitized = sanitizeStringValue(rawFields[key], maxLen);
+      if (sanitized !== null) {
+        (fields as Record<string, string>)[key] = sanitized;
+      }
+    }
+
+    if (Object.keys(fields).length === 0 && !tipo) {
+      return null;
+    }
+
+    return {
+      tipo,
+      fields,
+      source: typeof record.source === 'string' ? record.source.slice(0, 60) : 'bookmarklet',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function parseBrmClipboardText(rawText: string): BrmExtensionImportPayload | null {
+  const trimmed = rawText.trim();
+  if (!trimmed.startsWith(BRM_CLIPBOARD_PREFIX)) {
+    return null;
+  }
+  return decodeBrmImportPayload(trimmed.slice(BRM_CLIPBOARD_PREFIX.length).trim());
+}
+
+export function extractBrmImportFromLocation(
+  location: Pick<Location, 'hash' | 'search'>
+): BrmExtensionImportPayload | null {
+  const rawHash = location.hash ? location.hash.replace(/^#/, '') : '';
+  const hashQueryIdx = rawHash.indexOf('?');
+  const hashParams =
+    hashQueryIdx >= 0 ? new URLSearchParams(rawHash.slice(hashQueryIdx + 1)) : null;
+  const searchParams = location.search ? new URLSearchParams(location.search) : null;
+
+  const encoded = hashParams?.get('brmImport') || searchParams?.get('brmImport');
+  if (!encoded) return null;
+  return decodeBrmImportPayload(encoded);
 }

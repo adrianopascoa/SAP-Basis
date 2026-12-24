@@ -56,14 +56,13 @@ import {
 } from './utils/appRouting';
 import {
   extractArmImportFromLocation,
+  extractBrmImportFromLocation,
   stripArmImportQueryFromHash,
   type ArmExtensionImportPayload,
+  type BrmExtensionImportPayload,
 } from './utils/armExtensionImport';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
-import {
-  ExtensionInstallModal,
-  triggerExtensionZipDownload,
-} from './components/ExtensionInstallModal';
+import { ExtensionInstallModal } from './components/ExtensionInstallModal';
 import { prefetchNotebookWorkspaceLocal } from './utils/notebookCloudSync';
 import { useTheme } from './hooks/useTheme';
 import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
@@ -224,6 +223,11 @@ export default function App() {
     useState<ArmExtensionImportPayload | null>(() => {
       if (typeof window === 'undefined') return null;
       return extractArmImportFromLocation(window.location);
+    });
+  const [pendingBrmExtensionImport, setPendingBrmExtensionImport] =
+    useState<BrmExtensionImportPayload | null>(() => {
+      if (typeof window === 'undefined') return null;
+      return extractBrmImportFromLocation(window.location);
     });
   const [pendingBrmRestore, setPendingBrmRestore] = useState<{
     form: BrmFormState;
@@ -470,8 +474,10 @@ export default function App() {
   useEffect(() => {
     const handleLocationChange = () => {
       const incomingArmImport = extractArmImportFromLocation(window.location);
-      if (incomingArmImport) {
-        setPendingArmExtensionImport(incomingArmImport);
+      const incomingBrmImport = extractBrmImportFromLocation(window.location);
+      if (incomingArmImport || incomingBrmImport) {
+        if (incomingArmImport) setPendingArmExtensionImport(incomingArmImport);
+        if (incomingBrmImport) setPendingBrmExtensionImport(incomingBrmImport);
         const cleanedHash = stripArmImportQueryFromHash(window.location.hash);
         const nextUrl = `${window.location.pathname}${cleanedHash}`;
         window.history.replaceState(null, '', nextUrl);
@@ -489,11 +495,13 @@ export default function App() {
   }, [session]);
 
   useEffect(() => {
-    if (authLoading || !session || !pendingArmExtensionImport) return;
-    if (route !== 'arm-grc') {
+    if (authLoading || !session) return;
+    if (pendingArmExtensionImport && route !== 'arm-grc') {
       setRoute('arm-grc');
+    } else if (pendingBrmExtensionImport && route !== 'brm-manutencao') {
+      setRoute('brm-manutencao');
     }
-  }, [authLoading, session, pendingArmExtensionImport, route]);
+  }, [authLoading, session, pendingArmExtensionImport, pendingBrmExtensionImport, route]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -936,6 +944,7 @@ export default function App() {
     setPendingBrmImport(null);
     setPendingArmRestore(null);
     setPendingArmExtensionImport(null);
+    setPendingBrmExtensionImport(null);
     setPendingBrmRestore(null);
     setPendingLogsGeraisRestore(null);
     setPendingReminderNav(null);
@@ -1203,13 +1212,12 @@ export default function App() {
                       data-list-row-btn="true"
                       onClick={() => {
                         setIsProfileMenuOpen(false);
-                        triggerExtensionZipDownload();
                         setIsExtensionModalOpen(true);
                       }}
                       className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors !opacity-100"
                     >
                       <Puzzle className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
-                      <span>Extensão ServiceNow</span>
+                      <span>Basis Capture</span>
                     </button>
 
                     <PWAInstallButton
@@ -1409,6 +1417,8 @@ export default function App() {
                 onConsumePendingSu53Import={() => setPendingBrmImport(null)}
                 pendingHistoryRestore={pendingBrmRestore}
                 onConsumePendingHistoryRestore={() => setPendingBrmRestore(null)}
+                pendingExtensionImport={pendingBrmExtensionImport}
+                onConsumePendingExtensionImport={() => setPendingBrmExtensionImport(null)}
                 onLogGenerated={handleLogGenerated}
                 onNotify={notify}
                 onCloseToHub={() => setRoute('hub')}

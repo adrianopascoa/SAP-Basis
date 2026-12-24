@@ -1,5 +1,13 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Briefcase, Eraser, FileCode2, FileInput, Mail } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  ClipboardPaste,
+  Eraser,
+  FileCode2,
+  FileInput,
+  Mail,
+} from 'lucide-react';
 import { BrmFormState, LogHistoryFormSnapshot } from '../types/sapLogs';
 import {
   BRM_EXAMPLE_STATE,
@@ -21,6 +29,10 @@ import {
 } from './PlaceholderWarningBanner';
 
 import type { Su53ToBrmPayload } from './extratorSu53/ResultWorkspace';
+import {
+  parseBrmClipboardText,
+  type BrmExtensionImportPayload,
+} from '../utils/armExtensionImport';
 
 interface BrmViewProps {
   mode: 'manutencao' | 'legados';
@@ -29,6 +41,8 @@ interface BrmViewProps {
   onConsumePendingSu53Import?: () => void;
   pendingHistoryRestore?: { form: BrmFormState; fromSnapshot: boolean } | null;
   onConsumePendingHistoryRestore?: () => void;
+  pendingExtensionImport?: BrmExtensionImportPayload | null;
+  onConsumePendingExtensionImport?: () => void;
   onLogGenerated: (payload: {
     area: 'BRM';
     moduleLabel: string;
@@ -50,6 +64,8 @@ export const BrmView: React.FC<BrmViewProps> = ({
   onConsumePendingSu53Import,
   pendingHistoryRestore,
   onConsumePendingHistoryRestore,
+  pendingExtensionImport,
+  onConsumePendingExtensionImport,
   onLogGenerated,
   onNotify,
 }) => {
@@ -310,6 +326,70 @@ export const BrmView: React.FC<BrmViewProps> = ({
     onNotify('info', 'Exemplo carregado', 'Dados fictícios de TASK0000456 preenchidos para conferência.');
   };
 
+  useEffect(() => {
+    if (!pendingExtensionImport) return;
+    clearDraft(draftKey);
+    const nextTipo = pendingExtensionImport.tipo ?? baseDefaultState.tipo;
+    setForm({
+      ...baseDefaultState,
+      ...pendingExtensionImport.fields,
+      tipo: nextTipo,
+    });
+    setOutput('');
+    setLastActionLabel(undefined);
+    setLastActionMode(null);
+    setMissingFields([]);
+    const fieldCount = Object.keys(pendingExtensionImport.fields).length;
+    const ticketSuffix = pendingExtensionImport.fields.numeroChamado
+      ? ` (${pendingExtensionImport.fields.numeroChamado})`
+      : '';
+    onNotify(
+      'success',
+      `Dados importados do ServiceNow${ticketSuffix}`,
+      `${fieldCount} campo(s) preenchido(s) em "${nextTipo}".`
+    );
+    onConsumePendingExtensionImport?.();
+  }, [pendingExtensionImport, onConsumePendingExtensionImport, onNotify]);
+
+  const handlePasteFromServiceNow = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const parsed = parseBrmClipboardText(text);
+      if (!parsed) {
+        onNotify(
+          'warning',
+          'Nenhum dado de BRM na área de transferência',
+          'No favorito Basis Capture, marque "Copiar para PWA (não abre aba)" e envie para BRM.'
+        );
+        return;
+      }
+      clearDraft(draftKey);
+      const nextTipo = parsed.tipo ?? baseDefaultState.tipo;
+      setForm({
+        ...baseDefaultState,
+        ...parsed.fields,
+        tipo: nextTipo,
+      });
+      setOutput('');
+      setLastActionLabel(undefined);
+      setLastActionMode(null);
+      setMissingFields([]);
+      const fieldCount = Object.keys(parsed.fields).length;
+      const ticketSuffix = parsed.fields.numeroChamado ? ` (${parsed.fields.numeroChamado})` : '';
+      onNotify(
+        'success',
+        `Dados colados do ServiceNow${ticketSuffix}`,
+        `${fieldCount} campo(s) preenchido(s) em "${nextTipo}".`
+      );
+    } catch {
+      onNotify(
+        'error',
+        'Permissão de área de transferência negada',
+        'Permita a leitura da área de transferência no navegador para colar os dados.'
+      );
+    }
+  };
+
   return (
     <div className="space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:flex-1 xl:min-h-0">
       {/* Sub-header */}
@@ -330,6 +410,15 @@ export const BrmView: React.FC<BrmViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => void handlePasteFromServiceNow()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] hover:bg-[#DBEAFE] dark:hover:bg-[#1F3252] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            <span>Colar do ServiceNow</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {

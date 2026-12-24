@@ -1,16 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
-  CheckCircle2,
   Copy,
   Download,
-  FolderOpen,
-  Puzzle,
   Sparkles,
   X,
 } from 'lucide-react';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { buildServiceNowBookmarkletCode } from '../utils/servicenowBookmarklet';
 
 interface ExtensionInstallModalProps {
   isOpen: boolean;
@@ -40,6 +38,22 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
   onNotify,
 }) => {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const bookmarkletAnchorRef = useRef<HTMLAnchorElement>(null);
+
+  const currentOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
+
+  const bookmarkletCode = useMemo(
+    () => buildServiceNowBookmarkletCode(currentOrigin),
+    [currentOrigin]
+  );
+
+  // Set javascript: href imperatively to avoid React warning while preserving native bookmark drag-and-drop
+  useEffect(() => {
+    if (isOpen && bookmarkletAnchorRef.current) {
+      bookmarkletAnchorRef.current.setAttribute('href', bookmarkletCode);
+    }
+  }, [isOpen, bookmarkletCode]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -54,8 +68,6 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
 
   if (!isOpen) return null;
 
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
-
   const handleCopy = async (key: string, value: string, label: string) => {
     await copyTextToClipboard(value);
     setCopiedKey(key);
@@ -65,7 +77,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
     }, 1800);
   };
 
-  const handleDownloadAgain = () => {
+  const handleDownloadExtension = () => {
     triggerExtensionZipDownload();
     onNotify?.('info', 'Download iniciado', `Baixando ${EXTENSION_FILE_NAME}...`);
   };
@@ -74,7 +86,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Instalar Extensão ServiceNow para ARM"
+      aria-label="Ativar Basis Capture"
       onClick={onClose}
       className="fixed inset-0 z-[85] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
@@ -85,15 +97,19 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1420]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-[#EFF5FF] dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] flex items-center justify-center shrink-0">
-              <Puzzle className="w-4.5 h-4.5 text-[#0F62FE] dark:text-[#60A5FA]" />
+            <div className="w-9 h-9 rounded-lg bg-white dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] flex items-center justify-center shrink-0 p-1">
+              <img
+                src="/basis-logo.png"
+                alt="BASIS"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-[#003865] dark:text-[#F1F5F9] truncate">
-                Extensão ServiceNow → ARM
+                Basis Capture (ServiceNow → ARM / BRM)
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Captura de textos no ServiceNow com preenchimento automático na ARM
+                Funciona sem Modo do Desenvolvedor e sem instalar extensão
               </p>
             </div>
           </div>
@@ -110,48 +126,82 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs text-slate-600 dark:text-slate-300">
-          {/* Download started confirmation */}
-          <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0 flex-1">
-              <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <p className="font-semibold text-emerald-900 dark:text-emerald-200">
-                  Download da extensão iniciado ({EXTENSION_FILE_NAME})
-                </p>
-                <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                  Siga os passos abaixo para ativar no Google Chrome ou Microsoft Edge.
-                </p>
-              </div>
+          {/* Draggable Bookmarklet Box */}
+          <div className="rounded-xl border border-[#BFDBFE] dark:border-[#263B5C] bg-[#EFF5FF] dark:bg-[#16253E] p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="space-y-1 text-center sm:text-left">
+              <p className="font-bold text-[#003865] dark:text-[#F1F5F9]">
+                Arraste este botão para a barra de favoritos:
+              </p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                (Ative a barra de favoritos com <code>Ctrl+Shift+B</code> se ela estiver oculta.)
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={handleDownloadAgain}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#111927] text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40 transition-colors cursor-pointer shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Baixar novamente</span>
-            </button>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                ref={bookmarkletAnchorRef}
+                draggable
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNotify?.(
+                    'info',
+                    'Arraste para os favoritos',
+                    'Arraste este botão até a barra de favoritos do navegador (ou clique em Copiar código).'
+                  );
+                }}
+                title="Arraste para a barra de favoritos do Chrome/Edge"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-[#003865] hover:bg-[#0F62FE] border border-[#0F62FE] shadow-md cursor-grab active:cursor-grabbing select-none whitespace-nowrap transition-colors"
+              >
+                <img
+                  src="/basis-logo.png"
+                  alt=""
+                  className="w-4 h-4 object-contain rounded-xs bg-white p-[1px] shrink-0"
+                />
+                <span>Basis Capture</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopy('bm', bookmarkletCode, 'Código do favorito Basis Capture')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#2B3B54] hover:border-[#0F62FE] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedKey === 'bm' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Copiado</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar código</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* Step-by-step instructions */}
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wide text-[#003865] dark:text-[#7CC4FF]">
-              Passo a passo para ativar no navegador
+              Como usar no dia a dia
             </h3>
 
-            <ol className="space-y-2.5">
+            <ol className="space-y-2">
               <li className="flex items-start gap-3 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1420] p-3">
                 <span className="w-5 h-5 rounded-full bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
                   1
                 </span>
-                <div className="space-y-1">
+                <div>
                   <p className="font-semibold text-[#1E293B] dark:text-slate-100">
-                    Extraia o arquivo ZIP em uma pasta fixa
+                    Adicione o favorito <strong>Basis Capture</strong> à barra do navegador
                   </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    Clique com o botão direito em <code>{EXTENSION_FILE_NAME}</code> →{' '}
-                    <strong>Extrair tudo</strong> e salve em uma pasta permanente (ex.:{' '}
-                    <code>Documentos\SAP-Basis-Extensao</code>). Não apague essa pasta depois.
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Arraste o botão azul acima para a barra de favoritos. Se preferir criar
+                    manualmente: clique com o botão direito na barra → <strong>Adicionar página</strong>{' '}
+                    → nomeie como <code>Basis Capture</code> → clique em <strong>Copiar código</strong>{' '}
+                    e cole no campo <strong>URL</strong>.
                   </p>
                 </div>
               </li>
@@ -160,35 +210,15 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
                 <span className="w-5 h-5 rounded-full bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
                   2
                 </span>
-                <div className="space-y-2 flex-1 min-w-0">
+                <div>
                   <p className="font-semibold text-[#1E293B] dark:text-slate-100">
-                    Abra a página de extensões do navegador
+                    Abra o chamado no ServiceNow e clique em <strong>Basis Capture</strong>
                   </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    Copie e cole na barra de endereço do seu navegador:
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Um painel flutuante com a logo oficial do <strong>BASIS</strong> aparecerá no
+                    canto inferior direito já com a captura ativa. Ao selecionar qualquer texto na
+                    página (ou dentro de pop-ups), escolha o campo da ARM ou BRM para salvar.
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { key: 'chrome', label: 'Chrome', url: 'chrome://extensions' },
-                      { key: 'edge', label: 'Edge', url: 'edge://extensions' },
-                    ].map((item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => void handleCopy(item.key, item.url, item.url)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-white dark:bg-[#172235] border border-[#CBD5E1] dark:border-[#2B3B54] text-[#003865] dark:text-[#7CC4FF] hover:border-[#0F62FE] transition-colors cursor-pointer"
-                      >
-                        <span>
-                          {item.label}: {item.url}
-                        </span>
-                        {copiedKey === item.key ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3 h-3 opacity-70" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </li>
 
@@ -196,51 +226,16 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
                 <span className="w-5 h-5 rounded-full bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
                   3
                 </span>
-                <div className="space-y-1">
+                <div>
                   <p className="font-semibold text-[#1E293B] dark:text-slate-100">
-                    Ative o Modo do desenvolvedor e carregue a pasta
+                    Envie para a ARM ou BRM e use o histórico quando precisar
                   </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    Ative a chave <strong>Modo do desenvolvedor</strong>, clique em{' '}
-                    <strong className="inline-flex items-center gap-1">
-                      <FolderOpen className="w-3 h-3 inline" />
-                      Carregar sem compactação
-                    </strong>{' '}
-                    (ou <em>Load unpacked</em>) e selecione a pasta extraída no passo 1.
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Clique em <strong>Enviar (ARM / BRM)</strong>, escolha o destino (ARM ou BRM) e
+                    o tipo. Se usar o <strong>BASIS no modo PWA</strong>, marque{' '}
+                    <strong>Copiar para PWA (não abre aba)</strong>, volte ao app e clique em{' '}
+                    <strong>Colar do ServiceNow</strong>.
                   </p>
-                </div>
-              </li>
-
-              <li className="flex items-start gap-3 rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1420] p-3">
-                <span className="w-5 h-5 rounded-full bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
-                  4
-                </span>
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <p className="font-semibold text-[#1E293B] dark:text-slate-100">
-                    Fixe a extensão e comece a capturar no ServiceNow
-                  </p>
-                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
-                    Clique no ícone da extensão → ative <strong>Captura no ServiceNow</strong> →
-                    selecione qualquer texto do chamado para escolher o campo da ARM → ao terminar,
-                    clique em <strong>Enviar para ARM</strong> e escolha o tipo de solicitação.
-                  </p>
-                  {currentOrigin && (
-                    <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>URL deste app (opcional nas configurações ⚙ da extensão):</span>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy('origin', currentOrigin, 'URL do BASIS')}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white dark:bg-[#172235] border border-[#CBD5E1] dark:border-[#2B3B54] font-mono text-[10.5px] text-[#003865] dark:text-[#7CC4FF] hover:border-[#0F62FE] cursor-pointer"
-                      >
-                        <span>{currentOrigin}</span>
-                        {copiedKey === 'origin' ? (
-                          <Check className="w-3 h-3 text-emerald-600" />
-                        ) : (
-                          <Copy className="w-3 h-3 opacity-70" />
-                        )}
-                      </button>
-                    </div>
-                  )}
                 </div>
               </li>
             </ol>
@@ -251,25 +246,35 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold">
-                Importante: libere os pop-ups no navegador se o menu não aparecer
+                Importante: libere os pop-ups no navegador se não abrir
               </p>
               <p className="text-[11px] text-amber-800/90 dark:text-amber-200/85">
-                Se ao selecionar um texto no ServiceNow o pop-up não abrir, clique no ícone de
-                bloqueio/configurações na barra de endereço do navegador (ou nas configurações do
-                site) e altere <strong>Pop-ups e redirecionamentos</strong> para{' '}
-                <strong>Permitir</strong>. Depois, atualize a aba do ServiceNow (<code>F5</code>).
+                Se ao clicar em <strong>Enviar para ARM</strong> ou selecionar um texto o pop-up for
+                bloqueado, clique no ícone de bloqueio/configurações na barra de endereço do
+                ServiceNow e altere <strong>Pop-ups e redirecionamentos</strong> para{' '}
+                <strong>Permitir</strong>. Depois atualize a aba (<code>F5</code>) e clique no
+                favorito novamente.
               </p>
             </div>
           </div>
 
-          {/* Quick tip */}
-          <div className="rounded-lg border border-[#BFDBFE] dark:border-[#263B5C] bg-[#EFF5FF] dark:bg-[#16253E] p-3 flex items-start gap-2.5 text-[11.5px] text-[#003865] dark:text-[#BFDBFE]">
-            <Sparkles className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0 mt-0.5" />
-            <p>
-              <strong>Dica:</strong> se você já estiver com uma aba do <strong>BASIS</strong>{' '}
-              aberta, a extensão encontra essa aba automaticamente e preenche a ARM sem abrir
-              janelas duplicadas.
-            </p>
+          {/* Optional ZIP fallback */}
+          <div className="rounded-lg border border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1420] p-3 flex flex-wrap items-center justify-between gap-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <Sparkles className="w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0 mt-0.5" />
+              <span>
+                Em computadores <strong>sem bloqueio</strong> do Modo do Desenvolvedor, você também
+                pode baixar a versão de extensão (<code>.zip</code>).
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadExtension}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#172235] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#2B3B54] hover:border-[#0F62FE] transition-colors cursor-pointer shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Baixar .zip</span>
+            </button>
           </div>
         </div>
 

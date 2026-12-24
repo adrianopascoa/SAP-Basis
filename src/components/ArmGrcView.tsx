@@ -4,6 +4,7 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  ClipboardPaste,
   Eraser,
   FileInput,
   FileText,
@@ -42,7 +43,10 @@ import {
   PlaceholderWarningBanner,
   formatPlaceholderWarningDetails,
 } from './PlaceholderWarningBanner';
-import type { ArmExtensionImportPayload } from '../utils/armExtensionImport';
+import {
+  parseArmClipboardText,
+  type ArmExtensionImportPayload,
+} from '../utils/armExtensionImport';
 
 interface ArmGrcViewProps {
   signature: string;
@@ -565,6 +569,45 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
     onNotify('info', 'Exemplo carregado', 'Dados fictícios preenchidos para teste rápido.');
   };
 
+  const handlePasteFromServiceNow = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const parsed = parseArmClipboardText(text);
+      if (!parsed) {
+        onNotify(
+          'warning',
+          'Nenhum dado do ServiceNow na área de transferência',
+          'No favorito BASIS ARM, marque "Copiar para PWA (não abre aba)" e envie novamente.'
+        );
+        return;
+      }
+      clearDraft(DRAFT_KEYS.ARM_GRC);
+      const nextRequestType = parsed.requestType ?? DEFAULT_ARM_STATE.requestType;
+      setForm({
+        ...DEFAULT_ARM_STATE,
+        ...parsed.fields,
+        requestType: nextRequestType,
+      });
+      setOutput('');
+      setLastActionLabel(undefined);
+      setLastActionMode(null);
+      setMissingFields([]);
+      const fieldCount = Object.keys(parsed.fields).length;
+      const ticketSuffix = parsed.fields.chamado ? ` (${parsed.fields.chamado})` : '';
+      onNotify(
+        'success',
+        `Dados colados do ServiceNow${ticketSuffix}`,
+        `${fieldCount} campo(s) preenchido(s) em "${nextRequestType}".`
+      );
+    } catch {
+      onNotify(
+        'error',
+        'Permissão de área de transferência negada',
+        'Permita a leitura da área de transferência no navegador para colar os dados.'
+      );
+    }
+  };
+
   return (
     <div className="space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:flex-1 xl:min-h-0">
       {/* Sub-header */}
@@ -582,7 +625,16 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => void handlePasteFromServiceNow()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] hover:bg-[#DBEAFE] dark:hover:bg-[#1F3252] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <ClipboardPaste className="w-3.5 h-3.5" />
+            <span>Colar do ServiceNow</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
