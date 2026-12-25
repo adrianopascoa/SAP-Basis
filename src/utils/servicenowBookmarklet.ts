@@ -14,18 +14,33 @@ export function buildServiceNowBookmarkletCode(appOrigin: string): string {
   // Self-contained script injected into ServiceNow (handles Shadow DOM + iframes)
   const source = `(function(){
 var HOST_ID='sap-basis-capture-host';
+var BM_VER='2';
 var STORAGE_KEY='sap_basis_bm_state_v1';
 var MAX_HIST=30;
 var APP_ORIGIN=${JSON.stringify(safeOrigin)};
-var LOGO_URL=APP_ORIGIN+'/basis-logo.png';
+var SHIELD_SVG='<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+  +'<path d="M12 1.8L3.5 5.2v6.4c0 5.1 3.6 9.1 8.5 10.6 4.9-1.5 8.5-5.5 8.5-10.6V5.2L12 1.8z" fill="#238aed"/>'
+  +'<path d="M9.1 10.2V8.4a2.9 2.9 0 0 1 5.8 0v1.8" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>'
+  +'<rect x="7.5" y="10" width="9" height="6.8" rx="1.6" fill="#fff"/>'
+  +'<circle cx="12" cy="12.9" r="1.15" fill="#238aed"/>'
+  +'<path d="M12 13.8v1.5" stroke="#238aed" stroke-width="1.35" stroke-linecap="round"/>'
+  +'<path d="M4 11.9h3.5M16.5 11.9h3.5M4.7 14.1h2.8M16.5 14.1h2.8" stroke="#fff" stroke-width="1.1" stroke-linecap="butt"/>'
+  +'</svg>';
 
 var existing=document.getElementById(HOST_ID);
 if(existing){
-  var wasHidden=existing.dataset.minimized==='1';
-  existing.dataset.minimized=wasHidden?'0':'1';
-  var panelRef=existing.shadowRoot&&existing.shadowRoot.querySelector('.panel');
-  if(panelRef) panelRef.classList.toggle('hidden',!wasHidden);
-  return;
+  if(existing.dataset.ver===BM_VER){
+    var wasHidden=existing.dataset.minimized==='1';
+    existing.dataset.minimized=wasHidden?'0':'1';
+    var panelRef=existing.shadowRoot&&existing.shadowRoot.querySelector('.panel');
+    if(panelRef) panelRef.classList.toggle('hidden',!wasHidden);
+    return;
+  }
+  if(typeof window.__sapBasisBmCleanup==='function'){
+    try{window.__sapBasisBmCleanup();}catch(e){}
+  } else {
+    existing.remove();
+  }
 }
 
 var GROUPS=[
@@ -159,6 +174,7 @@ var pickerEl=null;
 
 var host=document.createElement('div');
 host.id=HOST_ID;
+host.dataset.ver=BM_VER;
 host.dataset.minimized='0';
 host.style.cssText='position:fixed;bottom:16px;right:16px;z-index:2147483647;';
 var shadow=host.attachShadow({mode:'open'});
@@ -167,8 +183,10 @@ var css=[
   '*{box-sizing:border-box;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;}',
   '.hidden{display:none!important;}',
   '.fab{position:fixed;bottom:16px;right:16px;background:#003865;color:#fff;border:1px solid #60a5fa;border-radius:999px;padding:6px 12px 6px 8px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,20,45,.35);display:flex;align-items:center;gap:7px;}',
-  '.logo{width:20px;height:20px;object-fit:contain;border-radius:4px;background:#fff;padding:1px;}',
-  '.logo-h{width:24px;height:24px;object-fit:contain;border-radius:5px;background:#fff;padding:2px;flex-shrink:0;}',
+  '.logo{width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}',
+  '.logo svg{width:100%;height:100%;display:block;}',
+  '.logo-h{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:#fff;padding:2px;flex-shrink:0;}',
+  '.logo-h svg{width:100%;height:100%;display:block;}',
   '.dot{width:8px;height:8px;border-radius:999px;background:#22c55e;flex-shrink:0;}',
   '.dot.off{background:#94a3b8;}',
   '.panel{position:fixed;bottom:56px;right:16px;width:360px;max-height:78vh;display:flex;flex-direction:column;background:#f4f6f9;color:#1e293b;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 20px 45px rgba(15,23,42,.35);overflow:hidden;}',
@@ -218,20 +236,24 @@ var css=[
   '.pk-b:hover{background:#eff6ff;border-color:#bfdbfe;color:#003865;}',
   '.pk-plus{background:#eff6ff;border:1px solid #bfdbfe;color:#0f62fe;border-radius:5px;padding:4px 7px;font-weight:700;font-size:11px;cursor:pointer;}',
   '.saved{font-size:9.5px;font-weight:700;color:#15803d;background:#dcfce7;padding:1px 5px;border-radius:999px;}',
-  '.modal-bg{position:absolute;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:10px;}',
-  '.modal{background:#fff;width:100%;border-radius:10px;border:1px solid #cbd5e1;padding:11px;max-height:100%;overflow-y:auto;}',
-  '.seg{display:flex;background:#e2e8f0;padding:3px;border-radius:8px;gap:3px;margin:7px 0 8px;}',
+  '.modal-bg{position:absolute;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:8px;}',
+  '.modal{display:flex;flex-direction:column;background:#fff;width:100%;border-radius:10px;border:1px solid #cbd5e1;padding:10px;max-height:100%;overflow:hidden;}',
+  '.seg{display:flex;flex-shrink:0;background:#e2e8f0;padding:3px;border-radius:8px;gap:3px;margin:5px 0 7px;}',
   '.seg-b{flex:1;border:none;border-radius:6px;padding:5px 8px;font-size:11.5px;font-weight:700;color:#475569;background:transparent;cursor:pointer;}',
   '.seg-b.active{background:#fff;color:#003865;box-shadow:0 1px 2px rgba(0,0,0,.1);}',
-  '.t-btn{width:100%;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:7px 9px;margin-bottom:5px;font-size:12px;font-weight:700;color:#003865;cursor:pointer;}',
+  '.m-types{display:grid;grid-template-columns:1fr 1fr;gap:5px;flex:1;min-height:0;overflow-y:auto;}',
+  '.t-btn{width:100%;text-align:left;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:6px 8px;margin:0;font-size:11px;line-height:1.25;font-weight:700;color:#003865;cursor:pointer;display:flex;align-items:center;}',
   '.t-btn:hover{background:#eff6ff;border-color:#0f62fe;}',
+  '.m-opts{flex-shrink:0;background:#fff;border-top:1px solid #e2e8f0;margin-top:7px;padding-top:6px;display:flex;flex-direction:column;gap:4px;}',
+  '.m-opt{display:flex;gap:6px;align-items:center;font-size:11px;cursor:pointer;line-height:1.2;}',
+  '.m-opt input{margin:0;flex-shrink:0;}',
   '.toast{position:fixed;bottom:60px;left:16px;background:#003865;color:#fff;border:1px solid #0f62fe;border-radius:9px;padding:8px 12px;font-size:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:2147483647;}'
 ].join('');
 
 shadow.innerHTML='<style>'+css+'</style>'
-  +'<button class="fab" type="button"><img class="logo" src="'+LOGO_URL+'" alt="BASIS"/><span class="dot"></span><span class="fab-txt">Basis Capture</span></button>'
+  +'<button class="fab" type="button"><span class="logo">'+SHIELD_SVG+'</span><span class="dot"></span><span class="fab-txt">Basis Capture</span></button>'
   +'<div class="panel">'
-    +'<div class="hdr"><div class="hdr-l"><img class="logo-h" src="'+LOGO_URL+'" alt="BASIS"/><div><div class="hdr-title">Basis Capture</div><div class="hdr-sub">ServiceNow → ARM / BRM</div></div></div>'
+    +'<div class="hdr"><div class="hdr-l"><span class="logo-h">'+SHIELD_SVG+'</span><div><div class="hdr-title">Basis Capture</div><div class="hdr-sub">ServiceNow → ARM / BRM</div></div></div>'
     +'<div class="hdr-btns"><button class="ib min-btn" type="button" title="Minimizar">—</button><button class="ib close-all" type="button" title="Fechar">×</button></div></div>'
     +'<div class="bar"><span>Seleção de texto:</span><button class="cap-btn" type="button">Captura ativa</button></div>'
     +'<div class="tabs"><button class="tab t-fields active" type="button">Campos (0)</button><button class="tab t-hist" type="button">Histórico (0)</button></div>'
@@ -239,11 +261,13 @@ shadow.innerHTML='<style>'+css+'</style>'
     +'<div class="body p-hist hidden"></div>'
     +'<div class="ftr f-fields"><button class="btn-s clr-btn" type="button">Limpar</button><button class="btn-p send-btn" type="button" disabled>Enviar (ARM / BRM)</button></div>'
     +'<div class="modal-bg hidden"><div class="modal">'
-      +'<div class="item-h"><span class="lbl" style="font-size:13px">Escolha o destino e tipo</span><button class="x m-close" type="button">×</button></div>'
+      +'<div class="item-h" style="flex-shrink:0;margin-bottom:2px"><span class="lbl" style="font-size:13px">Escolha o destino e tipo</span><button class="x m-close" type="button">×</button></div>'
       +'<div class="seg"><button class="seg-b seg-arm active" type="button">ARM</button><button class="seg-b seg-brm" type="button">BRM</button></div>'
       +'<div class="m-types"></div>'
-      +'<label style="display:flex;gap:6px;align-items:center;font-size:11px;color:#003865;font-weight:600;margin-top:6px;cursor:pointer"><input type="checkbox" class="pwa-copy-mode"/><span>Copiar para PWA (não abre aba)</span></label>'
-      +'<label style="display:flex;gap:6px;align-items:center;font-size:11px;color:#475569;margin-top:4px;cursor:pointer"><input type="checkbox" class="clr-after" checked/><span>Limpar campos após enviar</span></label>'
+      +'<div class="m-opts">'
+        +'<label class="m-opt" style="color:#003865;font-weight:600"><input type="checkbox" class="pwa-copy-mode"/><span>Copiar para PWA (não abre aba)</span></label>'
+        +'<label class="m-opt" style="color:#475569"><input type="checkbox" class="clr-after" checked/><span>Limpar campos após enviar</span></label>'
+      +'</div>'
     +'</div></div>'
   +'</div>'
   +'<div class="toast hidden"></div>';
@@ -551,11 +575,17 @@ function bindWin(win){
   }catch(e){}
 }
 
+function cleanupAll(){
+  closePicker();
+  if(pollId) clearInterval(pollId);
+  if(mo) mo.disconnect();
+  host.remove();
+}
 segArm.onclick=function(){sendTarget='ARM';renderSendTypes();};
 segBrm.onclick=function(){sendTarget='BRM';renderSendTypes();};
 fab.onclick=function(){var h=panel.classList.toggle('hidden');host.dataset.minimized=h?'1':'0';};
 shadow.querySelector('.min-btn').onclick=function(){panel.classList.add('hidden');host.dataset.minimized='1';};
-shadow.querySelector('.close-all').onclick=function(){closePicker();if(pollId)clearInterval(pollId);host.remove();};
+shadow.querySelector('.close-all').onclick=cleanupAll;
 capBtn.onclick=function(){setCapture(!captureOn);};
 tFields.onclick=function(){switchTab('fields');};
 tHist.onclick=function(){switchTab('history');};
@@ -569,6 +599,7 @@ bindWin(window);
 var pollId=setInterval(function(){bindWin(window);},1500);
 var mo=new MutationObserver(function(){bindWin(window);});
 mo.observe(document.documentElement,{childList:true,subtree:true});
+window.__sapBasisBmCleanup=cleanupAll;
 document.documentElement.appendChild(host);
 })();`;
 
