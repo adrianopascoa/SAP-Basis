@@ -1133,7 +1133,7 @@ export default function App() {
                     setIsProfileMenuOpen(false);
                     setIsAppMenuOpen((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full border text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
+                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full border text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#111927] active:scale-[0.98] !opacity-100 ${
                     isAppMenuOpen
                       ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#003865] shadow-[0_6px_16px_-4px_rgba(15,98,254,0.18)] dark:bg-[#162945] dark:border-[#3B82F6] dark:text-white dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.35)]'
                       : 'bg-white border-[#E0E4EC] text-[#003865] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:bg-[#1C273A] dark:border-[#2E3F5B] dark:text-[#F1F5F9] dark:shadow-none hover:bg-[#F8FAFC] hover:border-[#CBD5E1] dark:hover:bg-[#233046] dark:hover:border-[#3B4F70]'
