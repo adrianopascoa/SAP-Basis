@@ -1133,27 +1133,27 @@ export default function App() {
                     setIsProfileMenuOpen(false);
                     setIsAppMenuOpen((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full text-white text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
+                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full border text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
                     isAppMenuOpen
-                      ? 'bg-[#004A85] dark:bg-[#1D6FFF] shadow-[0_10px_24px_-6px_rgba(0,56,101,0.55)] dark:shadow-[0_10px_24px_-6px_rgba(15,98,254,0.55)]'
-                      : 'bg-[#003865] hover:bg-[#004A85] dark:bg-[#0F62FE] dark:hover:bg-[#1D6FFF] shadow-[0_6px_16px_-4px_rgba(0,56,101,0.45)] dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.45)]'
+                      ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#003865] shadow-[0_6px_16px_-4px_rgba(15,98,254,0.18)] dark:bg-[#162945] dark:border-[#3B82F6] dark:text-white dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.35)]'
+                      : 'bg-white border-[#E0E4EC] text-[#003865] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:bg-[#1C273A] dark:border-[#2E3F5B] dark:text-[#F1F5F9] dark:shadow-none hover:bg-[#F8FAFC] hover:border-[#CBD5E1] dark:hover:bg-[#233046] dark:hover:border-[#3B4F70]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 shrink-0">
                     <LayoutGrid
-                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ease-out ${
+                      className={`w-4 h-4 text-[#0F62FE] dark:text-[#60A5FA] shrink-0 transition-transform duration-200 ease-out ${
                         isAppMenuOpen ? 'scale-110' : ''
                       }`}
                       aria-hidden="true"
                     />
                     <span>Menu</span>
                   </span>
-                  <span className="hidden sm:block w-px h-3.5 bg-white/30 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-white/15 text-[12px] font-semibold text-white/95 leading-none whitespace-nowrap">
+                  <span className="hidden sm:block w-px h-3.5 bg-[#CBD5E1] dark:bg-[#2E3F5B] shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] text-[#0F62FE] dark:bg-[#0F172A]/70 dark:text-[#7CC4FF] dark:border-[#2E3F5B] text-[12px] font-semibold leading-none whitespace-nowrap">
                     {activeModuleLabel}
                   </span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 text-white/85 shrink-0 transition-transform duration-200 ease-out ${
+                    className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-300 shrink-0 transition-transform duration-200 ease-out ${
                       isAppMenuOpen ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
