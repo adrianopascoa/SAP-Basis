@@ -2,16 +2,21 @@ import { ComponentType, Suspense, lazy, useCallback, useEffect, useRef, useState
 import {
   Briefcase,
   ChevronDown,
+  Clock,
+  File,
+  FileMinus,
   FileSearch,
   FileText,
   History,
   Layers,
+  LayoutGrid,
   Link2,
   LogOut,
   Mail,
   NotebookPen,
   Puzzle,
   Search,
+  Shield,
   ShieldCheck,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
@@ -243,6 +248,7 @@ export default function App() {
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
   const [installGuideMode, setInstallGuideMode] = useState<PWAInstallGuideMode | null>(null);
+  const [isAppMenuOpen, setIsAppMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [hasVisitedHub, setHasVisitedHub] = useState<boolean>(() => route === 'hub');
@@ -253,6 +259,8 @@ export default function App() {
     () => route === 'monitoramento-grc'
   );
   const { theme, toggleTheme } = useTheme();
+  const appMenuRef = useRef<HTMLElement>(null);
+  const appMenuCloseTimerRef = useRef<number | null>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const historyRef = useRef<LogHistoryEntry[]>(history);
   historyRef.current = history;
@@ -292,6 +300,53 @@ export default function App() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isProfileMenuOpen]);
+
+  const clearAppMenuCloseTimer = useCallback(() => {
+    if (appMenuCloseTimerRef.current !== null) {
+      window.clearTimeout(appMenuCloseTimerRef.current);
+      appMenuCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const openAppMenu = useCallback(() => {
+    clearAppMenuCloseTimer();
+    setIsProfileMenuOpen(false);
+    setIsAppMenuOpen(true);
+  }, [clearAppMenuCloseTimer]);
+
+  const scheduleCloseAppMenu = useCallback(() => {
+    clearAppMenuCloseTimer();
+    appMenuCloseTimerRef.current = window.setTimeout(() => {
+      setIsAppMenuOpen(false);
+      appMenuCloseTimerRef.current = null;
+    }, 160);
+  }, [clearAppMenuCloseTimer]);
+
+  useEffect(() => {
+    return () => clearAppMenuCloseTimer();
+  }, [clearAppMenuCloseTimer]);
+
+  useEffect(() => {
+    if (!isAppMenuOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      if (appMenuRef.current && !appMenuRef.current.contains(event.target as Node)) {
+        clearAppMenuCloseTimer();
+        setIsAppMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        clearAppMenuCloseTimer();
+        setIsAppMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAppMenuOpen, clearAppMenuCloseTimer]);
 
   useEffect(() => {
     let isMounted = true;
@@ -1050,81 +1105,126 @@ export default function App() {
             />
           </button>
 
-          {/* Zone 2: Segmented pill navigation with icons */}
-          <nav
-            aria-label="Navegação principal"
-            className="hidden xl:flex items-center gap-0.5 lg:gap-1 p-1 rounded-full bg-[#F1F5F9] dark:bg-[#1C273A] border border-slate-200/90 dark:border-[#233046] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] overflow-x-auto max-w-full"
-          >
-            {[
-              { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen, prefetch: false },
+          {/* Zone 2: Compact Menu pill with hover-activated 4x2 grid popover */}
+          {(() => {
+            const navModules = [
+              { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: File, prefetch: false },
               { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers, prefetch: true },
-              {
-                id: 'brm-manutencao' as AppRoute,
-                label: 'BRM',
-                active: isBrmActive,
-                Icon: Briefcase,
-                prefetch: true,
-              },
-              {
-                id: 'logs-gerais' as AppRoute,
-                label: 'Logs Gerais',
-                active: route === 'logs-gerais',
-                Icon: FileText,
-                prefetch: true,
-              },
-              {
-                id: 'extrator-su53' as AppRoute,
-                label: 'Extrator SU53',
-                active: route === 'extrator-su53',
-                Icon: FileSearch,
-                prefetch: true,
-              },
-              {
-                id: 'monitoramento-grc' as AppRoute,
-                label: 'Monitoramento',
-                active: route === 'monitoramento-grc',
-                Icon: ShieldCheck,
-                prefetch: true,
-              },
-              {
-                id: 'links' as AppRoute,
-                label: 'Links',
-                active: route === 'links',
-                Icon: Link2,
-                prefetch: true,
-              },
-              {
-                id: 'historico' as AppRoute,
-                label: 'Histórico',
-                active: route === 'historico',
-                Icon: History,
-                prefetch: true,
-              },
-            ].map(({ id, label, active, Icon, prefetch }) => (
-              <button
-                key={id}
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => setRoute(id)}
-                onMouseEnter={prefetch ? () => prefetchRoute(id) : undefined}
-                onFocus={prefetch ? () => prefetchRoute(id) : undefined}
-                aria-current={active ? 'page' : undefined}
-                className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 text-xs lg:text-[13px] rounded-full whitespace-nowrap shrink-0 transition-all ${
-                  active
-                    ? 'bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] font-semibold shadow-[0_2px_8px_-2px_rgba(15,23,42,0.14)] !opacity-100'
-                    : 'font-medium text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-white/70 dark:hover:bg-[#233046]/80'
-                }`}
+              { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive, Icon: Briefcase, prefetch: true },
+              { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais', Icon: FileMinus, prefetch: true },
+              { id: 'extrator-su53' as AppRoute, label: 'Extrator SU53', active: route === 'extrator-su53', Icon: Search, prefetch: true },
+              { id: 'monitoramento-grc' as AppRoute, label: 'Monitoramento', active: route === 'monitoramento-grc', Icon: Shield, prefetch: true },
+              { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2, prefetch: true },
+              { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: Clock, prefetch: true },
+            ];
+            const activeModuleLabel = navModules.find((item) => item.active)?.label ?? 'BasisNote';
+
+            return (
+              <nav
+                ref={appMenuRef}
+                aria-label="Navegação principal"
+                onMouseEnter={openAppMenu}
+                onMouseLeave={scheduleCloseAppMenu}
+                className="hidden xl:flex relative items-center justify-center"
               >
-                <Icon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    active ? 'text-[#0F62FE] dark:text-[#60A5FA]' : 'text-slate-500 dark:text-slate-400'
+                <button
+                  type="button"
+                  data-list-row-btn="true"
+                  aria-haspopup="menu"
+                  aria-expanded={isAppMenuOpen}
+                  aria-controls="header-app-menu-panel"
+                  onClick={() => {
+                    clearAppMenuCloseTimer();
+                    setIsProfileMenuOpen(false);
+                    setIsAppMenuOpen((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-2.5 pl-4 pr-3.5 py-2 rounded-full text-white text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
+                    isAppMenuOpen
+                      ? 'bg-[#004A85] dark:bg-[#1D6FFF] shadow-[0_10px_24px_-6px_rgba(0,56,101,0.55)] dark:shadow-[0_10px_24px_-6px_rgba(15,98,254,0.55)]'
+                      : 'bg-[#003865] hover:bg-[#004A85] dark:bg-[#0F62FE] dark:hover:bg-[#1D6FFF] shadow-[0_6px_16px_-4px_rgba(0,56,101,0.45)] dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.45)]'
                   }`}
-                  aria-hidden="true"
-                />
-                <span>{label}</span>
-              </button>
-            ))}
+                >
+                  <span className="inline-flex items-center gap-2 shrink-0">
+                    <LayoutGrid
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ease-out ${
+                        isAppMenuOpen ? 'scale-110' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Menu</span>
+                  </span>
+                  <span className="w-px h-3.5 bg-white/30 shrink-0" aria-hidden="true" />
+                  <span className="px-2 py-0.5 rounded-full bg-white/15 text-[12px] font-semibold text-white/95 leading-none whitespace-nowrap">
+                    {activeModuleLabel}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-white/85 shrink-0 transition-transform duration-200 ease-out ${
+                      isAppMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div
+                  id="header-app-menu-panel"
+                  role="menu"
+                  aria-label="Menu de módulos"
+                  aria-hidden={!isAppMenuOpen}
+                  className={`absolute left-1/2 -translate-x-1/2 top-full pt-3 z-50 transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] origin-top ${
+                    isAppMenuOpen
+                      ? 'opacity-100 translate-y-0 scale-100 visible pointer-events-auto'
+                      : 'opacity-0 -translate-y-2 scale-[0.97] invisible pointer-events-none'
+                  }`}
+                >
+                  <div className="w-[min(calc(100vw-2rem),560px)] rounded-2xl bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#2E3F5B] ring-1 ring-slate-900/5 dark:ring-white/5 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.30),0_8px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.75),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-4">
+                    <div className="grid grid-cols-4 gap-3">
+                      {navModules.map(({ id, label, active, Icon, prefetch }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitem"
+                          tabIndex={isAppMenuOpen ? 0 : -1}
+                          data-list-row-btn="true"
+                          onClick={() => {
+                            clearAppMenuCloseTimer();
+                            setRoute(id);
+                            setIsAppMenuOpen(false);
+                          }}
+                          onMouseEnter={prefetch ? () => prefetchRoute(id) : undefined}
+                          onFocus={prefetch ? () => prefetchRoute(id) : undefined}
+                          aria-current={active ? 'page' : undefined}
+                          className={`group flex flex-col items-center justify-center gap-2.5 px-2.5 py-4 rounded-xl border transition-all duration-150 cursor-pointer !opacity-100 ${
+                            active
+                              ? 'bg-[#EFF6FF] dark:bg-[#162945] border-[#60A5FA] dark:border-[#3B82F6] shadow-[0_2px_8px_-2px_rgba(15,98,254,0.18)]'
+                              : 'bg-[#F8FAFC] dark:bg-[#161F30] border-[#E2E8F0] dark:border-[#233046] hover:bg-[#EFF6FF]/70 dark:hover:bg-[#1C2A42] hover:border-[#93C5FD] dark:hover:border-[#3B82F6]'
+                          }`}
+                        >
+                      <span
+                        className={`w-10 h-10 rounded-xl inline-flex items-center justify-center transition-colors duration-150 ${
+                          active
+                            ? 'bg-[#0F62FE] text-white shadow-[0_6px_14px_-4px_rgba(15,98,254,0.55)]'
+                            : 'bg-white dark:bg-[#0F172A] text-[#334155] dark:text-slate-200 shadow-[0_2px_6px_-1px_rgba(15,23,42,0.08)] dark:shadow-none group-hover:text-[#0F62FE] dark:group-hover:text-[#60A5FA]'
+                        }`}
+                      >
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span
+                        className={`text-[13px] font-bold leading-tight text-center whitespace-nowrap ${
+                          active
+                            ? 'text-[#0F62FE] dark:text-[#60A5FA]'
+                            : 'text-[#1E293B] dark:text-slate-100'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </nav>
+            );
+          })()}
 
           {/* Zone 3: Actions (Quick Search + Reminders + Instalar App + Profile Dropdown) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
