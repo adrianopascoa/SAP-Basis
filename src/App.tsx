@@ -5,19 +5,14 @@ import {
   Clock,
   File,
   FileMinus,
-  FileSearch,
-  FileText,
-  History,
   Layers,
   LayoutGrid,
   Link2,
   LogOut,
   Mail,
-  NotebookPen,
   Puzzle,
   Search,
   Shield,
-  ShieldCheck,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
@@ -1088,7 +1083,7 @@ export default function App() {
         />
       )}
       {/* Top Bar Contract: 1 row, 3 zones with segmented pill nav & profile menu */}
-      <header className="shrink-0 md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
+      <header className="shrink-0 md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-4 lg:gap-6">
           {/* Zone 1: Brand logo (kept untouched on the left) */}
           <button
@@ -1125,7 +1120,7 @@ export default function App() {
                 aria-label="Navegação principal"
                 onMouseEnter={openAppMenu}
                 onMouseLeave={scheduleCloseAppMenu}
-                className="hidden xl:flex relative items-center justify-center"
+                className="flex relative items-center justify-center"
               >
                 <button
                   type="button"
@@ -1138,7 +1133,7 @@ export default function App() {
                     setIsProfileMenuOpen(false);
                     setIsAppMenuOpen((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2.5 pl-4 pr-3.5 py-2 rounded-full text-white text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
+                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full text-white text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 active:scale-[0.98] !opacity-100 ${
                     isAppMenuOpen
                       ? 'bg-[#004A85] dark:bg-[#1D6FFF] shadow-[0_10px_24px_-6px_rgba(0,56,101,0.55)] dark:shadow-[0_10px_24px_-6px_rgba(15,98,254,0.55)]'
                       : 'bg-[#003865] hover:bg-[#004A85] dark:bg-[#0F62FE] dark:hover:bg-[#1D6FFF] shadow-[0_6px_16px_-4px_rgba(0,56,101,0.45)] dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.45)]'
@@ -1153,8 +1148,8 @@ export default function App() {
                     />
                     <span>Menu</span>
                   </span>
-                  <span className="w-px h-3.5 bg-white/30 shrink-0" aria-hidden="true" />
-                  <span className="px-2 py-0.5 rounded-full bg-white/15 text-[12px] font-semibold text-white/95 leading-none whitespace-nowrap">
+                  <span className="hidden sm:block w-px h-3.5 bg-white/30 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-white/15 text-[12px] font-semibold text-white/95 leading-none whitespace-nowrap">
                     {activeModuleLabel}
                   </span>
                   <ChevronDown
@@ -1170,14 +1165,14 @@ export default function App() {
                   role="menu"
                   aria-label="Menu de módulos"
                   aria-hidden={!isAppMenuOpen}
-                  className={`absolute left-1/2 -translate-x-1/2 top-full pt-3 z-50 transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] origin-top ${
+                  className={`fixed left-1/2 -translate-x-1/2 top-16 pt-2 sm:absolute sm:top-full sm:pt-3 z-50 transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] origin-top ${
                     isAppMenuOpen
                       ? 'opacity-100 translate-y-0 scale-100 visible pointer-events-auto'
                       : 'opacity-0 -translate-y-2 scale-[0.97] invisible pointer-events-none'
                   }`}
                 >
-                  <div className="w-[min(calc(100vw-2rem),560px)] rounded-2xl bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#2E3F5B] ring-1 ring-slate-900/5 dark:ring-white/5 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.30),0_8px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.75),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-4">
-                    <div className="grid grid-cols-4 gap-3">
+                  <div className="w-[min(calc(100vw-1.5rem),560px)] rounded-2xl bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#2E3F5B] ring-1 ring-slate-900/5 dark:ring-white/5 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.30),0_8px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.75),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3 sm:p-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                       {navModules.map(({ id, label, active, Icon, prefetch }) => (
                         <button
                           key={id}
@@ -1280,13 +1275,13 @@ export default function App() {
                 <div
                   role="menu"
                   aria-label="Menu do usuário"
-                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#CBD5E1] bg-white dark:bg-[#111927] shadow-xl py-1.5 z-50"
+                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#CBD5E1] dark:border-[#2E3F5B] bg-white dark:bg-[#111927] shadow-xl py-1.5 z-50"
                 >
-                  <div className="px-3.5 py-2 border-b border-[#E0E4EC]">
+                  <div className="px-3.5 py-2 border-b border-[#E0E4EC] dark:border-[#233046]">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                       Conta conectada
                     </p>
-                    <p className="text-xs font-medium text-[#1E293B] truncate mt-0.5">
+                    <p className="text-xs font-medium text-[#1E293B] dark:text-slate-100 truncate mt-0.5">
                       {session?.user?.email || 'Sessão ativa'}
                     </p>
                   </div>
@@ -1300,9 +1295,9 @@ export default function App() {
                         setIsProfileMenuOpen(false);
                         setIsSignatureModalOpen(true);
                       }}
-                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
                     >
-                      <Mail className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
+                      <Mail className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       <span>Assinatura E-mail</span>
                     </button>
 
@@ -1314,9 +1309,9 @@ export default function App() {
                         setIsProfileMenuOpen(false);
                         setIsExtensionModalOpen(true);
                       }}
-                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
                     >
-                      <Puzzle className="w-3.5 h-3.5 text-[#0F62FE] shrink-0" aria-hidden="true" />
+                      <Puzzle className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       <span>Basis Capture</span>
                     </button>
 
@@ -1330,13 +1325,13 @@ export default function App() {
                     />
 
                     <div className="px-3.5 py-2 flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#1E293B]">
+                      <span className="text-xs font-medium text-[#1E293B] dark:text-slate-100">
                         {theme === 'dark' ? 'Modo escuro' : 'Modo claro'}
                       </span>
                       <ThemeToggle theme={theme} onToggle={toggleTheme} />
                     </div>
 
-                    <div className="mt-1 pt-1 border-t border-[#E0E4EC]">
+                    <div className="mt-1 pt-1 border-t border-[#E0E4EC] dark:border-[#233046]">
                       <button
                         type="button"
                         role="menuitem"
@@ -1357,49 +1352,6 @@ export default function App() {
             </div>
           </div>
         </div>
-
-        {/* Mobile & tablet navigation strip */}
-        <nav
-          aria-label="Navegação móvel e tablet"
-          className="flex xl:hidden items-center lg:justify-center gap-1.5 px-3 sm:px-4 py-2 border-t border-[#E0E4EC] dark:border-[#233046] overflow-x-auto bg-[#F8FAFC] dark:bg-[#0D1524]"
-        >
-          {[
-            { id: 'hub' as AppRoute, label: 'BasisNote', active: route === 'hub', Icon: NotebookPen },
-            { id: 'arm-grc' as AppRoute, label: 'ARM', active: isArmActive, Icon: Layers },
-            { id: 'brm-manutencao' as AppRoute, label: 'BRM', active: isBrmActive, Icon: Briefcase },
-            { id: 'logs-gerais' as AppRoute, label: 'Logs Gerais', active: route === 'logs-gerais', Icon: FileText },
-            {
-              id: 'extrator-su53' as AppRoute,
-              label: 'Extrator SU53',
-              active: route === 'extrator-su53',
-              Icon: FileSearch,
-            },
-            {
-              id: 'monitoramento-grc' as AppRoute,
-              label: 'Monitoramento',
-              active: route === 'monitoramento-grc',
-              Icon: ShieldCheck,
-            },
-            { id: 'links' as AppRoute, label: 'Links', active: route === 'links', Icon: Link2 },
-            { id: 'historico' as AppRoute, label: 'Histórico', active: route === 'historico', Icon: History },
-          ].map(({ id, label, active, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              data-list-row-btn="true"
-              onClick={() => setRoute(id)}
-              aria-current={active ? 'page' : undefined}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-full whitespace-nowrap shrink-0 transition-colors ${
-                active
-                  ? 'bg-[#0F62FE] text-white shadow-xs !opacity-100'
-                  : 'bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 border border-[#E0E4EC] dark:border-[#233046] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] hover:text-[#003865] dark:hover:text-white'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
       </header>
 
       {/* Main Content */}
