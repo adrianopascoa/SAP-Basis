@@ -1,14 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark' | 'black';
 
 export const THEME_STORAGE_KEY = 'sap_basis_theme_v1';
+
+export function isDarkTheme(theme: ThemeMode): boolean {
+  return theme === 'dark' || theme === 'black';
+}
+
+export function getThemeLabel(theme: ThemeMode): string {
+  if (theme === 'black') return 'Modo Dark';
+  if (theme === 'dark') return 'Modo Navy';
+  return 'Modo Light';
+}
+
+export function getNextThemeMode(theme: ThemeMode): ThemeMode {
+  if (theme === 'light') return 'dark';
+  if (theme === 'dark') return 'black';
+  return 'light';
+}
 
 export function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
+    if (saved === 'light' || saved === 'dark' || saved === 'black') {
       return saved;
     }
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -23,13 +39,19 @@ export function getInitialTheme(): ThemeMode {
 export function applyTheme(theme: ThemeMode): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.classList.toggle('dark', theme === 'dark');
+  const dark = isDarkTheme(theme);
+
+  root.classList.toggle('dark', dark);
+  root.classList.toggle('theme-black', theme === 'black');
   root.dataset.theme = theme;
-  root.style.colorScheme = theme;
+  root.style.colorScheme = dark ? 'dark' : 'light';
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', theme === 'dark' ? '#0F172A' : '#003865');
+    metaTheme.setAttribute(
+      'content',
+      theme === 'black' ? '#000000' : theme === 'dark' ? '#0F172A' : '#003865'
+    );
   }
 }
 
@@ -46,12 +68,13 @@ export function useTheme() {
   }, [theme]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setTheme((prev) => getNextThemeMode(prev));
   }, []);
 
   return {
     theme,
-    isDark: theme === 'dark',
+    isDark: isDarkTheme(theme),
+    isBlack: theme === 'black',
     setTheme,
     toggleTheme,
   };

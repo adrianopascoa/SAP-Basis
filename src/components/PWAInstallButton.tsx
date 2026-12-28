@@ -109,11 +109,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const buttonClassName =
     variant === 'menuItem'
-      ? 'w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] hover:bg-[#EFF5FF] hover:text-[#003865] inline-flex items-center gap-2.5 transition-colors cursor-pointer !opacity-100'
+      ? 'w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors cursor-pointer !opacity-100'
       : 'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] bg-[#EFF5FF] hover:bg-[#DCE9FF] border border-[#BFDBFE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
   const iconClassName =
-    variant === 'menuItem' ? 'w-3.5 h-3.5 text-[#0F62FE] shrink-0' : 'w-3.5 h-3.5 text-[#0F62FE]';
+    variant === 'menuItem'
+      ? 'w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0'
+      : 'w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]';
 
   const handleClick = () => {
     if (isInstallable) {

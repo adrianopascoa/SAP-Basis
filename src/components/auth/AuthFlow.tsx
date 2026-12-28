@@ -15,6 +15,7 @@ interface AuthFlowProps {
   onNotify?: (type: 'success' | 'info' | 'error', title: string, description?: string) => void;
   theme?: ThemeMode;
   onToggleTheme?: () => void;
+  onSelectTheme?: (theme: ThemeMode) => void;
 }
 
 export const AuthFlow: React.FC<AuthFlowProps> = ({
@@ -24,6 +25,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   onNotify,
   theme,
   onToggleTheme,
+  onSelectTheme,
 }) => {
   const [recoveryEmail, setRecoveryEmail] = useState<string>('');
 
@@ -81,7 +83,7 @@ export const AuthFlow: React.FC<AuthFlowProps> = ({
   };
 
   return (
-    <AuthLayout theme={theme} onToggleTheme={onToggleTheme}>
+    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} onSelectTheme={onSelectTheme}>
       <div key={currentRoute} className="w-full page-transition-enter">
         {currentRoute === 'login' && (
           <LoginView onNavigate={onNavigate} onLoginSuccess={handleLoginSuccess} />

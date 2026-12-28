@@ -64,7 +64,7 @@ import {
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { ExtensionInstallModal } from './components/ExtensionInstallModal';
 import { prefetchNotebookWorkspaceLocal } from './utils/notebookCloudSync';
-import { useTheme } from './hooks/useTheme';
+import { getThemeLabel, useTheme } from './hooks/useTheme';
 import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
 import {
   getLocalPreferencesUpdatedAt,
@@ -253,7 +253,7 @@ export default function App() {
   const [hasVisitedMonitoramento, setHasVisitedMonitoramento] = useState<boolean>(
     () => route === 'monitoramento-grc'
   );
-  const { theme, toggleTheme } = useTheme();
+  const { theme, isDark, setTheme, toggleTheme } = useTheme();
   const appMenuRef = useRef<HTMLElement>(null);
   const appMenuCloseTimerRef = useRef<number | null>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
@@ -1026,9 +1026,9 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 text-slate-500 text-sm">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-[#090E17] text-slate-500 dark:text-slate-400 text-sm">
         <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin mb-3" />
-        <span className="font-medium text-slate-600">Verificando sessão...</span>
+        <span className="font-medium text-slate-600 dark:text-slate-300">Verificando sessão...</span>
       </div>
     );
   }
@@ -1039,7 +1039,7 @@ export default function App() {
       <>
         <Suspense
           fallback={
-            <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] text-slate-500 text-sm">
+            <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] dark:bg-[#090E17] text-slate-500 dark:text-slate-400 text-sm">
               Carregando autenticação...
             </div>
           }
@@ -1051,6 +1051,7 @@ export default function App() {
             onNotify={notify}
             theme={theme}
             onToggleTheme={toggleTheme}
+            onSelectTheme={setTheme}
           />
         </Suspense>
         <ToastHost />
@@ -1326,9 +1327,13 @@ export default function App() {
 
                     <div className="px-3.5 py-2 flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-[#1E293B] dark:text-slate-100">
-                        {theme === 'dark' ? 'Modo escuro' : 'Modo claro'}
+                        {getThemeLabel(theme)}
                       </span>
-                      <ThemeToggle theme={theme} onToggle={toggleTheme} />
+                      <ThemeToggle
+                        theme={theme}
+                        onToggle={toggleTheme}
+                        onSelectTheme={setTheme}
+                      />
                     </div>
 
                     <div className="mt-1 pt-1 border-t border-[#E0E4EC] dark:border-[#233046]">
@@ -1374,7 +1379,7 @@ export default function App() {
         <RouteErrorBoundary resetKey={route}>
           <Suspense
             fallback={
-              <div className="bg-white border border-[#E0E4EC] rounded-lg p-10 text-center text-xs text-slate-500">
+              <div className="bg-white dark:bg-[#111927] border border-[#E0E4EC] dark:border-[#233046] rounded-lg p-10 text-center text-xs text-slate-500 dark:text-slate-400">
                 Carregando módulo...
               </div>
             }
@@ -1389,7 +1394,7 @@ export default function App() {
                 userId={session?.user?.id}
                 userEmail={session?.user?.email || undefined}
                 isActive={route === 'hub'}
-                isDark={theme === 'dark'}
+                isDark={isDark}
                 onNotify={notify}
                 pendingReminderNav={pendingReminderNav}
                 onConsumePendingReminderNav={() => setPendingReminderNav(null)}

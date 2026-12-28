@@ -8123,7 +8123,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           top: `${renderY}px`,
                           width: `${renderWidth}px`,
                           backgroundColor: isActiveOrInteracting
-                            ? activePageSurfaceBg ?? (isDarkResolved ? '#111927' : '#FFFFFF')
+                            ? activePageSurfaceBg ?? (isDarkResolved ? 'var(--surface-card)' : '#FFFFFF')
                             : undefined,
                         }}
                       >
