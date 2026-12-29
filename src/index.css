@@ -190,6 +190,51 @@
   animation: nbBackstageEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes modalBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menuPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-backdrop-enter {
+  animation: modalBackdropEnter 140ms ease-out both;
+}
+
+.modal-panel-enter {
+  animation: modalPanelEnter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center;
+}
+
+.menu-panel-enter {
+  animation: menuPanelEnter 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
 .route-progress-bar {
   position: fixed;
   top: 0;
@@ -221,7 +266,10 @@
   .page-transition-backward,
   .nb-ribbon-switch-forward,
   .nb-ribbon-switch-backward,
-  .nb-backstage-enter {
+  .nb-backstage-enter,
+  .modal-backdrop-enter,
+  .modal-panel-enter,
+  .menu-panel-enter {
     animation: pageFadeReduced 160ms ease-out both;
     will-change: opacity;
   }
@@ -264,7 +312,7 @@
   --ink-muted: #64748b;
 }
 
-/* Dark theme tokens (Modo escuro — Slate) */
+/* Dark theme tokens (Modo Navy — Slate / Deep Blue) */
 html.dark {
   color-scheme: dark;
   --surface-canvas: #090e17;
@@ -287,9 +335,12 @@ html.dark {
   --ink-muted: #94a3b8;
   --scrollbar-thumb: #334155;
   --scrollbar-thumb-hover: #475569;
+  --shadow-card: none;
+  --shadow-menu: 0 20px 44px -8px rgba(0, 0, 0, 0.72);
+  --shadow-modal: 0 24px 54px -12px rgba(0, 0, 0, 0.78);
 }
 
-/* Second dark theme tokens (Modo preto — Pure Black / Carbon) */
+/* Second dark theme tokens (Modo Dark — Pure Black / Carbon) */
 html.dark.theme-black {
   color-scheme: dark;
   --surface-canvas: #000000;
@@ -312,6 +363,35 @@ html.dark.theme-black {
   --ink-muted: #a3a3a3;
   --scrollbar-thumb: #2b2b2b;
   --scrollbar-thumb-hover: #404040;
+  --shadow-card: none;
+  --shadow-menu: 0 20px 44px -8px rgba(0, 0, 0, 0.88);
+  --shadow-modal: 0 24px 54px -12px rgba(0, 0, 0, 0.92);
+}
+
+/* Standardized elevation shadows across Modo Light, Modo Navy, and Modo Dark */
+@layer utilities {
+  .shadow-surface-card {
+    box-shadow: var(
+      --shadow-card,
+      0 4px 14px -2px rgba(15, 23, 42, 0.1),
+      0 2px 6px -1px rgba(0, 56, 101, 0.06)
+    );
+  }
+
+  .shadow-surface-menu {
+    box-shadow: var(
+      --shadow-menu,
+      0 14px 34px -6px rgba(15, 23, 42, 0.22),
+      0 4px 12px -2px rgba(15, 23, 42, 0.1)
+    );
+  }
+
+  .shadow-surface-modal {
+    box-shadow: var(
+      --shadow-modal,
+      0 24px 48px -12px rgba(15, 23, 42, 0.32)
+    );
+  }
 }
 
 html.dark body {

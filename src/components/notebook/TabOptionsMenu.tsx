@@ -109,7 +109,7 @@ export const TabOptionsMenu: React.FC<TabOptionsMenuProps> = ({
       role="menu"
       aria-label={`Opções da aba ${tab.name}`}
       style={{ top: `${top}px`, left: `${left}px`, width: `${menuWidth}px` }}
-      className="fixed z-[9999] bg-white dark:bg-[#1E2530] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl py-1.5 text-xs select-none"
+      className="fixed z-[9999] bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl py-1.5 text-xs select-none"
     >
       <button
         type="button"
@@ -303,7 +303,7 @@ export const TabOptionsMenu: React.FC<TabOptionsMenuProps> = ({
           <div
             role="menu"
             aria-label="Cores da seção"
-            className="sm:absolute sm:left-full sm:top-[-6px] sm:ml-1 w-52 bg-white dark:bg-[#1E2530] border border-[#CBD5E1] dark:border-[#233046] rounded-md shadow-2xl py-1 z-[10000] max-h-[440px] overflow-y-auto"
+            className="sm:absolute sm:left-full sm:top-[-6px] sm:ml-1 w-52 bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#233046] rounded-md shadow-2xl py-1 z-[10000] max-h-[440px] overflow-y-auto"
             style={{
               ...(typeof window !== 'undefined' && left + menuWidth + 210 > window.innerWidth
                 ? { left: 'auto', right: '100%', marginRight: '4px', marginLeft: 0 }

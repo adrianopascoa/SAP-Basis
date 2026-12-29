@@ -63,26 +63,28 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
 
   const icon =
     toast.type === 'success' ? (
-      <CheckCircle2 className="w-4 h-4 text-[#198038] shrink-0 mt-0.5" />
+      <CheckCircle2 className="w-4 h-4 text-[#198038] dark:text-emerald-400 shrink-0 mt-0.5" />
     ) : toast.type === 'error' ? (
-      <AlertCircle className="w-4 h-4 text-[#DA1E28] shrink-0 mt-0.5" />
+      <AlertCircle className="w-4 h-4 text-[#DA1E28] dark:text-rose-400 shrink-0 mt-0.5" />
     ) : toast.type === 'warning' ? (
-      <AlertCircle className="w-4 h-4 text-[#B28600] shrink-0 mt-0.5" />
+      <AlertCircle className="w-4 h-4 text-[#B28600] dark:text-amber-400 shrink-0 mt-0.5" />
     ) : (
-      <Info className="w-4 h-4 text-[#0043CE] shrink-0 mt-0.5" />
+      <Info className="w-4 h-4 text-[#0043CE] dark:text-[#60A5FA] shrink-0 mt-0.5" />
     );
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-20 right-6 z-[95] w-[360px] max-w-[calc(100vw-2rem)] bg-white border border-[#CBD5E1] rounded shadow-lg p-3.5 flex items-start gap-3"
+      className="fixed top-20 right-6 z-[95] w-[360px] max-w-[calc(100vw-2rem)] bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] rounded-xl shadow-surface-menu p-3.5 flex items-start gap-3"
     >
       {icon}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-[#1E293B]">{toast.title}</p>
+        <p className="text-sm font-semibold text-[#1E293B] dark:text-slate-100">{toast.title}</p>
         {toast.description && (
-          <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.description}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+            {toast.description}
+          </p>
         )}
         {toast.action && (
           <button
@@ -91,7 +93,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
               toast.action?.onClick();
               onDismiss();
             }}
-            className="mt-2 inline-flex items-center px-2.5 py-1 text-xs font-semibold text-[#0F62FE] bg-[#EFF5FF] hover:bg-[#DCE9FF] rounded transition-colors cursor-pointer"
+            className="mt-2 inline-flex items-center px-2.5 py-1 text-xs font-semibold text-[#0F62FE] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#17263E] hover:bg-[#DCE9FF] dark:hover:bg-[#1E2E4A] border border-transparent dark:border-[#27416B] rounded-lg transition-colors cursor-pointer"
           >
             {toast.action.label}
           </button>
@@ -101,7 +103,7 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
         type="button"
         onClick={onDismiss}
         aria-label="Fechar notificação"
-        className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors"
+        className="p-1 text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#1E2E4A] rounded-lg transition-colors cursor-pointer"
       >
         <X className="w-4 h-4" />
       </button>

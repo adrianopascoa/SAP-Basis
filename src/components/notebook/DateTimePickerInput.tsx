@@ -517,7 +517,7 @@ export const DateTimePickerInput: React.FC<DateTimePickerInputProps> = ({
               left: coords.left,
               visibility: coords.ready ? 'visible' : 'hidden',
             }}
-            className="fixed z-[9999] w-[384px] max-w-[calc(100vw-24px)] rounded-xl overflow-hidden select-none bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_16px_38px_-6px_rgba(15,23,42,0.24),0_4px_12px_-2px_rgba(15,23,42,0.10)] dark:shadow-[0_20px_44px_-8px_rgba(0,0,0,0.72)]"
+            className="fixed z-[9999] w-[384px] max-w-[calc(100vw-24px)] rounded-xl overflow-hidden select-none bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-surface-menu"
           >
             {/* Top Column Identifiers: Data | Hora | Minutos */}
             <div className="grid grid-cols-[1fr_64px_64px] bg-[#F1F5F9] dark:bg-[#111927] border-b border-[#CBD5E1] dark:border-[#233046]">
@@ -578,7 +578,7 @@ export const DateTimePickerInput: React.FC<DateTimePickerInputProps> = ({
                   {WEEKDAYS.map((wd, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 py-0.5"
+                      className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 py-0.5"
                     >
                       {wd}
                     </span>

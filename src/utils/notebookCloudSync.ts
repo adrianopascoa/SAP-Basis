@@ -11,7 +11,7 @@ import {
 export const BASISNOTE_CLOUD_TABLE = 'basisnote_workspaces';
 export const LIVE_SYNC_POLL_CONNECTED_MS = 120_000;
 export const LIVE_SYNC_POLL_FALLBACK_MS = 30_000;
-const MIN_FOCUS_PULL_COOLDOWN_MS = 5_000;
+const MIN_FOCUS_PULL_COOLDOWN_MS = 45_000;
 const PENDING_SYNC_PREFIX = 'sap_basis_notebook_pending_v1:';
 const LOCAL_BROADCAST_CHANNEL_NAME = 'basisnote_live_sync_v1';
 
@@ -1216,7 +1216,7 @@ export async function saveNotebookWorkspaceToCloud(
     let lastAttemptedBytes = payloadBytes;
     const shouldPreOptimize =
       (rejectedPayloadBytesThreshold !== null && payloadBytes >= rejectedPayloadBytesThreshold) ||
-      payloadBytes > 512_000;
+      payloadBytes > 300_000;
 
     let result: { savedUpdatedAt?: string; error?: unknown };
 

@@ -1,5 +1,6 @@
 import { ComponentType, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Briefcase,
   ChevronDown,
   Clock,
@@ -64,10 +65,11 @@ import {
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { ExtensionInstallModal } from './components/ExtensionInstallModal';
 import { prefetchNotebookWorkspaceLocal } from './utils/notebookCloudSync';
-import { getThemeLabel, useTheme } from './hooks/useTheme';
+import { THEME_STORAGE_KEY, getThemeLabel, useTheme } from './hooks/useTheme';
 import { useDisableBrowserAutocomplete } from './hooks/useDisableBrowserAutocomplete';
 import {
   getLocalPreferencesUpdatedAt,
+  isValidThemeMode,
   loadUserPreferencesFromCloud,
   mergePreferencesWithCloud,
   saveUserPreferencesToCloud,
@@ -78,7 +80,7 @@ import {
   type ReminderNavigationRequest,
 } from './components/notebook/GlobalReminderWatcher';
 import { HeaderRemindersMenu } from './components/notebook/HeaderRemindersMenu';
-import { GlobalSearchModal } from './components/GlobalSearchModal';
+import type { FullBackupPayload } from './utils/fullBackup';
 import type { Su53ToBrmPayload } from './components/extratorSu53/ResultWorkspace';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import {
@@ -135,6 +137,12 @@ const ExtratorSu53View = lazyWithRetry(() =>
 );
 const MonitoramentoGrcView = lazyWithRetry(() =>
   import('./components/MonitoramentoGrcView').then((m) => ({ default: m.MonitoramentoGrcView }))
+);
+const GlobalSearchModal = lazyWithRetry(() =>
+  import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
+);
+const FullBackupModal = lazyWithRetry(() =>
+  import('./components/FullBackupModal').then((m) => ({ default: m.FullBackupModal }))
 );
 
 const SIGNATURE_STORAGE_KEY = 'sap_basis_signature_v1';
@@ -242,6 +250,8 @@ export default function App() {
   } | null>(null);
   const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
   const [isExtensionModalOpen, setIsExtensionModalOpen] = useState(false);
+  const [isFullBackupModalOpen, setIsFullBackupModalOpen] = useState(false);
+  const [hubRefreshNonce, setHubRefreshNonce] = useState(0);
   const [installGuideMode, setInstallGuideMode] = useState<PWAInstallGuideMode | null>(null);
   const [isAppMenuOpen, setIsAppMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -266,12 +276,14 @@ export default function App() {
     favoriteGeneralIds,
     customGeneralTemplates,
     customImportantLinks,
+    theme,
   });
   prefsSnapshotRef.current = {
     signature,
     favoriteGeneralIds,
     customGeneralTemplates,
     customImportantLinks,
+    theme,
   };
   const cloudPrefsReadyForUserRef = useRef<string | null>(null);
   const skipNextCloudPrefsPushRef = useRef(false);
@@ -639,6 +651,52 @@ export default function App() {
     }
   }, [customImportantLinks]);
 
+  // Real-time cross-tab sync for theme, history, and personal preferences (zero Supabase cost)
+  useEffect(() => {
+    const handleCrossTabStorage = (event: StorageEvent) => {
+      if (!event.key || event.newValue === null) return;
+
+      if (event.key === THEME_STORAGE_KEY) {
+        if (isValidThemeMode(event.newValue)) {
+          skipNextCloudPrefsPushRef.current = true;
+          setTheme(event.newValue);
+        }
+        return;
+      }
+
+      if (event.key === SIGNATURE_STORAGE_KEY) {
+        skipNextCloudPrefsPushRef.current = true;
+        setSignature(event.newValue || DEFAULT_SIGNATURE);
+        return;
+      }
+
+      if (event.key === HISTORY_STORAGE_KEY) {
+        setHistory(parseStoredHistory(event.newValue));
+        return;
+      }
+
+      if (event.key === FAVORITE_GENERAL_LOGS_KEY) {
+        skipNextCloudPrefsPushRef.current = true;
+        setFavoriteGeneralIds(parseStoredStringArray(event.newValue));
+        return;
+      }
+
+      if (event.key === CUSTOM_GENERAL_LOGS_KEY) {
+        skipNextCloudPrefsPushRef.current = true;
+        setCustomGeneralTemplates(parseStoredCustomTemplates(event.newValue));
+        return;
+      }
+
+      if (event.key === CUSTOM_IMPORTANT_LINKS_KEY) {
+        skipNextCloudPrefsPushRef.current = true;
+        setCustomImportantLinks(parseStoredImportantLinks(event.newValue));
+      }
+    };
+
+    window.addEventListener('storage', handleCrossTabStorage);
+    return () => window.removeEventListener('storage', handleCrossTabStorage);
+  }, [setTheme]);
+
   // Load and merge user preferences from Supabase Cloud on sign-in
   useEffect(() => {
     const uid = session?.user?.id;
@@ -669,6 +727,9 @@ export default function App() {
           setFavoriteGeneralIds(merged.favoriteGeneralIds);
           setCustomGeneralTemplates(merged.customGeneralTemplates);
           setCustomImportantLinks(merged.customImportantLinks);
+          if (merged.theme) {
+            setTheme(merged.theme);
+          }
           setLocalPreferencesUpdatedAt(merged.updatedAt);
         } else if (shouldPushToCloud) {
           void saveUserPreferencesToCloud({
@@ -681,7 +742,8 @@ export default function App() {
           current.signature !== DEFAULT_SIGNATURE ||
           current.favoriteGeneralIds.length > 0 ||
           current.customGeneralTemplates.length > 0 ||
-          current.customImportantLinks.length > 0;
+          current.customImportantLinks.length > 0 ||
+          current.theme !== 'light';
         if (hasLocalCustomData) {
           const ts = localUpdatedAt || new Date().toISOString();
           setLocalPreferencesUpdatedAt(ts);
@@ -695,7 +757,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, setTheme]);
 
   // Debounced cloud sync whenever personal preferences change
   useEffect(() => {
@@ -716,6 +778,7 @@ export default function App() {
         favoriteGeneralIds,
         customGeneralTemplates,
         customImportantLinks,
+        theme,
         updatedAt,
       });
     }, 800);
@@ -727,6 +790,7 @@ export default function App() {
     favoriteGeneralIds,
     customGeneralTemplates,
     customImportantLinks,
+    theme,
   ]);
 
   const notify = useCallback(
@@ -739,6 +803,31 @@ export default function App() {
       publishToast(type, title, description, action);
     },
     []
+  );
+
+  const activeUserKey =
+    session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default';
+
+  const handleRestoreFullBackup = useCallback(
+    async (payload: FullBackupPayload) => {
+      if (payload.data.notebookWorkspace) {
+        const { saveNotebookWorkspaceForUser } = await import('./utils/notebookStorage');
+        await saveNotebookWorkspaceForUser(activeUserKey, payload.data.notebookWorkspace);
+        setHubRefreshNonce((n) => n + 1);
+      }
+      setHistory(payload.data.history);
+      setCustomImportantLinks(payload.data.customImportantLinks);
+      setCustomGeneralTemplates(payload.data.customGeneralTemplates);
+      setFavoriteGeneralIds(payload.data.favoriteGeneralIds);
+      setSignature(payload.data.signature || DEFAULT_SIGNATURE);
+      setTheme(payload.data.theme);
+      notify(
+        'success',
+        'Backup completo restaurado',
+        'Todos os dados foram aplicados e serão sincronizados automaticamente.'
+      );
+    },
+    [activeUserKey, notify, setTheme]
   );
 
   const handleSaveSignature = useCallback(
@@ -1084,7 +1173,7 @@ export default function App() {
         />
       )}
       {/* Top Bar Contract: 1 row, 3 zones with segmented pill nav & profile menu */}
-      <header className="shrink-0 md:sticky md:top-0 z-40 bg-white/90 dark:bg-[#111927]/90 backdrop-blur-md border-b border-[#E0E4EC] dark:border-[#233046] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
+      <header className="shrink-0 md:sticky md:top-0 z-40 bg-white/95 dark:bg-[#111927]/95 border-b border-[#E0E4EC] dark:border-[#233046] shadow-[0_2px_12px_-2px_rgba(15,23,42,0.06)] dark:shadow-none">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 md:gap-4 lg:gap-6">
           {/* Zone 1: Brand logo (kept untouched on the left) */}
           <button
@@ -1134,10 +1223,10 @@ export default function App() {
                     setIsProfileMenuOpen(false);
                     setIsAppMenuOpen((prev) => !prev);
                   }}
-                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full border text-sm font-bold tracking-tight transition-all duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#111927] active:scale-[0.98] !opacity-100 ${
+                  className={`inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:pl-4 sm:pr-3.5 py-2 rounded-full border text-sm font-bold tracking-tight transition-[color,background-color,border-color,box-shadow,transform] duration-200 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#111927] active:scale-[0.98] !opacity-100 ${
                     isAppMenuOpen
                       ? 'bg-[#EFF6FF] border-[#60A5FA] text-[#003865] shadow-[0_6px_16px_-4px_rgba(15,98,254,0.18)] dark:bg-[#162945] dark:border-[#3B82F6] dark:text-white dark:shadow-[0_6px_16px_-4px_rgba(15,98,254,0.35)]'
-                      : 'bg-white border-[#E0E4EC] text-[#003865] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:bg-[#1C273A] dark:border-[#2E3F5B] dark:text-[#F1F5F9] dark:shadow-none hover:bg-[#F8FAFC] hover:border-[#CBD5E1] dark:hover:bg-[#233046] dark:hover:border-[#3B4F70]'
+                      : 'bg-white border-[#E0E4EC] text-[#003865] shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)] dark:bg-[#1C273A] dark:border-[#334155] dark:text-[#F1F5F9] dark:shadow-none hover:bg-[#F8FAFC] hover:border-[#CBD5E1] dark:hover:bg-[#233046] dark:hover:border-[#3B4F70]'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 shrink-0">
@@ -1150,7 +1239,7 @@ export default function App() {
                     <span>Menu</span>
                   </span>
                   <span className="hidden sm:block w-px h-3.5 bg-[#CBD5E1] dark:bg-[#2E3F5B] shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] text-[#0F62FE] dark:bg-[#0F172A]/70 dark:text-[#7CC4FF] dark:border-[#2E3F5B] text-[12px] font-semibold leading-none whitespace-nowrap">
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] text-[#0F62FE] dark:bg-[#0F172A]/70 dark:text-[#7CC4FF] dark:border-[#334155] text-[12px] font-semibold leading-none whitespace-nowrap">
                     {activeModuleLabel}
                   </span>
                   <ChevronDown
@@ -1172,7 +1261,7 @@ export default function App() {
                       : 'opacity-0 -translate-y-2 scale-[0.97] invisible pointer-events-none'
                   }`}
                 >
-                  <div className="w-[min(calc(100vw-1.5rem),560px)] rounded-2xl bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#2E3F5B] ring-1 ring-slate-900/5 dark:ring-white/5 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.30),0_8px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.75),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3 sm:p-4">
+                  <div className="w-[min(calc(100vw-1.5rem),560px)] rounded-2xl bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/5 shadow-[0_24px_60px_-12px_rgba(15,23,42,0.30),0_8px_20px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.75),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3 sm:p-4">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                       {navModules.map(({ id, label, active, Icon, prefetch }) => (
                         <button
@@ -1189,10 +1278,10 @@ export default function App() {
                           onMouseEnter={prefetch ? () => prefetchRoute(id) : undefined}
                           onFocus={prefetch ? () => prefetchRoute(id) : undefined}
                           aria-current={active ? 'page' : undefined}
-                          className={`group flex flex-col items-center justify-center gap-2.5 px-2.5 py-4 rounded-xl border transition-all duration-150 cursor-pointer !opacity-100 ${
+                          className={`group flex flex-col items-center justify-center gap-2.5 px-2.5 py-4 rounded-xl border transition-[color,background-color,border-color,box-shadow] duration-150 cursor-pointer !opacity-100 ${
                             active
                               ? 'bg-[#EFF6FF] dark:bg-[#162945] border-[#60A5FA] dark:border-[#3B82F6] shadow-[0_2px_8px_-2px_rgba(15,98,254,0.18)]'
-                              : 'bg-[#F8FAFC] dark:bg-[#161F30] border-[#E2E8F0] dark:border-[#233046] hover:bg-[#EFF6FF]/70 dark:hover:bg-[#1C2A42] hover:border-[#93C5FD] dark:hover:border-[#3B82F6]'
+                              : 'bg-[#F8FAFC] dark:bg-[#161F30] border-[#E2E8F0] dark:border-[#233046] hover:bg-[#EFF6FF]/70 dark:hover:bg-[#1E2E4A] hover:border-[#93C5FD] dark:hover:border-[#3B82F6]'
                           }`}
                         >
                       <span
@@ -1259,7 +1348,7 @@ export default function App() {
                 aria-expanded={isProfileMenuOpen}
                 aria-label="Menu da conta"
                 onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 p-0.5 pr-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1C273A] transition-colors cursor-pointer !opacity-100"
+                className="inline-flex items-center gap-1.5 p-0.5 pr-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer !opacity-100"
               >
                 <span className="w-8 h-8 rounded-full bg-[#003865] dark:bg-[#0F62FE] text-white text-xs font-bold inline-flex items-center justify-center shadow-xs">
                   {getUserInitials(session)}
@@ -1276,7 +1365,7 @@ export default function App() {
                 <div
                   role="menu"
                   aria-label="Menu do usuário"
-                  className="absolute right-0 mt-2 w-60 rounded-xl border border-[#CBD5E1] dark:border-[#2E3F5B] bg-white dark:bg-[#111927] shadow-xl py-1.5 z-50"
+                  className="menu-panel-enter absolute right-0 mt-2 w-60 rounded-xl border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] shadow-surface-menu py-1.5 z-50"
                 >
                   <div className="px-3.5 py-2 border-b border-[#E0E4EC] dark:border-[#233046]">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
@@ -1296,7 +1385,7 @@ export default function App() {
                         setIsProfileMenuOpen(false);
                         setIsSignatureModalOpen(true);
                       }}
-                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1E2E4A] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
                     >
                       <Mail className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       <span>Assinatura E-mail</span>
@@ -1310,10 +1399,24 @@ export default function App() {
                         setIsProfileMenuOpen(false);
                         setIsExtensionModalOpen(true);
                       }}
-                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1E2E4A] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
                     >
                       <Puzzle className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                       <span>Basis Capture</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-list-row-btn="true"
+                      onClick={() => {
+                        setIsProfileMenuOpen(false);
+                        setIsFullBackupModalOpen(true);
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1E2E4A] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors !opacity-100"
+                    >
+                      <Archive className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+                      <span>Backup Completo</span>
                     </button>
 
                     <PWAInstallButton
@@ -1390,7 +1493,8 @@ export default function App() {
               aria-hidden={route !== 'hub'}
             >
               <HubView
-                userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
+                key={hubRefreshNonce}
+                userKey={activeUserKey}
                 userId={session?.user?.id}
                 userEmail={session?.user?.email || undefined}
                 isActive={route === 'hub'}
@@ -1552,28 +1656,50 @@ export default function App() {
         onNotify={notify}
       />
 
-      <GlobalSearchModal
-        isOpen={isGlobalSearchOpen}
-        onClose={() => setIsGlobalSearchOpen(false)}
-        userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}
-        customGeneralTemplates={customGeneralTemplates}
-        customImportantLinks={customImportantLinks}
-        history={history}
-        onNavigateRoute={(targetRoute) => setRoute(targetRoute)}
-        onSelectGeneralLog={(templateId) => {
-          setSelectedGeneralLogId(templateId);
-          setRoute('logs-gerais');
-        }}
-        onSelectMonitoringTest={(testId) => {
-          setPendingMonitoringTestId(testId);
-          setRoute('monitoramento-grc');
-        }}
-        onNavigateNotebookPage={(request) => {
-          setPendingReminderNav(request);
-          setRoute('hub');
-        }}
-        onCopyHistoryEntry={handleCopyEntry}
-      />
+      {isFullBackupModalOpen && (
+        <Suspense fallback={null}>
+          <FullBackupModal
+            isOpen={isFullBackupModalOpen}
+            onClose={() => setIsFullBackupModalOpen(false)}
+            userKey={activeUserKey}
+            history={history}
+            customImportantLinks={customImportantLinks}
+            customGeneralTemplates={customGeneralTemplates}
+            favoriteGeneralIds={favoriteGeneralIds}
+            signature={signature}
+            theme={theme}
+            onRestoreBackup={handleRestoreFullBackup}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
+
+      {isGlobalSearchOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            isOpen={isGlobalSearchOpen}
+            onClose={() => setIsGlobalSearchOpen(false)}
+            userKey={activeUserKey}
+            customGeneralTemplates={customGeneralTemplates}
+            customImportantLinks={customImportantLinks}
+            history={history}
+            onNavigateRoute={(targetRoute) => setRoute(targetRoute)}
+            onSelectGeneralLog={(templateId) => {
+              setSelectedGeneralLogId(templateId);
+              setRoute('logs-gerais');
+            }}
+            onSelectMonitoringTest={(testId) => {
+              setPendingMonitoringTestId(testId);
+              setRoute('monitoramento-grc');
+            }}
+            onNavigateNotebookPage={(request) => {
+              setPendingReminderNav(request);
+              setRoute('hub');
+            }}
+            onCopyHistoryEntry={handleCopyEntry}
+          />
+        </Suspense>
+      )}
 
       <GlobalReminderWatcher
         userKey={session?.user?.email?.toLowerCase() || session?.user?.id || 'local-default'}

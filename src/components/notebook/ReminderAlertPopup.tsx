@@ -70,7 +70,7 @@ export const ReminderAlertPopup: React.FC<ReminderAlertPopupProps> = ({
         }
       }}
     >
-      <div className="w-full max-w-md rounded-xl overflow-hidden bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] page-transition-enter">
+      <div className="w-full max-w-md rounded-xl overflow-hidden bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-surface-modal page-transition-enter">
         {/* Header */}
         <div className="px-4 py-3 bg-[#F1F5F9] dark:bg-[#111927] border-b border-[#CBD5E1] dark:border-[#233046] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -139,7 +139,7 @@ export const ReminderAlertPopup: React.FC<ReminderAlertPopupProps> = ({
                     )}
                   </div>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${priorityClass}`}
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase shrink-0 ${priorityClass}`}
                   >
                     {priorityLabel}
                   </span>

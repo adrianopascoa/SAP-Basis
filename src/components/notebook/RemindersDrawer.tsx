@@ -331,7 +331,7 @@ export const RemindersDrawer: React.FC<RemindersDrawerProps> = ({
                       {rem.title}
                     </p>
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-bold uppercase shrink-0 ${
                         rem.priority === 'alta'
                           ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:ring-1 dark:ring-inset dark:ring-rose-400/35'
                           : rem.priority === 'media'

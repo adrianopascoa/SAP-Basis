@@ -27,6 +27,11 @@ import { DEFAULT_IMPORTANT_LINKS } from '../utils/importantLinks';
 import { MONITORING_TESTS } from '../utils/monitoramentoGrcCatalog';
 import { loadNotebookWorkspaceForUser } from '../utils/notebookStorage';
 import { sanitizeHttpUrl } from '../utils/storageValidation';
+import {
+  buildContentMatchSnippet,
+  extractNotebookPageBodyText,
+  normalizeSearchText,
+} from '../utils/globalSearchHelpers';
 import type { ReminderNavigationRequest } from './notebook/GlobalReminderWatcher';
 
 interface GlobalSearchModalProps {
@@ -50,6 +55,7 @@ interface NotebookPageSearchItem {
   tabName: string;
   pageId: string;
   pageTitle: string;
+  bodyText: string;
 }
 
 type SearchResultItem =
@@ -89,6 +95,7 @@ type SearchResultItem =
       notebookId: string;
       tabId: string;
       pageId: string;
+      bodyText: string;
       keywords: string;
     }
   | {
@@ -109,6 +116,20 @@ type SearchResultItem =
       entry: LogHistoryEntry;
       keywords: string;
     };
+
+type IndexedSearchItem = SearchResultItem & { normalizedHaystack: string };
+
+const notebookSearchIndexCache = new Map<
+  string,
+  { updatedAt: string; pages: NotebookPageSearchItem[] }
+>();
+
+function withNormalizedIndex(item: SearchResultItem): IndexedSearchItem {
+  return {
+    ...item,
+    normalizedHaystack: normalizeSearchText(`${item.title} ${item.subtitle} ${item.keywords}`),
+  };
+}
 
 const ROUTE_ITEMS: SearchResultItem[] = [
   {
@@ -185,13 +206,6 @@ const ROUTE_ITEMS: SearchResultItem[] = [
   },
 ];
 
-function normalizeText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   isOpen,
   onClose,
@@ -221,6 +235,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     void loadNotebookWorkspaceForUser(userKey)
       .then((ws) => {
         if (cancelled) return;
+        const cached = notebookSearchIndexCache.get(userKey);
+        if (cached && cached.updatedAt === ws.updatedAt) {
+          setNotebookPages(cached.pages);
+          return;
+        }
         const pages: NotebookPageSearchItem[] = [];
         for (const nb of ws.notebooks) {
           for (const tab of nb.tabs) {
@@ -233,10 +252,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 tabName: tab.name,
                 pageId: page.id,
                 pageTitle: page.title || 'Página sem título',
+                bodyText: extractNotebookPageBodyText(page),
               });
             }
           }
         }
+        notebookSearchIndexCache.set(userKey, { updatedAt: ws.updatedAt, pages });
         setNotebookPages(pages);
       })
       .catch(() => {});
@@ -246,7 +267,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     };
   }, [isOpen, userKey]);
 
-  const allItems = useMemo<SearchResultItem[]>(() => {
+  const allItems = useMemo<IndexedSearchItem[]>(() => {
     const items: SearchResultItem[] = [...ROUTE_ITEMS];
 
     for (const test of MONITORING_TESTS) {
@@ -312,7 +333,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         notebookId: p.notebookId,
         tabId: p.tabId,
         pageId: p.pageId,
-        keywords: `${p.pageTitle} ${p.tabName} ${p.notebookTitle}`,
+        bodyText: p.bodyText,
+        keywords: `${p.pageTitle} ${p.tabName} ${p.notebookTitle} ${p.bodyText}`,
       });
     }
 
@@ -340,11 +362,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       });
     }
 
-    return items;
+    return items.map(withNormalizedIndex);
   }, [customGeneralTemplates, notebookPages, customImportantLinks, history]);
 
   const filteredItems = useMemo(() => {
-    const clean = normalizeText(query.trim());
+    const clean = normalizeSearchText(query.trim());
     if (!clean) {
       // Show quick access mix when empty: all modules + first 5 templates + first 4 recent history
       const modules = allItems.filter((i) => i.group === 'Módulos');
@@ -354,10 +376,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }
     const tokens = clean.split(/\s+/).filter(Boolean);
     return allItems
-      .filter((item) => {
-        const haystack = normalizeText(`${item.title} ${item.subtitle} ${item.keywords}`);
-        return tokens.every((tok) => haystack.includes(tok));
-      })
+      .filter((item) => tokens.every((tok) => item.normalizedHaystack.includes(tok)))
       .slice(0, 30);
   }, [allItems, query]);
 
@@ -475,11 +494,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
       aria-modal="true"
       aria-label="Busca rápida global"
       onClick={onClose}
-      className="fixed inset-0 z-[80] bg-slate-950/55 backdrop-blur-[2px] flex items-start justify-center pt-[9vh] p-4"
+      className="modal-backdrop-enter fixed inset-0 z-[80] bg-slate-950/60 flex items-start justify-center pt-[9vh] p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden"
+        className="modal-panel-enter w-full max-w-2xl rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-surface-modal overflow-hidden"
       >
         {/* Search Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#111927]">
@@ -523,7 +542,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 Nenhum resultado encontrado para "{query}".
               </p>
               <p className="text-xs text-slate-400 dark:text-slate-500">
-                Tente buscar por SU53, SAP_ALL, ZGERENTE, um chamado ou título de página.
+                Tente buscar por SU53, SAP_ALL, ZGERENTE, um chamado, título ou conteúdo de uma nota.
               </p>
             </div>
           ) : (
@@ -531,6 +550,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               const showGroupHeader = item.group !== lastGroup;
               lastGroup = item.group;
               const isSelected = idx === activeIndex;
+              const contentSnippet =
+                item.kind === 'notebook-page' && query.trim()
+                  ? buildContentMatchSnippet(item.bodyText, query)
+                  : null;
 
               return (
                 <React.Fragment key={item.id}>
@@ -560,6 +583,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {item.subtitle}
                         </p>
+                        {contentSnippet && (
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5 italic">
+                            “{contentSnippet}”
+                          </p>
+                        )}
                       </div>
                     </div>
 

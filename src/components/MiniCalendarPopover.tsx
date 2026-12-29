@@ -164,7 +164,7 @@ export const MiniCalendarPopover: React.FC<MiniCalendarPopoverProps> = ({
           {WEEKDAYS.map((wd, idx) => (
             <span
               key={idx}
-              className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 py-0.5 select-none"
+              className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 py-0.5 select-none"
             >
               {wd}
             </span>

@@ -224,7 +224,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             id="import-history-btn"
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Importar Backup</span>
@@ -235,7 +235,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             type="button"
             onClick={handleExportHistory}
             disabled={entries.length === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Exportar Histórico</span>
@@ -254,7 +254,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:shrink-0">
+      <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 shadow-surface-card lg:shrink-0">
         <div className="relative flex-1 min-w-[240px]">
           <Search
             className="w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
@@ -301,7 +301,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-12 text-center shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+        <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-12 text-center shadow-surface-card">
           <h2 className="text-base font-semibold text-[#1E293B] dark:text-slate-100">
             Nenhum log registrado no histórico
           </h2>
@@ -318,7 +318,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:pb-1">
-          <div className="lg:col-span-6 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none lg:flex lg:flex-col lg:min-h-0 lg:h-full">
+          <div className="lg:col-span-6 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg overflow-hidden shadow-surface-card lg:flex lg:flex-col lg:min-h-0 lg:h-full">
             <div className="px-4 py-3 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#161F30] flex items-center justify-between gap-2 lg:shrink-0">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
                 Registros ({filtered.length})
@@ -327,7 +327,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 Armazenados: {entries.length}/{MAX_HISTORY_ENTRIES}
               </span>
             </div>
-            <div className="divide-y divide-[#E0E4EC] dark:divide-[#1D293D] max-h-[480px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
+            <div className="divide-y divide-[#E0E4EC] dark:divide-[#233046] max-h-[480px] lg:max-h-none lg:flex-1 lg:min-h-0 overflow-auto lg:overscroll-contain">
               {paginatedEntries.map((entry) => {
                 const isActive = activeEntry?.id === entry.id;
                 const badge = getModuleBadgeMeta(entry.area);
@@ -348,7 +348,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     >
                       <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                         <span
-                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none ${badge.className}`}
+                          className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold leading-none ${badge.className}`}
                         >
                           {badge.label}
                         </span>
@@ -436,7 +436,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold leading-none ${activeBadge.viewerClassName}`}
+                        className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold leading-none ${activeBadge.viewerClassName}`}
                       >
                         {activeBadge.label}
                       </span>

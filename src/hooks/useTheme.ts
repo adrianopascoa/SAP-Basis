@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 
+/**
+ * Internal storage keys remain 'light' | 'dark' | 'black' for backwards compatibility
+ * with existing localStorage and cloud preferences.
+ * Public UI labels: 'light' = Modo Light, 'dark' = Modo Navy, 'black' = Modo Dark.
+ */
 export type ThemeMode = 'light' | 'dark' | 'black';
 
 export const THEME_STORAGE_KEY = 'sap_basis_theme_v1';
+
+export const THEME_LABELS: Record<ThemeMode, string> = {
+  light: 'Modo Light',
+  dark: 'Modo Navy',
+  black: 'Modo Dark',
+};
 
 export function isDarkTheme(theme: ThemeMode): boolean {
   return theme === 'dark' || theme === 'black';
 }
 
 export function getThemeLabel(theme: ThemeMode): string {
-  if (theme === 'black') return 'Modo Dark';
-  if (theme === 'dark') return 'Modo Navy';
-  return 'Modo Light';
+  return THEME_LABELS[theme];
 }
 
 export function getNextThemeMode(theme: ThemeMode): ThemeMode {

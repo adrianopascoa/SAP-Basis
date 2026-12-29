@@ -26,3 +26,20 @@ test('buildServiceNowBookmarkletCode embeds inline SVG shield with zero external
   assert.ok(source.includes('grid-template-columns:1fr 1fr'));
   assert.ok(source.includes('<div class="m-opts">'));
 });
+
+test('buildServiceNowBookmarkletCode enforces validated origin and noopener,noreferrer on window.open', () => {
+  const validCode = buildServiceNowBookmarkletCode('https://basis.example.com/some/path?x=1');
+  const validSource = decodeURIComponent(validCode.replace(/^javascript:/, ''));
+
+  assert.ok(validSource.includes('var APP_ORIGIN="https://basis.example.com";'));
+  assert.ok(!validSource.includes('p.origin'));
+  assert.ok(!validSource.includes('state.origin+'));
+  assert.ok(validSource.includes("window.open(url,'_blank','noopener,noreferrer')"));
+
+  // Rejects unsafe schemes like javascript: and falls back to safe origin
+  const unsafeCode = buildServiceNowBookmarkletCode('javascript:alert(1)');
+  const unsafeSource = decodeURIComponent(unsafeCode.replace(/^javascript:/, ''));
+  assert.ok(unsafeSource.includes('var APP_ORIGIN="http://localhost:3001";'));
+  assert.ok(!unsafeSource.includes('alert(1)'));
+});
+

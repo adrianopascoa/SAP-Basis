@@ -90,7 +90,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[660px] bg-[#F3F4F6] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden text-[#1E293B] dark:text-[#F1F5F9]">
+      <div className="w-full max-w-[660px] bg-[#F3F4F6] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-surface-modal overflow-hidden text-[#1E293B] dark:text-[#F1F5F9]">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-white dark:bg-[#111927] border-b border-[#E0E4EC] dark:border-[#233046]">
           <h2
@@ -122,7 +122,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
                 aria-label="Fonte do símbolo"
                 value={selectedFont}
                 onChange={(e) => setSelectedFont(e.target.value)}
-                className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
               >
                 <option value="(texto normal)">(texto normal)</option>
                 {WORD_FONT_FAMILIES.map((f) => (
@@ -148,7 +148,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
                     setSelectedSymbol(found.symbols[0]);
                   }
                 }}
-                className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
               >
                 {SYMBOL_SUBSETS.map((sub) => (
                   <option key={sub.id} value={sub.id}>
@@ -160,7 +160,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
           </div>
 
           {/* Scrollable Symbol Grid */}
-          <div className="border border-[#94A3B8] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] rounded max-h-[220px] overflow-y-auto">
+          <div className="border border-[#94A3B8] dark:border-[#334155] bg-white dark:bg-[#0D131D] rounded max-h-[220px] overflow-y-auto">
             <div className="grid grid-cols-8 sm:grid-cols-12 md:grid-cols-[repeat(19,minmax(0,1fr))]">
               {activeSubset.symbols.map((sym, idx) => {
                 const isSelected = selectedSymbol === sym;
@@ -191,7 +191,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
             <p className="text-xs font-medium text-[#1E293B] dark:text-slate-200">
               Símbolos usados recentemente:
             </p>
-            <div className="border border-[#94A3B8] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] rounded overflow-x-auto">
+            <div className="border border-[#94A3B8] dark:border-[#334155] bg-white dark:bg-[#0D131D] rounded overflow-x-auto">
               <div className="grid grid-cols-10 sm:grid-cols-[repeat(19,minmax(0,1fr))] min-w-[320px]">
                 {recentSymbols.map((sym, idx) => {
                   const isSelected = selectedSymbol === sym;
@@ -243,7 +243,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
                         handleInsertAndClose(selectedSymbol);
                       }
                     }}
-                    className="w-20 h-7 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] px-2 font-mono text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                    className="w-20 h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2 font-mono text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
                   />
                 </label>
 
@@ -253,7 +253,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
                     aria-label="Formato do código do caractere"
                     value={codeRadix}
                     onChange={(e) => setCodeRadix(e.target.value as 'hex' | 'dec')}
-                    className="h-7 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
+                    className="h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9] focus:border-[#0F62FE] focus:outline-none"
                   >
                     <option value="hex">Unicode (hexa)</option>
                     <option value="dec">Unicode (decimal)</option>
@@ -274,7 +274,7 @@ export const SymbolPickerModal: React.FC<SymbolPickerModalProps> = ({
                   type="button"
                   data-list-row-btn="true"
                   onClick={onClose}
-                  className="px-4 py-1.5 rounded text-xs font-medium text-[#1E293B] dark:text-slate-200 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#2B3B54] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] !opacity-100"
+                  className="px-4 py-1.5 rounded text-xs font-medium text-[#1E293B] dark:text-slate-200 bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] !opacity-100"
                 >
                   Cancelar
                 </button>

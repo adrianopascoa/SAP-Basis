@@ -37,7 +37,7 @@ export function Su53GuideModal({
         className="bg-white dark:bg-[#111927] rounded-xl border border-[#CBD5E1] dark:border-[#233046] shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#161F30]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] text-[#0F62FE] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
               <BookOpen className="w-4 h-4" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function Su53GuideModal({
           </div>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex justify-end">
+        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#161F30] flex justify-end">
           <button
             type="button"
             onClick={onClose}

@@ -179,7 +179,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
             autoComplete="off"
             onSubmit={handleAdd}
             noValidate
-            className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none"
+            className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-surface-card"
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
               <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF]">
@@ -260,7 +260,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
 
         {/* Right: Direct searchable list with 1-click access & inline editing */}
         <div className="lg:col-span-8 lg:min-h-0 lg:h-full lg:flex lg:flex-col lg:pb-1">
-          <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden lg:flex lg:flex-col lg:max-h-full lg:min-h-0">
+          <div className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-surface-card overflow-hidden lg:flex lg:flex-col lg:max-h-full lg:min-h-0">
             <div className="p-5 pb-4 border-b border-[#E0E4EC] dark:border-[#233046] space-y-3 lg:shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -449,7 +449,7 @@ export const LinksView: React.FC<LinksViewProps> = ({
                                 {item.label}
                               </span>
                               {item.isCustom && (
-                                <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#27416B]">
+                                <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#17263E] text-[#0F62FE] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#27416B]">
                                   Personalizado
                                 </span>
                               )}

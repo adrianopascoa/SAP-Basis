@@ -92,7 +92,7 @@ export function UploadQueueSection({
     <section
       id="importacao"
       aria-labelledby="importacao-heading"
-      className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden transition-colors duration-200"
+      className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card overflow-hidden transition-colors duration-200"
     >
       <div className="p-6 sm:p-7">
         {/* Cabeçalho da Seção 01 */}
@@ -144,7 +144,7 @@ export function UploadQueueSection({
           className={`group border-2 border-dashed rounded-lg px-6 py-9 sm:py-10 text-center cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] ${
             isDragging
               ? 'border-[#0F62FE] bg-[#EFF5FF] dark:bg-[#17263E]'
-              : 'border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] dark:hover:border-sky-500 bg-slate-50/50 dark:bg-[#090e17]/70 hover:bg-[#EFF5FF]/50 dark:hover:bg-[#141d2e]'
+              : 'border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] dark:hover:border-sky-500 bg-slate-50/50 dark:bg-[#090e17]/70 hover:bg-[#EFF5FF]/50 dark:hover:bg-[#1E2E4A]'
           }`}
         >
           <input
@@ -162,7 +162,7 @@ export function UploadQueueSection({
           />
 
           <div className="flex flex-col items-center justify-center space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2B3B54] shadow-xs flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA]">
+            <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] shadow-xs flex items-center justify-center text-[#0F62FE] dark:text-[#60A5FA]">
               <CloudUpload className="w-6 h-6" aria-hidden="true" />
             </div>
 
@@ -223,7 +223,7 @@ export function UploadQueueSection({
                 type="button"
                 onClick={openFilePicker}
                 disabled={isProcessing}
-                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] disabled:opacity-50 border border-[#CBD5E1] dark:border-[#2D3B52] rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] disabled:opacity-50 border border-[#CBD5E1] dark:border-[#334155] rounded-lg transition-colors duration-150 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F62FE] cursor-pointer"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
                 <span>Adicionar</span>
@@ -338,7 +338,7 @@ export function UploadQueueSection({
                 {loadedFiles.map((file) => (
                   <div
                     key={file.id}
-                    className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#141d2e] border border-[#CBD5E1] dark:border-[#233046] px-3 py-2.5 rounded-lg text-xs text-slate-700 dark:text-slate-200"
+                    className="flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] px-3 py-2.5 rounded-lg text-xs text-slate-700 dark:text-slate-200"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {file.kind === 'image' && file.previewUrl ? (

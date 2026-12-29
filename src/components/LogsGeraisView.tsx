@@ -472,7 +472,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
               setConfirmClear(false);
               setIsLoadExampleConfirmOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileInput className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Carregar Exemplo</span>
@@ -481,7 +481,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
           <button
             type="button"
             onClick={() => setConfirmClear(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Eraser className="w-3.5 h-3.5" />
             <span>Limpar</span>
@@ -492,7 +492,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Left: Template selection & dynamic parameters */}
         <div className="xl:col-span-5 space-y-5 xl:min-h-0 xl:h-full xl:overflow-y-auto xl:overscroll-contain xl:pr-1.5 xl:pb-2">
-          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-surface-card">
             {/* Search filter */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -589,7 +589,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                               aria-selected={isSelected}
                               data-list-row-btn="true"
                               onClick={() => handleTemplateChange(tpl.id)}
-                              className={`group w-full text-left px-3.5 py-2.5 text-sm font-medium flex items-center justify-between gap-3 transition-colors hover:bg-[#E8F0FE] dark:hover:bg-[#1C273A] cursor-pointer ${
+                              className={`group w-full text-left px-3.5 py-2.5 text-sm font-medium flex items-center justify-between gap-3 transition-colors hover:bg-[#E8F0FE] dark:hover:bg-[#1E2E4A] cursor-pointer ${
                                 isSelected ? 'bg-[#EFF5FF] dark:bg-[#17263E]' : ''
                               }`}
                             >
@@ -627,7 +627,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
                   className={`h-9 w-9 inline-flex items-center justify-center rounded border transition-colors shrink-0 cursor-pointer ${
                     isCurrentFavorite
                       ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 text-amber-500 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/25'
-                      : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-slate-400 hover:text-amber-500 hover:bg-slate-50 dark:hover:bg-[#1C273A]'
+                      : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-slate-400 hover:text-amber-500 hover:bg-slate-50 dark:hover:bg-[#1E2E4A]'
                   }`}
                 >
                   <Star className="w-4 h-4" fill={isCurrentFavorite ? 'currentColor' : 'none'} />
@@ -831,7 +831,7 @@ export const LogsGeraisView: React.FC<LogsGeraisViewProps> = ({
 
         {/* Right: Pinned Action Bar + Placeholder alert + Dark Log Console */}
         <div className="xl:col-span-7 space-y-3 xl:space-y-0 xl:flex xl:flex-col xl:gap-3 xl:min-h-0 xl:h-full xl:pb-1">
-          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-3 shadow-surface-card">
             <div className="min-w-0">
               <span className="text-xs font-semibold text-[#003865] dark:text-slate-100 truncate block max-w-[340px]">
                 {activeTitle}

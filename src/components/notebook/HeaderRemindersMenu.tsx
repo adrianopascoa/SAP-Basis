@@ -360,12 +360,12 @@ export const HeaderRemindersMenu: React.FC<HeaderRemindersMenuProps> = ({
               : 'Lembretes'
         }
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1C273A] transition-colors cursor-pointer !opacity-100"
+        className="relative w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#003865] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer !opacity-100"
       >
         <Bell className="w-4 h-4" aria-hidden="true" />
         {badgeCount > 0 && (
           <span
-            className={`absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold tabular-nums inline-flex items-center justify-center leading-none ring-2 ring-white dark:ring-[#111927] ${
+            className={`absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[11px] font-bold tabular-nums inline-flex items-center justify-center leading-none ring-2 ring-white dark:ring-[#111927] ${
               overdueCount > 0 ? 'bg-[#DA1E28] text-white' : 'bg-[#0F62FE] text-white'
             }`}
           >
@@ -378,7 +378,7 @@ export const HeaderRemindersMenu: React.FC<HeaderRemindersMenuProps> = ({
         <div
           role="dialog"
           aria-label="Lembretes rápidos"
-          className="absolute right-0 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] z-50 overflow-hidden"
+          className="absolute right-0 mt-2 w-[380px] max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-surface-modal z-50 overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 bg-[#F8FAFC] dark:bg-[#111927] border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-2">

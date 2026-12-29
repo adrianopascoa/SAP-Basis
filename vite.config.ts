@@ -227,9 +227,7 @@ export default defineConfig(() => {
               dest: path.resolve(distDir, 'tesseract/core'),
               filter: (filePath) =>
                 fs.statSync(filePath).isDirectory() ||
-                /^tesseract-core(?:-(?:relaxed)?simd)?-lstm\.wasm\.js$/.test(
-                  path.basename(filePath)
-                ),
+                path.basename(filePath) === 'tesseract-core-lstm.wasm.js',
             },
             {
               src: path.resolve(rootDir, 'node_modules/@tesseract.js-data/eng/4.0.0_best_int'),

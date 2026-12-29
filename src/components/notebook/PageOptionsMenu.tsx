@@ -128,7 +128,7 @@ export const PageOptionsMenu: React.FC<PageOptionsMenuProps> = ({
       role="menu"
       aria-label={`Opções da página ${page.title || 'Página sem título'}`}
       style={{ top: `${top}px`, left: `${left}px`, width: `${menuWidth}px` }}
-      className="fixed z-[9999] bg-white dark:bg-[#1E2530] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl py-1.5 text-xs select-none max-h-[calc(100vh-24px)] overflow-y-auto"
+      className="fixed z-[9999] bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-2xl py-1.5 text-xs select-none max-h-[calc(100vh-24px)] overflow-y-auto"
     >
       <button
         type="button"
@@ -283,7 +283,7 @@ export const PageOptionsMenu: React.FC<PageOptionsMenuProps> = ({
             <u>M</u>over ou Copiar...
           </span>
         </span>
-        <span className="text-[10px] text-slate-400 font-mono shrink-0">Ctrl+Alt+M</span>
+        <span className="text-[11px] text-slate-400 font-mono shrink-0">Ctrl+Alt+M</span>
       </button>
 
       <button
@@ -302,7 +302,7 @@ export const PageOptionsMenu: React.FC<PageOptionsMenuProps> = ({
             Nova Pág<u>i</u>na
           </span>
         </span>
-        <span className="text-[10px] text-slate-400 font-mono shrink-0">Ctrl+O</span>
+        <span className="text-[11px] text-slate-400 font-mono shrink-0">Ctrl+O</span>
       </button>
 
       <button
@@ -449,7 +449,7 @@ export const PageOptionsMenu: React.FC<PageOptionsMenuProps> = ({
             )}
           </span>
         </span>
-        <span className="text-[10px] text-slate-400 font-mono shrink-0">Ctrl+Q</span>
+        <span className="text-[11px] text-slate-400 font-mono shrink-0">Ctrl+Q</span>
       </button>
 
       <button
@@ -469,7 +469,7 @@ export const PageOptionsMenu: React.FC<PageOptionsMenuProps> = ({
           </span>
         </span>
         {versionCount > 0 && (
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] tabular-nums">
+          <span className="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] tabular-nums">
             {versionCount}
           </span>
         )}

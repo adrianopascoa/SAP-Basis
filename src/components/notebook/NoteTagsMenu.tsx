@@ -610,7 +610,7 @@ export const NoteTagsDropdown: React.FC<NoteTagsDropdownProps> = ({
                 className="w-full text-left px-2.5 py-1.5 hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] flex items-center gap-2.5 transition-colors !opacity-100"
               >
                 <span
-                  className="w-4 h-4 rounded text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+                  className="w-4 h-4 rounded text-[11px] font-bold inline-flex items-center justify-center shrink-0"
                   style={{ backgroundColor: ct.badgeBg, color: ct.badgeFg }}
                 >
                   {ct.symbol}

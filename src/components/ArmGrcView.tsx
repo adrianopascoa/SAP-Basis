@@ -389,7 +389,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
   const labelClass = 'block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1';
   const cardClass =
-    'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none';
+    'bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-4 shadow-surface-card';
   const cardHeadingClass =
     'text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2.5 border-b border-[#E0E4EC] dark:border-[#233046]';
 
@@ -629,7 +629,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           <button
             type="button"
             onClick={() => void handlePasteFromServiceNow()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] hover:bg-[#DBEAFE] dark:hover:bg-[#1F3252] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] bg-[#EFF5FF] dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] hover:bg-[#DBEAFE] dark:hover:bg-[#1F3252] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
             <span>Colar do ServiceNow</span>
@@ -641,7 +641,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               setIsClearMenuOpen(false);
               setIsLoadExampleConfirmOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <FileInput className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" />
             <span>Carregar Exemplo</span>
@@ -654,7 +654,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                 setIsClearMenuOpen(false);
                 setIsClearConfirmOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-l-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-l-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Eraser className="w-3.5 h-3.5" />
               <span>Limpar</span>
@@ -665,7 +665,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
               aria-expanded={isClearMenuOpen}
               aria-label="Mais opções de limpeza"
               onClick={() => setIsClearMenuOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#161F30] border border-l-0 border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-r-md transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center px-2 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#161F30] border border-l-0 border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-r-md transition-colors shrink-0 cursor-pointer"
             >
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${
@@ -732,7 +732,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                     className={`flex items-center gap-2.5 px-3 py-2 rounded border text-sm cursor-pointer transition-colors ${
                       checked
                         ? 'bg-[#EFF5FF] dark:bg-[#17263E] border-[#0F62FE] text-[#003865] dark:text-[#93C5FD] font-medium'
-                        : 'bg-white dark:bg-[#111927] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1C273A]'
+                        : 'bg-white dark:bg-[#111927] border-[#E0E4EC] dark:border-[#233046] text-[#1E293B] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#1E2E4A]'
                     }`}
                   >
                     <input
@@ -922,7 +922,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
           </section>
 
           {/* Gerador SNC */}
-          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-surface-card">
             <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
               Gerador SNC (AD)
             </h2>
@@ -972,7 +972,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
 
           {/* Aprovadores (Serv. Now) */}
           {form.requestType !== 'Delegação de aprovações' && (
-            <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+            <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-surface-card">
               <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
                 Aprovadores (Serv. Now)
               </h2>
@@ -1452,7 +1452,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
                             const reverted = clearAmbienteHistory();
                             setAmbienteHistory(reverted);
                           }}
-                          className="text-[10px] lowercase hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                          className="text-[11px] lowercase hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                         >
                           redefinir
                         </button>
@@ -1552,7 +1552,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
             </div>
           </section>
 
-          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <section className="bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-5 space-y-3.5 shadow-surface-card">
             <h2 className="text-sm font-semibold text-[#003865] dark:text-[#7CC4FF] pb-2 border-b border-[#E0E4EC] dark:border-[#233046]">
               Questionário
             </h2>
@@ -1576,7 +1576,7 @@ export const ArmGrcView: React.FC<ArmGrcViewProps> = ({
         {/* Column 3 (5 cols): Botões de Geração & Console de Log */}
         <div className="xl:col-span-5 space-y-5 xl:space-y-0 xl:flex xl:flex-col xl:gap-4 xl:min-h-0 xl:h-full xl:pb-1">
           {/* Action Buttons Card */}
-          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none">
+          <div className="shrink-0 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3 shadow-surface-card">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"

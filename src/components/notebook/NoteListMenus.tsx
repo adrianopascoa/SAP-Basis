@@ -439,7 +439,7 @@ export const BulletLibraryDropdown: React.FC<BulletLibraryDropdownProps> = ({
       }}
       className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
         openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-      } z-[9999] w-[274px] max-w-[calc(100vw-16px)] bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.22)] dark:shadow-[0_20px_44px_-8px_rgba(0,0,0,0.7)] overflow-y-auto overflow-x-hidden select-none`}
+      } z-[9999] w-[274px] max-w-[calc(100vw-16px)] bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-surface-menu overflow-y-auto overflow-x-hidden select-none`}
     >
       <div className="px-3 py-2 bg-[#F1F5F9] dark:bg-[#111927] border-b border-[#CBD5E1] dark:border-[#233046]">
         <p className="text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] leading-none">
@@ -514,7 +514,7 @@ export const NumberingLibraryDropdown: React.FC<NumberingLibraryDropdownProps> =
       }}
       className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${
         openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-      } z-[9999] w-[368px] max-w-[calc(100vw-16px)] bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-[0_14px_34px_-6px_rgba(15,23,42,0.22)] dark:shadow-[0_20px_44px_-8px_rgba(0,0,0,0.7)] overflow-y-auto overflow-x-hidden select-none`}
+      } z-[9999] w-[368px] max-w-[calc(100vw-16px)] bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 rounded-xl shadow-surface-menu overflow-y-auto overflow-x-hidden select-none`}
     >
       <div className="px-3 py-2 bg-[#F1F5F9] dark:bg-[#111927] border-b border-[#CBD5E1] dark:border-[#233046]">
         <p className="text-xs font-semibold text-[#003865] dark:text-[#7CC4FF] leading-none">
@@ -547,7 +547,7 @@ export const NumberingLibraryDropdown: React.FC<NumberingLibraryDropdownProps> =
                 <div className="w-full space-y-1">
                   {item.samples.map((marker, idx) => (
                     <div key={idx} className="flex items-center gap-1 leading-none">
-                      <span className="text-[10px] font-medium tabular-nums shrink-0 min-w-[14px] text-left">
+                      <span className="text-[11px] font-medium tabular-nums shrink-0 min-w-[14px] text-left">
                         {marker}
                       </span>
                       <span className="h-[1px] flex-1 bg-slate-400 dark:bg-slate-500" />

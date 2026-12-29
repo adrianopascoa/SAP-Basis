@@ -311,18 +311,15 @@
 
   async function findExistingBasisTab(configuredOrigin) {
     const allTabs = await chrome.tabs.query({});
-    const byOrigin = allTabs.find(
-      (t) => typeof t.url === 'string' && t.url.startsWith(configuredOrigin)
-    );
-    if (byOrigin) return byOrigin;
-
-    const byTitle = allTabs.find(
-      (t) =>
-        t.title === 'BASIS' &&
-        typeof t.url === 'string' &&
-        (t.url.startsWith('http://') || t.url.startsWith('https://'))
-    );
-    return byTitle || null;
+    const byOrigin = allTabs.find((t) => {
+      if (typeof t.url !== 'string') return false;
+      try {
+        return new URL(t.url).origin === configuredOrigin;
+      } catch {
+        return false;
+      }
+    });
+    return byOrigin || null;
   }
 
   async function sendPayloadToArm(requestType, fieldsToSend, clearCurrentFields) {
@@ -359,17 +356,7 @@
 
     const configuredOrigin = normalizeBaseUrl(state.appBaseUrl);
     const existingTab = await findExistingBasisTab(configuredOrigin);
-
-    let targetOrigin = configuredOrigin;
-    if (existingTab && typeof existingTab.url === 'string') {
-      try {
-        targetOrigin = new URL(existingTab.url).origin;
-      } catch {
-        targetOrigin = configuredOrigin;
-      }
-    }
-
-    const targetUrl = `${targetOrigin}/#/arm-grc?armImport=${encoded}`;
+    const targetUrl = `${configuredOrigin}/#/arm-grc?armImport=${encoded}`;
 
     if (existingTab && typeof existingTab.id === 'number') {
       await chrome.tabs.update(existingTab.id, { url: targetUrl, active: true });

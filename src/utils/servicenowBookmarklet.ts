@@ -110,7 +110,7 @@ function loadState(){
       return {
         fields:p&&typeof p.fields==='object'&&p.fields?p.fields:{},
         history:Array.isArray(p&&p.history)?p.history:[],
-        origin:(p&&typeof p.origin==='string'&&p.origin)||APP_ORIGIN
+        origin:APP_ORIGIN
       };
     }
   }catch(e){}
@@ -368,9 +368,9 @@ function sendToTarget(target,subType,fieldsObj,clearAfter,copyOnly){
   }
 
   var url=isBrm
-    ? state.origin+'/#/brm-manutencao?brmImport='+encoded
-    : state.origin+'/#/arm-grc?armImport='+encoded;
-  window.open(url,'_blank');
+    ? APP_ORIGIN+'/#/brm-manutencao?brmImport='+encoded
+    : APP_ORIGIN+'/#/arm-grc?armImport='+encoded;
+  window.open(url,'_blank','noopener,noreferrer');
   showToast('Enviado para '+target+' ('+subType+')');
 }
 

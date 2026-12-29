@@ -387,7 +387,7 @@ interface NotebookRibbonProps {
   onToggleKeepAlwaysVisible: () => void;
 }
 
-export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
+export const NotebookRibbon = React.memo<NotebookRibbonProps>(({
   notebookTitle,
   notebooks,
   activeNotebookId,
@@ -1064,13 +1064,13 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                           {cloudError.userActionHint}
                         </p>
                         {cloudError.technicalDetail && (
-                          <p className="text-[10px] leading-snug font-mono text-amber-800/75 dark:text-amber-300/75 whitespace-normal break-words [overflow-wrap:anywhere]">
+                          <p className="text-[11px] leading-snug font-mono text-amber-800/75 dark:text-amber-300/75 whitespace-normal break-words [overflow-wrap:anywhere]">
                             Detalhe: {cloudError.technicalDetail}
                           </p>
                         )}
                         {cloudError.heavyItems && cloudError.heavyItems.length > 0 && (
                           <div className="pt-1 border-t border-amber-200/70 dark:border-amber-800/50 space-y-1">
-                            <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900/90 dark:text-amber-200/90">
+                            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-900/90 dark:text-amber-200/90">
                               Maiores itens:
                             </p>
                             <ul className="space-y-0.5 text-[11px] text-amber-900 dark:text-amber-200">
@@ -1129,7 +1129,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                             )}
                           </button>
                         </div>
-                        <pre className="max-h-28 overflow-auto rounded bg-slate-900 text-slate-100 p-2 text-[10px] leading-relaxed font-mono">
+                        <pre className="max-h-28 overflow-auto rounded bg-slate-900 text-slate-100 p-2 text-[11px] leading-relaxed font-mono">
                           {BASISNOTE_CLOUD_SETUP_SQL}
                         </pre>
                       </div>
@@ -1330,7 +1330,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </p>
                     </div>
                     <div className="px-3 py-1.5 border-t border-[#E0E4EC] dark:border-[#334155] flex items-center gap-1.5 text-[11px] font-medium text-[#0070F2] dark:text-[#60A5FA] bg-white/60 dark:bg-black/15">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current text-[10px] font-bold">
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current text-[11px] font-bold">
                         ?
                       </span>
                       <span>Dê-me mais informações</span>
@@ -2153,7 +2153,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                         onMouseDown={keepFocus}
                         onClick={() => handleInsertSymbolGlyph(sym)}
                         title={`Inserir ${sym}`}
-                        className="h-9 rounded flex items-center justify-center text-base font-normal text-[#1E293B] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#263348] hover:bg-[#EFF5FF] dark:hover:bg-[#334155] border border-transparent hover:border-[#0F62FE]/40 transition-colors"
+                        className="h-9 rounded flex items-center justify-center text-base font-normal text-[#1E293B] dark:text-[#F1F5F9] bg-[#F8FAFC] dark:bg-[#1C273A] hover:bg-[#EFF5FF] dark:hover:bg-[#334155] border border-transparent hover:border-[#0F62FE]/40 transition-colors"
                       >
                         {sym}
                       </button>
@@ -2205,7 +2205,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <Layers className="w-3.5 h-3.5 text-[#0F62FE]" />
                 <span>Versões de Página</span>
                 {activePageVersionCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[10px] font-bold tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[11px] font-bold tabular-nums">
                     {activePageVersionCount}
                   </span>
                 )}
@@ -2241,7 +2241,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                       </span>
                     </span>
                     {activePageVersionCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[10px] font-bold tabular-nums shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#EFF5FF] dark:bg-[#0F62FE]/25 text-[#0F62FE] dark:text-[#7CC4FF] text-[11px] font-bold tabular-nums shrink-0">
                         {activePageVersionCount}
                       </span>
                     )}
@@ -2327,7 +2327,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                 <Trash2 className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 <span>Lixeira do Bloco de Anotações</span>
                 {(trashedPageCount > 0 || trashedNotebooks.length > 0) && (
-                  <span className="px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[10px] font-bold tabular-nums">
+                  <span className="px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[11px] font-bold tabular-nums">
                     {trashedPageCount + trashedNotebooks.length}
                   </span>
                 )}
@@ -2605,7 +2605,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
               >
                 <Languages className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 <span>Idioma</span>
-                <span className="text-[10px] font-bold text-[#0F62FE]">
+                <span className="text-[11px] font-bold text-[#0F62FE]">
                   {SPELL_LANGUAGE_OPTIONS.find((l) => l.id === spellLanguage)?.short}
                 </span>
                 <ChevronDown className="w-3 h-3 text-slate-500 dark:text-slate-400" />
@@ -2837,7 +2837,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                               onSetRuleLines(opt.id);
                               setOpenMenu(null);
                             }}
-                            className={`h-10 rounded border flex items-center justify-center text-[10px] font-semibold overflow-hidden ${
+                            className={`h-10 rounded border flex items-center justify-center text-[11px] font-semibold overflow-hidden ${
                               isSel
                                 ? 'border-[#0F62FE] ring-2 ring-[#0F62FE]/30 bg-[#EFF5FF] dark:bg-[#1E2E4A]'
                                 : 'border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] hover:border-[#0F62FE]'
@@ -2855,7 +2855,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                             }
                           >
                             {opt.step === 0 ? (
-                              <span className="text-[9px] text-slate-600 dark:text-slate-300">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-300">
                                 Nenhum
                               </span>
                             ) : null}
@@ -3195,14 +3195,14 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                             }}
                             className="flex-1 text-left min-w-0 flex items-center gap-2 !opacity-100"
                           >
-                            <span className="w-5 h-5 rounded bg-[#003865] dark:bg-[#0F62FE] text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                            <span className="w-5 h-5 rounded bg-[#003865] dark:bg-[#0F62FE] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
                               B
                             </span>
                             <div className="min-w-0 flex-1">
                               <p className="font-semibold text-[#003865] dark:text-slate-100 truncate">
                                 {nb.title}
                               </p>
-                              <p className="text-[10px] text-slate-400 tabular-nums">
+                              <p className="text-[11px] text-slate-400 tabular-nums">
                                 {nb.tabs.length} seção(ões) · {totalPages} página(s)
                               </p>
                             </div>
@@ -3286,7 +3286,7 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
                           <p className="font-semibold text-slate-700 dark:text-slate-200 truncate">
                             {entry.notebook.title}
                           </p>
-                          <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400">
                             Expira em {daysLeft} {daysLeft === 1 ? 'dia' : 'dias'}
                           </p>
                         </div>
@@ -3333,4 +3333,4 @@ export const NotebookRibbon: React.FC<NotebookRibbonProps> = ({
       />
     </div>
   );
-};
+});

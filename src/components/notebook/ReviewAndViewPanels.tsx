@@ -80,7 +80,7 @@ interface HistorySidePanelProps {
   onClose: () => void;
 }
 
-export const HistorySidePanel: React.FC<HistorySidePanelProps> = ({
+export const HistorySidePanel = React.memo<HistorySidePanelProps>(({
   mode,
   notebook,
   unlockedTabIds,
@@ -113,7 +113,7 @@ export const HistorySidePanel: React.FC<HistorySidePanelProps> = ({
   }, [mode, notebook, unlockedTabIds, recentRange, authorQuery, defaultAuthor]);
 
   return (
-    <div className="shrink-0 p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#141D2E] space-y-2.5">
+    <div className="shrink-0 p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#161F30] space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {mode === 'recent' ? (
@@ -241,7 +241,7 @@ export const HistorySidePanel: React.FC<HistorySidePanelProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // ---------- 2. Lixeira do Bloco de Anotações Modal ----------
 
@@ -256,7 +256,7 @@ interface NotebookTrashModalProps {
   onClose: () => void;
 }
 
-export const NotebookTrashModal: React.FC<NotebookTrashModalProps> = ({
+export const NotebookTrashModal = React.memo<NotebookTrashModalProps>(({
   notebook,
   trashedNotebooks,
   onRestorePage,
@@ -275,7 +275,7 @@ export const NotebookTrashModal: React.FC<NotebookTrashModalProps> = ({
       aria-labelledby="nb-trash-modal-title"
       className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-2xl p-5 space-y-4">
+      <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-surface-modal w-full max-w-2xl p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
           <div className="flex items-center gap-2">
             <Trash2 className="w-4 h-4 text-[#0F62FE]" />
@@ -425,7 +425,7 @@ export const NotebookTrashModal: React.FC<NotebookTrashModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // ---------- 3. Revisão Side / Top Drawer Panel ----------
 
@@ -476,7 +476,7 @@ function speakSpellText(text: string, lang: SpellLanguage, spellOut = false): vo
   }
 }
 
-export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
+export const ReviewDrawerPanel = React.memo<ReviewDrawerPanelProps>(({
   activeTabMode,
   onChangeMode,
   notebook,
@@ -814,14 +814,14 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               aria-label="Alternar ferramenta de revisão"
               aria-expanded={modeMenuOpen}
               title="Alternar ferramenta de revisão"
-              className="w-7 h-7 inline-flex items-center justify-center rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#E5E7EB] dark:hover:bg-[#2C2C2C] !opacity-100"
+              className="w-7 h-7 inline-flex items-center justify-center rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#E5E7EB] dark:hover:bg-[#1E2E4A] !opacity-100"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
             {modeMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-8 z-50 w-56 rounded-md border border-[#CBD5E1] dark:border-[#3A3A3A] bg-[#FFFFFF] dark:bg-[#242424] shadow-xl py-1"
+                className="absolute right-0 top-8 z-50 w-56 rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#242424] shadow-xl py-1"
               >
                 {reviewModes.map(({ id, label, Icon, badge }) => (
                   <button
@@ -835,8 +835,8 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                     }}
                     className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 !opacity-100 ${
                       activeTabMode === id
-                        ? 'bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] font-semibold'
-                        : 'text-[#1E293B] dark:text-[#E5E7EB] hover:bg-[#F1F5F9] dark:hover:bg-[#323232]'
+                        ? 'bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] font-semibold'
+                        : 'text-[#1E293B] dark:text-[#E5E7EB] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0 truncate">
@@ -844,7 +844,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                       <span className="truncate">{label}</span>
                     </span>
                     {badge > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-[#E2E8F0] dark:bg-[#3A3A3A] text-[#334155] dark:text-[#E5E7EB]">
+                      <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[#E2E8F0] dark:bg-[#1C273A] text-[#334155] dark:text-[#E5E7EB]">
                         {badge}
                       </span>
                     )}
@@ -859,7 +859,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
             onClick={onClose}
             aria-label="Fechar Revisão de Texto"
             title="Fechar"
-            className="w-7 h-7 inline-flex items-center justify-center rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#E5E7EB] dark:hover:bg-[#2C2C2C] !opacity-100"
+            className="w-7 h-7 inline-flex items-center justify-center rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#E5E7EB] dark:hover:bg-[#1E2E4A] !opacity-100"
           >
             <X className="w-4 h-4" />
           </button>
@@ -891,7 +891,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                         setActiveIssueIdx((i) => (i <= 0 ? spellIssues.length - 1 : i - 1))
                       }
                       aria-label="Erro anterior"
-                      className="p-0.5 rounded hover:bg-[#E5E7EB] dark:hover:bg-[#2C2C2C] !opacity-100"
+                      className="p-0.5 rounded hover:bg-[#E5E7EB] dark:hover:bg-[#1E2E4A] !opacity-100"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
@@ -905,7 +905,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                         setActiveIssueIdx((i) => (i >= spellIssues.length - 1 ? 0 : i + 1))
                       }
                       aria-label="Próximo erro"
-                      className="p-0.5 rounded hover:bg-[#E5E7EB] dark:hover:bg-[#2C2C2C] !opacity-100"
+                      className="p-0.5 rounded hover:bg-[#E5E7EB] dark:hover:bg-[#1E2E4A] !opacity-100"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -915,7 +915,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
             </div>
 
             {!currentIssue ? (
-              <div className="my-6 rounded-md border border-[#D8DDE6] dark:border-[#343434] bg-[#FFFFFF] dark:bg-[#222222] p-4 text-center space-y-2.5">
+              <div className="my-6 rounded-md border border-[#D8DDE6] dark:border-[#343434] bg-[#FFFFFF] dark:bg-[#1C273A] p-4 text-center space-y-2.5">
                 <CheckCircle2 className="w-6 h-6 text-[#15803D] dark:text-[#4ADE80] mx-auto" />
                 <p className="text-[13px] font-medium text-[#111827] dark:text-[#F3F4F6]">
                   Verificação ortográfica concluída
@@ -931,7 +931,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                     setIgnoredSpellWords({});
                     setSpellRecheckTick((n) => n + 1);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#F8FAFC] dark:bg-[#2A2A2A] hover:bg-[#EFF5FF] dark:hover:bg-[#333333] text-xs font-medium text-[#1E293B] dark:text-[#F3F4F6] !opacity-100"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#2A2A2A] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] text-xs font-medium text-[#1E293B] dark:text-[#F3F4F6] !opacity-100"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Verificar novamente</span>
@@ -945,7 +945,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 </p>
 
                 {/* Misspelled Word Box with red wavy underline + Read Aloud icon */}
-                <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#252525] px-3 py-2.5 min-h-[60px] flex items-center justify-between gap-2 focus-within:border-[#0F62FE] dark:focus-within:border-[#60A5FA]">
+                <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#1C273A] px-3 py-2.5 min-h-[60px] flex items-center justify-between gap-2 focus-within:border-[#0F62FE] dark:focus-within:border-[#60A5FA]">
                   <div className="flex-1 min-w-0 flex flex-col gap-1">
                     <input
                       type="text"
@@ -978,7 +978,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                     onClick={() => speakSpellText(editedWordDraft || currentIssue.word, spellLanguage)}
                     aria-label="Ler palavra em voz alta"
                     title="Ler em Voz Alta"
-                    className="p-1.5 rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#F1F5F9] dark:hover:bg-[#333333] shrink-0 !opacity-100"
+                    className="p-1.5 rounded text-[#475569] dark:text-[#D1D5DB] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] shrink-0 !opacity-100"
                   >
                     <Volume2 className="w-5 h-5" />
                   </button>
@@ -989,13 +989,13 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                   <p className="text-[13px] text-[#4B5563] dark:text-[#D1D5DB]">Sugestões</p>
 
                   {currentIssue.suggestions.length > 0 ? (
-                    <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#222222] divide-y divide-[#E2E8F0] dark:divide-[#404040]">
+                    <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#1C273A] divide-y divide-[#E2E8F0] dark:divide-[#233046]">
                       {currentIssue.suggestions.map((item, idx) => {
                         const isMenuOpen = openSuggestionMenuIdx === idx;
                         return (
                           <div
                             key={`${item.word}-${idx}`}
-                            className="relative flex items-center justify-between hover:bg-[#F1F5F9] dark:hover:bg-[#2E2E2E] transition-colors first:rounded-t last:rounded-b"
+                            className="relative flex items-center justify-between hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] transition-colors first:rounded-t last:rounded-b"
                           >
                             <button
                               type="button"
@@ -1024,7 +1024,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                               }}
                               aria-label={`Mais opções para ${item.word}`}
                               aria-expanded={isMenuOpen}
-                              className="px-2.5 self-stretch inline-flex items-center justify-center text-[#64748B] dark:text-[#D1D5DB] hover:bg-[#E2E8F0]/70 dark:hover:bg-[#3A3A3A] !opacity-100"
+                              className="px-2.5 self-stretch inline-flex items-center justify-center text-[#64748B] dark:text-[#D1D5DB] hover:bg-[#E2E8F0]/70 dark:hover:bg-[#1E2E4A] !opacity-100"
                             >
                               <ChevronDown className="w-4 h-4" />
                             </button>
@@ -1032,7 +1032,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                             {isMenuOpen && (
                               <div
                                 role="menu"
-                                className="absolute right-2 top-[calc(100%-4px)] z-50 w-44 rounded-md border border-[#CBD5E1] dark:border-[#454545] bg-[#FFFFFF] dark:bg-[#262626] shadow-xl py-1 text-xs"
+                                className="absolute right-2 top-[calc(100%-4px)] z-50 w-44 rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] shadow-xl py-1 text-xs"
                               >
                                 <button
                                   type="button"
@@ -1042,7 +1042,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                                     speakSpellText(item.word, spellLanguage, false);
                                     setOpenSuggestionMenuIdx(null);
                                   }}
-                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#353535] !opacity-100"
+                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] !opacity-100"
                                 >
                                   Ler em Voz Alta
                                 </button>
@@ -1054,11 +1054,11 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                                     speakSpellText(item.word, spellLanguage, true);
                                     setOpenSuggestionMenuIdx(null);
                                   }}
-                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#353535] !opacity-100"
+                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] !opacity-100"
                                 >
                                   Soletrar
                                 </button>
-                                <div className="my-1 border-t border-[#E2E8F0] dark:border-[#3A3A3A]" />
+                                <div className="my-1 border-t border-[#E2E8F0] dark:border-[#334155]" />
                                 <button
                                   type="button"
                                   role="menuitem"
@@ -1067,7 +1067,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                                     setOpenSuggestionMenuIdx(null);
                                     onApplySpellReplacement(currentIssue.word, item.word, false);
                                   }}
-                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#353535] !opacity-100"
+                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] !opacity-100"
                                 >
                                   Alterar
                                 </button>
@@ -1079,7 +1079,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                                     setOpenSuggestionMenuIdx(null);
                                     onApplySpellReplacement(currentIssue.word, item.word, true);
                                   }}
-                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#353535] !opacity-100"
+                                  className="w-full px-3 py-1.5 text-left text-[#1E293B] dark:text-[#F3F4F6] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A] !opacity-100"
                                 >
                                   Alterar Tudo
                                 </button>
@@ -1090,7 +1090,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                       })}
                     </div>
                   ) : (
-                    <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#222222] px-3.5 py-3 text-xs text-[#64748B] dark:text-[#9CA3AF]">
+                    <div className="rounded border border-[#BFC7D5] dark:border-[#525252] bg-[#FFFFFF] dark:bg-[#1C273A] px-3.5 py-3 text-xs text-[#64748B] dark:text-[#9CA3AF]">
                       Nenhuma sugestão disponível. Edite a palavra acima e pressione Enter para corrigir.
                     </div>
                   )}
@@ -1140,7 +1140,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
             )}
 
             {/* Bottom Language Footer matching OneNote */}
-            <div className="mt-4 pt-3 border-t border-[#D8DDE6] dark:border-[#3A3A3A] flex items-center justify-between gap-2">
+            <div className="mt-4 pt-3 border-t border-[#D8DDE6] dark:border-[#334155] flex items-center justify-between gap-2">
               <div ref={langMenuRef} className="relative">
                 <button
                   type="button"
@@ -1155,7 +1155,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 {langMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute left-0 bottom-8 z-50 w-48 rounded-md border border-[#CBD5E1] dark:border-[#454545] bg-[#FFFFFF] dark:bg-[#262626] shadow-xl py-1 text-xs"
+                    className="absolute left-0 bottom-8 z-50 w-48 rounded-md border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] shadow-xl py-1 text-xs"
                   >
                     {SPELL_LANGUAGE_OPTIONS.map((opt) => (
                       <button
@@ -1169,8 +1169,8 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                         }}
                         className={`w-full px-3 py-1.5 text-left flex items-center justify-between !opacity-100 ${
                           spellLanguage === opt.id
-                            ? 'bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] font-semibold'
-                            : 'text-[#1E293B] dark:text-[#E5E7EB] hover:bg-[#F1F5F9] dark:hover:bg-[#353535]'
+                            ? 'bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] font-semibold'
+                            : 'text-[#1E293B] dark:text-[#E5E7EB] hover:bg-[#F1F5F9] dark:hover:bg-[#1E2E4A]'
                         }`}
                       >
                         <span>{opt.label}</span>
@@ -1214,7 +1214,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 value={synQuery}
                 onChange={(e) => setSynQuery(e.target.value)}
                 placeholder="Digite uma palavra..."
-                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2.5 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:border-[#0F62FE] focus:outline-none"
+                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2.5 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:border-[#0F62FE] focus:outline-none"
               />
               <button
                 type="submit"
@@ -1226,11 +1226,11 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
 
             {synResults.length > 0 ? (
               <div className="space-y-2">
-                <div className="rounded border border-[#D8DDE6] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#222222] divide-y divide-[#E2E8F0] dark:divide-[#343434]">
+                <div className="rounded border border-[#D8DDE6] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] divide-y divide-[#E2E8F0] dark:divide-[#233046]">
                   {synResults.map((syn) => (
                     <div
                       key={syn}
-                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-[#F8FAFC] dark:hover:bg-[#2C2C2C]"
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-[#F8FAFC] dark:hover:bg-[#1E2E4A]"
                     >
                       <span className="font-semibold text-[#111827] dark:text-[#F3F4F6] truncate">
                         {syn}
@@ -1282,12 +1282,12 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               Verificar Acessibilidade
             </h3>
             {accessibilityIssues.length === 0 ? (
-              <div className="rounded border border-[#D8DDE6] dark:border-[#3A3A3A] bg-[#FFFFFF] dark:bg-[#222222] p-4 text-center text-xs text-emerald-700 dark:text-emerald-400 flex flex-col items-center gap-2">
+              <div className="rounded border border-[#D8DDE6] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] p-4 text-center text-xs text-emerald-700 dark:text-emerald-400 flex flex-col items-center gap-2">
                 <CheckCircle2 className="w-5 h-5" />
                 <span>Nenhum problema de acessibilidade encontrado nesta página.</span>
               </div>
             ) : (
-              <div className="rounded border border-[#D8DDE6] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#222222] divide-y divide-[#E2E8F0] dark:divide-[#343434]">
+              <div className="rounded border border-[#D8DDE6] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] divide-y divide-[#E2E8F0] dark:divide-[#233046]">
                 {accessibilityIssues.map((issue) => (
                   <div key={issue.id} className="p-3 space-y-2 text-xs">
                     <div className="flex items-start gap-2 min-w-0">
@@ -1311,7 +1311,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                         type="button"
                         data-list-row-btn="true"
                         onClick={onFocusPageTitle}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
                       >
                         Editar Título
                       </button>
@@ -1322,7 +1322,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                         type="button"
                         data-list-row-btn="true"
                         onClick={() => onFixTableHeaders(issue.elementIndex!)}
-                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
+                        className="px-2.5 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
                       >
                         Promover Cabeçalho
                       </button>
@@ -1340,7 +1340,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                             }))
                           }
                           placeholder="Descreva a imagem (alt)..."
-                          className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FAFAFA] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                          className="flex-1 min-w-0 h-7 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                         />
                         <button
                           type="button"
@@ -1374,7 +1374,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 aria-label="Idioma de origem"
                 value={transSourceLang}
                 onChange={(e) => setTransSourceLang(e.target.value as SpellLanguage)}
-                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
               >
                 {SPELL_LANGUAGE_OPTIONS.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -1390,7 +1390,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                   setTransTargetLang(transSourceLang);
                 }}
                 title="Inverter idiomas"
-                className="p-1.5 rounded border border-[#CBD5E1] dark:border-[#404040] text-slate-600 dark:text-slate-300 shrink-0 !opacity-100"
+                className="p-1.5 rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300 shrink-0 !opacity-100"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
               </button>
@@ -1398,7 +1398,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 aria-label="Idioma de destino"
                 value={transTargetLang}
                 onChange={(e) => setTransTargetLang(e.target.value as SpellLanguage)}
-                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                className="flex-1 min-w-0 h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
               >
                 {SPELL_LANGUAGE_OPTIONS.map((l) => (
                   <option key={l.id} value={l.id}>
@@ -1413,7 +1413,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               value={transInput}
               onChange={(e) => setTransInput(e.target.value)}
               placeholder="Texto original para tradução..."
-              className="w-full rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] p-2 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:border-[#0F62FE] focus:outline-none"
+              className="w-full rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] p-2 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:border-[#0F62FE] focus:outline-none"
             />
 
             <button
@@ -1430,18 +1430,18 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               readOnly
               value={transOutput}
               placeholder="Resultado traduzido aparecerá aqui..."
-              className="w-full rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#222222] p-2 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:outline-none"
+              className="w-full rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] p-2 text-xs text-[#1E293B] dark:text-[#F3F4F6] focus:outline-none"
             />
 
             {transOutput && (
               <div className="space-y-1.5">
-                <p className="text-[10px] text-slate-400">{transInfo}</p>
+                <p className="text-[11px] text-slate-400">{transInfo}</p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     data-list-row-btn="true"
                     onClick={() => onReplaceSelectionOrInsert(transOutput, 'replace')}
-                    className="px-2 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
+                    className="px-2 py-1 text-[11px] font-semibold bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] rounded !opacity-100"
                   >
                     Substituir
                   </button>
@@ -1449,7 +1449,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                     type="button"
                     data-list-row-btn="true"
                     onClick={() => onReplaceSelectionOrInsert(transOutput, 'insert')}
-                    className="px-2 py-1 text-[11px] font-semibold border border-[#CBD5E1] dark:border-[#404040] rounded text-[#1E293B] dark:text-[#E5E7EB] !opacity-100"
+                    className="px-2 py-1 text-[11px] font-semibold border border-[#CBD5E1] dark:border-[#334155] rounded text-[#1E293B] dark:text-[#E5E7EB] !opacity-100"
                   >
                     Inserir
                   </button>
@@ -1460,7 +1460,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                       void copyTextToClipboard(transOutput);
                       onNotify?.('success', 'Tradução copiada');
                     }}
-                    className="px-2 py-1 text-[11px] border border-[#CBD5E1] dark:border-[#404040] rounded text-[#475569] dark:text-[#D1D5DB] !opacity-100"
+                    className="px-2 py-1 text-[11px] border border-[#CBD5E1] dark:border-[#334155] rounded text-[#475569] dark:text-[#D1D5DB] !opacity-100"
                   >
                     Copiar
                   </button>
@@ -1478,11 +1478,11 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
             </h3>
             <form onSubmit={handleCreateLinkedNote} className="space-y-2">
               <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">Tipo</label>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Tipo</label>
                 <select
                   value={linkMode}
                   onChange={(e) => setLinkMode(e.target.value as 'page' | 'url')}
-                  className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                  className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                 >
                   <option value="page">Outra Página</option>
                   <option value="url">Link / Chamado</option>
@@ -1492,13 +1492,13 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               {linkMode === 'page' ? (
                 <>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                       Seção
                     </label>
                     <select
                       value={linkTargetTabId}
                       onChange={(e) => setLinkTargetTabId(e.target.value)}
-                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                     >
                       {notebook.tabs.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -1508,13 +1508,13 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                       Página
                     </label>
                     <select
                       value={linkTargetPageId}
                       onChange={(e) => setLinkTargetPageId(e.target.value)}
-                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                     >
                       {(notebook.tabs.find((t) => t.id === linkTargetTabId)?.pages || []).map(
                         (p) => (
@@ -1529,7 +1529,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
               ) : (
                 <>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                       Título
                     </label>
                     <input
@@ -1537,11 +1537,11 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                       value={linkUrlTitle}
                       onChange={(e) => setLinkUrlTitle(e.target.value)}
                       placeholder="Ex.: Ticket #40212"
-                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                       URL
                     </label>
                     <input
@@ -1550,14 +1550,14 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                       value={linkUrlHref}
                       onChange={(e) => setLinkUrlHref(e.target.value)}
                       placeholder="https://..."
-                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs font-mono text-[#1E293B] dark:text-[#F3F4F6]"
+                      className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs font-mono text-[#1E293B] dark:text-[#F3F4F6]"
                     />
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">
                   Observação
                 </label>
                 <input
@@ -1565,7 +1565,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                   value={linkNoteComment}
                   onChange={(e) => setLinkNoteComment(e.target.value)}
                   placeholder="Contexto..."
-                  className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#252525] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
+                  className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A] px-2 text-xs text-[#1E293B] dark:text-[#F3F4F6]"
                 />
               </div>
 
@@ -1587,7 +1587,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                 {linkedList.map((ref) => (
                   <div
                     key={ref.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-[#D8DDE6] dark:border-[#404040] bg-[#FFFFFF] dark:bg-[#222222]"
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded border border-[#D8DDE6] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1C273A]"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-[#003865] dark:text-[#93C5FD] truncate">
@@ -1605,7 +1605,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                           type="button"
                           data-list-row-btn="true"
                           onClick={() => onJumpToPage(ref.targetTabId!, ref.targetPageId!)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold !opacity-100"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold !opacity-100"
                         >
                           <FileText className="w-3 h-3" />
                           <span>Abrir</span>
@@ -1617,7 +1617,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
                               href={safeRefUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#2D3B52] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#EFF5FF] dark:bg-[#1C273A] text-[#0F62FE] dark:text-[#93C5FD] text-[11px] font-semibold"
                             >
                               <ExternalLink className="w-3 h-3" />
                               <span>Visitar</span>
@@ -1643,7 +1643,7 @@ export const ReviewDrawerPanel: React.FC<ReviewDrawerPanelProps> = ({
       </div>
     </aside>
   );
-};
+});
 
 // ---------- 4. Leitura Avançada (Immersive Reader Modal) ----------
 
@@ -1653,7 +1653,7 @@ interface ImmersiveReaderModalProps {
   onClose: () => void;
 }
 
-export const ImmersiveReaderModal: React.FC<ImmersiveReaderModalProps> = ({
+export const ImmersiveReaderModal = React.memo<ImmersiveReaderModalProps>(({
   page,
   language,
   onClose,
@@ -1897,7 +1897,7 @@ export const ImmersiveReaderModal: React.FC<ImmersiveReaderModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // ---------- 5. Legendas ao Vivo Strip ----------
 
@@ -1907,7 +1907,7 @@ interface LiveCaptionsStripProps {
   onClose: () => void;
 }
 
-export const LiveCaptionsStrip: React.FC<LiveCaptionsStripProps> = ({
+export const LiveCaptionsStrip = React.memo<LiveCaptionsStripProps>(({
   language,
   onInsertCaptionText,
   onClose,
@@ -2092,7 +2092,7 @@ export const LiveCaptionsStrip: React.FC<LiveCaptionsStripProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // ---------- 6. Tamanho do Papel Modal ----------
 
@@ -2102,7 +2102,7 @@ interface PaperSizeModalProps {
   onClose: () => void;
 }
 
-export const PaperSizeModal: React.FC<PaperSizeModalProps> = ({
+export const PaperSizeModal = React.memo<PaperSizeModalProps>(({
   currentSize,
   onSelectSize,
   onClose,
@@ -2114,7 +2114,7 @@ export const PaperSizeModal: React.FC<PaperSizeModalProps> = ({
       aria-labelledby="paper-size-title"
       className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
-      <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
+      <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-surface-modal w-full max-w-md p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
           <h3 id="paper-size-title" className="text-sm font-bold text-[#003865] dark:text-[#7CC4FF]">
             Tamanho do Papel
@@ -2171,7 +2171,7 @@ export const PaperSizeModal: React.FC<PaperSizeModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 // ---------- 7. Nova Anotação Rápida Floating Modal ----------
 
@@ -2180,7 +2180,7 @@ interface QuickStickyNoteModalProps {
   onClose: () => void;
 }
 
-export const QuickStickyNoteModal: React.FC<QuickStickyNoteModalProps> = ({
+export const QuickStickyNoteModal = React.memo<QuickStickyNoteModalProps>(({
   onSaveAsNewPage,
   onClose,
 }) => {
@@ -2247,4 +2247,4 @@ export const QuickStickyNoteModal: React.FC<QuickStickyNoteModalProps> = ({
       </div>
     </div>
   );
-};
+});

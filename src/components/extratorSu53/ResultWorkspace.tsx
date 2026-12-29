@@ -839,7 +839,7 @@ export function ResultWorkspace({
       <section
         id="resumo"
         aria-labelledby="painel-diagnostico-heading"
-        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden transition-colors duration-200"
+        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card overflow-hidden transition-colors duration-200"
       >
         {/* Cabeçalho do Painel 02 */}
         <div className="px-6 py-5 border-b border-[#E0E4EC] dark:border-[#233046] flex items-start justify-between gap-4">
@@ -947,7 +947,7 @@ export function ResultWorkspace({
           Resumo do Lote Extraído
         </h2>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
               {identifiedUsersCount > 1
                 ? `Usuários (${identifiedUsersCount})`
@@ -962,7 +962,7 @@ export function ResultWorkspace({
                 : result.metadata.user}
             </span>
           </div>
-          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Sistema / Mandante</span>
             <span
               className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 font-mono mt-1.5 block truncate"
@@ -971,13 +971,13 @@ export function ResultWorkspace({
               {result.metadata.sys}
             </span>
           </div>
-          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Objetos Únicos</span>
             <span className="text-sm sm:text-base font-bold text-[#0F62FE] dark:text-sky-400 font-mono tabular-nums mt-1.5 block">
               {userScopedObjects.length}
             </span>
           </div>
-          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none transition-colors duration-200">
+          <div className="bg-white dark:bg-[#111927] p-4 sm:p-5 rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card transition-colors duration-200">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">Arquivos / Linhas</span>
             <span className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5 block">
               {result.metadata.rowLabel}
@@ -990,10 +990,10 @@ export function ResultWorkspace({
       <section
         id="log-consolidado"
         aria-labelledby="log-consolidado-heading"
-        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden flex flex-col transition-colors duration-200"
+        className="bg-white dark:bg-[#111927] rounded-lg border border-[#CBD5E1] dark:border-[#233046] shadow-surface-card overflow-hidden flex flex-col transition-colors duration-200"
       >
         {/* Cabeçalho do Resultado */}
-        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#161F30] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
             <span
               aria-hidden="true"

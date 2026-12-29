@@ -125,7 +125,7 @@ interface FileBackstageViewProps {
   ) => void;
 }
 
-export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
+export const FileBackstageView = React.memo<FileBackstageViewProps>(({
   workspace,
   activeNotebook,
   activeTab,
@@ -1886,7 +1886,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             id: 'onepkg' as const,
                             label: 'Pacote de Arquivo Único do OneNote (*.onepkg)',
                             badge: (
-                              <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[10px] font-bold inline-flex items-center justify-center">
+                              <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[11px] font-bold inline-flex items-center justify-center">
                                 PKG
                               </span>
                             ),
@@ -1902,7 +1902,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             id: 'pdf' as const,
                             label: 'PDF (*.pdf)',
                             badge: (
-                              <span className="w-6 h-6 rounded bg-rose-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                              <span className="w-7 h-6 rounded bg-rose-600 text-white text-[11px] font-bold inline-flex items-center justify-center">
                                 PDF
                               </span>
                             ),
@@ -1911,7 +1911,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             id: 'xps' as const,
                             label: 'Documento XPS (*.xps)',
                             badge: (
-                              <span className="w-6 h-6 rounded bg-sky-700 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                              <span className="w-7 h-6 rounded bg-sky-700 text-white text-[11px] font-bold inline-flex items-center justify-center">
                                 XPS
                               </span>
                             ),
@@ -1933,7 +1933,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                                   id: 'onepkg' as const,
                                   label: 'Pacote de Arquivo Único do OneNote (*.onepkg)',
                                   badge: (
-                                    <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[10px] font-bold inline-flex items-center justify-center">
+                                    <span className="w-6 h-6 rounded bg-[#5C1383] text-white text-[11px] font-bold inline-flex items-center justify-center">
                                       PKG
                                     </span>
                                   ),
@@ -1962,7 +1962,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             id: 'pdf' as const,
                             label: 'PDF (*.pdf)',
                             badge: (
-                              <span className="w-6 h-6 rounded bg-rose-600 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                              <span className="w-7 h-6 rounded bg-rose-600 text-white text-[11px] font-bold inline-flex items-center justify-center">
                                 PDF
                               </span>
                             ),
@@ -1971,7 +1971,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             id: 'xps' as const,
                             label: 'Documento XPS (*.xps)',
                             badge: (
-                              <span className="w-6 h-6 rounded bg-sky-700 text-white text-[9px] font-bold inline-flex items-center justify-center">
+                              <span className="w-7 h-6 rounded bg-sky-700 text-white text-[11px] font-bold inline-flex items-center justify-center">
                                 XPS
                               </span>
                             ),
@@ -2001,8 +2001,8 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                           onClick={() => setExportFormat(fmt.id)}
                           className={`w-full text-left px-3.5 py-2.5 flex items-center gap-3 text-xs sm:text-sm transition-colors !opacity-100 cursor-pointer ${
                             isSel
-                              ? 'bg-[#EFF5FF] dark:bg-[#233552] text-[#003865] dark:text-white font-semibold'
-                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1C283C] text-[#1E293B] dark:text-[#E2E8F0]'
+                              ? 'bg-[#EFF5FF] dark:bg-[#17263E] text-[#003865] dark:text-white font-semibold'
+                              : 'hover:bg-[#F8FAFC] dark:hover:bg-[#1E2E4A] text-[#1E293B] dark:text-[#E2E8F0]'
                           }`}
                         >
                           <span className="w-6 h-6 inline-flex items-center justify-center shrink-0">
@@ -2112,7 +2112,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   {sendingAction === 'pdf' ? (
                     <Loader2 className="w-6 h-6 animate-spin text-[#0F62FE]" />
                   ) : (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold">
                       PDF
                     </span>
                   )}
@@ -2293,4 +2293,4 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       )}
     </div>
   );
-};
+});

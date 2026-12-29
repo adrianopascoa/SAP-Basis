@@ -124,7 +124,7 @@ const TABLE_SHADING_COLORS = [
   { label: 'Sem Preenchimento', hex: 'transparent', darkHex: 'transparent' },
 ];
 
-export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> = ({
+export const NoteContainerContextMenu = React.memo<NoteContainerContextMenuProps>(({
   coords,
   authorDisplayName,
   authorEmail,
@@ -290,10 +290,10 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
         e.stopPropagation();
       }}
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[9999] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-[0_16px_44px_rgba(15,23,42,0.24)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.72)] select-none flex flex-col font-sans"
+      className="fixed z-[9999] rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] text-[#1E293B] dark:text-[#F1F5F9] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/5 dark:ring-white/10 shadow-surface-menu select-none flex flex-col font-sans"
     >
       {/* 1. DOCKED TOP MINI FORMATTING TOOLBAR */}
-      <div className="p-1.5 border-b border-[#CBD5E1] dark:border-[#333E50] bg-[#F8FAFC] dark:bg-[#161D2A] rounded-t-lg flex flex-col gap-1">
+      <div className="p-1.5 border-b border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#161F30] rounded-t-lg flex flex-col gap-1">
         {/* Row 1: Font, Size, Style, Outdent, Indent, Task, Tag */}
         <div className="flex items-center gap-1">
           <select
@@ -380,7 +380,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
             title="Inserir tarefa pendente"
             className="h-7 w-7 rounded inline-flex items-center justify-center text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors !opacity-100"
           >
-            <div className="w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px] font-bold">
+            <div className="w-4 h-4 rounded-full bg-purple-600 text-white flex items-center justify-center text-[11px] font-bold">
               ✓
             </div>
           </button>
@@ -660,7 +660,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
               </span>
             </button>
 
-            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
             {/* Check Spelling */}
             <button
@@ -681,7 +681,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
               </div>
             </button>
 
-            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
           </>
         )}
 
@@ -744,12 +744,12 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
           >
             <div className="relative">
               <span className="text-sm">📋</span>
-              <span className="absolute -bottom-1 -right-1 text-[9px]">🖼</span>
+              <span className="absolute -bottom-1 -right-1 text-[11px]">🖼</span>
             </div>
           </button>
         </div>
 
-        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
         {coords.targetType === 'attachment' && attachmentActions && (
           <>
@@ -781,7 +781,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 <span>Remover Anexo</span>
               </div>
             </button>
-            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+            <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
           </>
         )}
 
@@ -944,7 +944,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </div>
               </button>
 
-              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
               <button
                 type="button"
@@ -997,7 +997,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </div>
               </button>
 
-              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
               <button
                 type="button"
@@ -1031,7 +1031,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </div>
               </button>
 
-              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
               <button
                 type="button"
@@ -1095,7 +1095,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </div>
               </button>
 
-              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
               <button
                 type="button"
@@ -1155,7 +1155,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 )}
               </div>
 
-              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+              <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
               <button
                 type="button"
@@ -1226,7 +1226,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
           )}
         </div>
 
-        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#333E50]" />
+        <div className="my-1 border-b border-[#E2E8F0] dark:border-[#334155]" />
 
         {/* Author Metadata line: e.g. "Adriano Pascoa em 12/12/2026 09:50" */}
         <div className="px-3 py-1.5 text-[11px] text-slate-400 dark:text-slate-400 flex items-center gap-2 select-text">
@@ -1262,7 +1262,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-surface-modal overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Header banner */}
             <div className="h-20 bg-gradient-to-r from-[#003865] to-[#0F62FE] dark:from-[#0B1326] dark:to-[#1E2E4A] p-3 flex items-start justify-end">
@@ -1295,7 +1295,7 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
                 </p>
               </div>
 
-              <div className="space-y-2 text-xs border-t border-[#E2E8F0] dark:border-[#333E50] pt-3">
+              <div className="space-y-2 text-xs border-t border-[#E2E8F0] dark:border-[#334155] pt-3">
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
                   <Mail className="w-4 h-4 text-[#0F62FE] shrink-0" />
                   <span className="truncate">{authorEmail || 'adrianoiuris@gmail.com'}</span>
@@ -1341,4 +1341,4 @@ export const NoteContainerContextMenu: React.FC<NoteContainerContextMenuProps> =
 
   if (typeof document === 'undefined') return null;
   return createPortal(content, document.body);
-};
+});

@@ -51,7 +51,7 @@ export function SessionHistoryModal({
         className="bg-white dark:bg-[#111927] rounded-xl border border-[#CBD5E1] dark:border-[#233046] shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#141d2e]">
+        <div className="px-6 py-4 border-b border-[#E0E4EC] dark:border-[#233046] flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-[#161F30]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function SessionHistoryModal({
               {sessions.map((session) => (
                 <div
                   key={session.id}
-                  className="p-4 bg-white dark:bg-[#111927] hover:bg-slate-50/80 dark:hover:bg-[#141d2e] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-4 bg-white dark:bg-[#111927] hover:bg-slate-50/80 dark:hover:bg-[#1E2E4A] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
@@ -136,7 +136,7 @@ export function SessionHistoryModal({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#141d2e] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3.5 border-t border-[#E0E4EC] dark:border-[#233046] bg-slate-50/70 dark:bg-[#161F30] flex flex-wrap items-center justify-between gap-3">
           {sessions.length > 0 ? (
             <button
               type="button"
@@ -162,7 +162,7 @@ export function SessionHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] px-4 py-1.5 bg-white dark:bg-[#111927] hover:bg-slate-100 dark:hover:bg-[#1c273a] text-slate-700 dark:text-slate-200 border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold rounded-lg transition-colors"
+              className="min-h-[38px] px-4 py-1.5 bg-white dark:bg-[#111927] hover:bg-slate-100 dark:hover:bg-[#1E2E4A] text-slate-700 dark:text-slate-200 border border-[#CBD5E1] dark:border-[#334155] text-xs font-semibold rounded-lg transition-colors"
             >
               Fechar
             </button>

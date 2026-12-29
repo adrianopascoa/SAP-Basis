@@ -566,7 +566,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isReadingFile}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
             <FolderOpen className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]" aria-hidden="true" />
             <span>{activeWorkbook ? 'Trocar Planilha' : 'Carregar Planilha'}</span>
@@ -576,7 +576,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmClearResults(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Limpar Resultados</span>
@@ -588,7 +588,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
       {/* Main 2-column Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start xl:items-stretch xl:flex-1 xl:min-h-0 xl:overflow-hidden">
         {/* Left Column: Catalog of 19 Tests */}
-        <aside className="xl:col-span-4 xl:min-h-0 xl:flex xl:flex-col bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden">
+        <aside className="xl:col-span-4 xl:min-h-0 xl:flex xl:flex-col bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-surface-card overflow-hidden">
           <div className="p-3.5 border-b border-[#E0E4EC] dark:border-[#233046] space-y-2.5 shrink-0">
             <div className="relative">
               <Search
@@ -602,7 +602,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar teste, título ou aba (ex.: ZBO108, SAP_ALL)..."
                 aria-label="Filtrar testes de monitoramento"
-                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#0D1420] pl-8 pr-8 text-xs text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
+                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D1420] pl-8 pr-8 text-xs text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:border-[#0F62FE] focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20"
               />
               {searchQuery && (
                 <button
@@ -616,7 +616,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-1 bg-[#F1F5F9] dark:bg-[#182234] p-1 rounded-md border border-[#E0E4EC] dark:border-[#233046]">
+            <div className="flex items-center gap-1 bg-[#F1F5F9] dark:bg-[#161F30] p-1 rounded-md border border-[#E0E4EC] dark:border-[#233046]">
               {(
                 [
                   { id: 'all', label: `Todos (${MONITORING_TESTS.length})` },
@@ -643,7 +643,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
 
           <div
             ref={catalogListRef}
-            className="max-h-[420px] xl:max-h-none xl:flex-1 overflow-y-auto overscroll-contain divide-y divide-[#EEF2F6] dark:divide-[#1D293D]"
+            className="max-h-[420px] xl:max-h-none xl:flex-1 overflow-y-auto overscroll-contain divide-y divide-[#EEF2F6] dark:divide-[#233046]"
           >
             {filteredTests.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -759,7 +759,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                 setIsDragging(false);
               }}
               onDrop={handleDrop}
-              className={`bg-white dark:bg-[#111927] border rounded-lg p-8 sm:p-12 flex flex-col items-center justify-center text-center gap-4 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none xl:flex-1 transition-colors ${
+              className={`bg-white dark:bg-[#111927] border rounded-lg p-8 sm:p-12 flex flex-col items-center justify-center text-center gap-4 shadow-surface-card xl:flex-1 transition-colors ${
                 isDragging
                   ? 'border-[#0F62FE] bg-[#EFF5FF]/60 dark:bg-[#17263E]'
                   : 'border-[#CBD5E1] dark:border-[#233046]'
@@ -796,7 +796,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedTestId(firstConfiguredTest.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <span>Abrir {firstConfiguredTest.code}</span>
                   </button>
@@ -806,7 +806,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
           ) : (
             <>
               {/* Test Details + File Upload Card (compact to maximize results height) */}
-              <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3.5 sm:p-4 space-y-2.5 shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none shrink-0">
+              <div className="bg-white dark:bg-[#111927] border border-[#CBD5E1] dark:border-[#233046] rounded-lg p-3.5 sm:p-4 space-y-2.5 shadow-surface-card shrink-0">
                 {/* Test Title & Execution Actions */}
                 <div className="flex flex-wrap items-start justify-between gap-2.5">
                   <div className="space-y-0.5 min-w-0 flex-1">
@@ -853,7 +853,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                           type="button"
                           onClick={handleExecuteAllCompatible}
                           disabled={isRunning || isReadingFile}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums disabled:opacity-45 disabled:pointer-events-none"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums disabled:opacity-45 disabled:pointer-events-none"
                         >
                           <PlayCircle
                             className="w-3.5 h-3.5 text-[#0F62FE] dark:text-[#60A5FA]"
@@ -869,7 +869,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                         type="button"
                         aria-expanded={showColumnsSpec}
                         onClick={() => setShowColumnsSpec((prev) => !prev)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <span>Abas</span>
                         {showColumnsSpec ? (
@@ -942,7 +942,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
 
                 {/* File Upload & Action Controls */}
                 {!selectedTest.configured ? (
-                  <div className="rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#2D3B52] bg-[#F8FAFC] dark:bg-[#0D1420] p-4 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="rounded-lg border border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0D1420] p-4 flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
                     <ShieldAlert className="w-5 h-5 text-slate-400 shrink-0" aria-hidden="true" />
                     <div>
                       <p className="font-semibold text-[#1E293B] dark:text-slate-200">
@@ -972,8 +972,8 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                         isDragging
                           ? 'border-[#0F62FE] bg-[#EFF5FF] dark:bg-[#17263E]'
                           : activeWorkbook
-                            ? 'border-[#CBD5E1] dark:border-[#2B3B54] bg-[#F8FAFC] dark:bg-[#0D1420]'
-                            : 'border-[#CBD5E1] dark:border-[#2B3B54] bg-[#F8FAFC]/80 dark:bg-[#0D1420] hover:border-[#0F62FE]/70'
+                            ? 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0D1420]'
+                            : 'border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC]/80 dark:bg-[#0D1420] hover:border-[#0F62FE]/70'
                       }`}
                     >
                       {activeWorkbook ? (
@@ -1005,7 +1005,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                               type="button"
                               onClick={() => fileInputRef.current?.click()}
                               disabled={isReadingFile}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#2D3B52] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-[#003865] dark:text-slate-200 bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#334155] hover:bg-slate-50 dark:hover:bg-[#1E2E4A] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
                             >
                               <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>Trocar</span>
@@ -1062,7 +1062,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                 wb.id === activeWorkbookId
                                   ? 'bg-[#0F62FE] text-white'
-                                  : 'bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 border border-[#CBD5E1] dark:border-[#2D3B52] hover:border-[#0F62FE]'
+                                  : 'bg-white dark:bg-[#161F30] text-slate-600 dark:text-slate-300 border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE]'
                               }`}
                             >
                               <FileSpreadsheet className="w-3 h-3 shrink-0" aria-hidden="true" />
@@ -1149,7 +1149,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <div className="inline-flex items-center p-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#182234] border border-[#E0E4EC] dark:border-[#233046]">
+                      <div className="inline-flex items-center p-0.5 rounded-md bg-[#F1F5F9] dark:bg-[#161F30] border border-[#E0E4EC] dark:border-[#233046]">
                         <button
                           type="button"
                           data-list-row-btn="true"
@@ -1193,7 +1193,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                 )}
 
                 {viewMode === 'table' && currentResult ? (
-                  <div className="flex flex-col rounded-lg border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#111927] shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none overflow-hidden xl:flex-1 xl:min-h-0">
+                  <div className="flex flex-col rounded-lg border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#111927] shadow-surface-card overflow-hidden xl:flex-1 xl:min-h-0">
                     {currentResult.rows.length > 0 && (
                       <div className="p-3 border-b border-[#E0E4EC] dark:border-[#233046] flex flex-wrap items-center justify-between gap-2 shrink-0 bg-[#F8FAFC] dark:bg-[#0D1420]">
                         <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -1208,7 +1208,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                             onChange={(e) => setTableSearch(e.target.value)}
                             placeholder="Filtrar linhas na tabela..."
                             aria-label="Filtrar linhas na tabela"
-                            className="w-full h-9 pl-8 pr-8 text-xs rounded border border-[#CBD5E1] dark:border-[#2B3B54] bg-white dark:bg-[#111927] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 focus:border-[#0F62FE]"
+                            className="w-full h-9 pl-8 pr-8 text-xs rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#111927] text-[#1E293B] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0F62FE]/20 focus:border-[#0F62FE]"
                           />
                           {tableSearch && (
                             <button
@@ -1244,7 +1244,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                         </div>
                       ) : (
                         <table className="w-full text-left border-collapse text-xs">
-                          <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#162032] border-b border-[#CBD5E1] dark:border-[#233046]">
+                          <thead className="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-[#161F30] border-b border-[#CBD5E1] dark:border-[#233046]">
                             <tr>
                               <th className="py-2.5 px-3 font-semibold text-slate-500 dark:text-slate-400 text-[11px] w-10 text-right tabular-nums">
                                 #
@@ -1264,7 +1264,7 @@ export const MonitoramentoGrcView: React.FC<MonitoramentoGrcViewProps> = ({
                               })}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#1D293D]">
+                          <tbody className="divide-y divide-[#EEF2F6] dark:divide-[#233046]">
                             {filteredTableRows.map((row, idx) => (
                               <tr
                                 key={idx}

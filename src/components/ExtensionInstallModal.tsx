@@ -97,7 +97,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-[#E0E4EC] dark:border-[#233046] bg-[#F8FAFC] dark:bg-[#0D1420]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-white dark:bg-[#17253B] border border-[#BFDBFE] dark:border-[#263B5C] flex items-center justify-center shrink-0 p-1">
+            <div className="w-9 h-9 rounded-lg bg-white dark:bg-[#17263E] border border-[#BFDBFE] dark:border-[#27416B] flex items-center justify-center shrink-0 p-1">
               <img
                 src="/basis-logo.png"
                 alt="BASIS"
@@ -118,7 +118,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-[#1C273A] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-[#1E2E4A] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -127,7 +127,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs text-slate-600 dark:text-slate-300">
           {/* Draggable Bookmarklet Box */}
-          <div className="rounded-xl border border-[#BFDBFE] dark:border-[#263B5C] bg-[#EFF5FF] dark:bg-[#16253E] p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="rounded-xl border border-[#BFDBFE] dark:border-[#27416B] bg-[#EFF5FF] dark:bg-[#17263E] p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="space-y-1 text-center sm:text-left">
               <p className="font-bold text-[#003865] dark:text-[#F1F5F9]">
                 Arraste este botão para a barra de favoritos:
@@ -165,7 +165,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
                 onClick={() =>
                   void handleCopy('bm', bookmarkletCode, 'Código do favorito Basis Capture')
                 }
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#2B3B54] hover:border-[#0F62FE] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#111927] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedKey === 'bm' ? (
                   <>
@@ -270,7 +270,7 @@ export const ExtensionInstallModal: React.FC<ExtensionInstallModalProps> = ({
             <button
               type="button"
               onClick={handleDownloadExtension}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#172235] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#2B3B54] hover:border-[#0F62FE] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-[#161F30] text-[#003865] dark:text-[#7CC4FF] border border-[#CBD5E1] dark:border-[#334155] hover:border-[#0F62FE] transition-colors cursor-pointer shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Baixar .zip</span>

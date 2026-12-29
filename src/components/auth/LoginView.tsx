@@ -100,10 +100,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
   };
 
   return (
-    <div className="w-full bg-white rounded-2xl p-4 sm:p-5 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.10),0_4px_12px_-2px_rgba(0,56,101,0.06)] dark:shadow-none border border-[#CBD5E1]">
+    <div className="w-full bg-white dark:bg-[#111927] rounded-xl p-4 sm:p-5 shadow-surface-card border border-[#CBD5E1] dark:border-[#233046]">
       {/* Card Header Titles */}
       <div className="text-center mb-3.5">
-        <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+        <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
           Acesse sua conta
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
@@ -113,7 +113,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
 
       {/* Segmented Tab Switcher (Entrar / Cadastrar) */}
       <div
-        className="bg-slate-100 p-1 rounded-xl flex items-center mb-3.5 select-none"
+        className="bg-slate-100 dark:bg-[#1C273A] p-1 rounded-lg flex items-center mb-3.5 select-none"
         role="tablist"
         aria-label="Opções de acesso"
       >
@@ -121,7 +121,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
           type="button"
           role="tab"
           aria-selected="true"
-          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-semibold rounded-lg bg-white text-slate-800 shadow-sm transition duration-150"
+          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-semibold rounded-md bg-white dark:bg-[#111927] text-slate-800 dark:text-slate-100 shadow-sm transition duration-150"
         >
           Entrar
         </button>
@@ -130,14 +130,14 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
           role="tab"
           aria-selected="false"
           onClick={() => onNavigate('cadastro')}
-          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-700 transition duration-150 cursor-pointer"
+          className="flex-1 py-1.5 text-center text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition duration-150 cursor-pointer"
         >
           Cadastrar
         </button>
       </div>
 
       {errors.general && (
-        <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs">
+        <div className="mb-3 p-2.5 rounded-lg bg-red-50 dark:bg-rose-500/15 border border-red-200 dark:border-rose-500/35 text-red-600 dark:text-rose-300 text-xs">
           {errors.general}
         </div>
       )}
@@ -148,7 +148,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
         <div>
           <label
             htmlFor="login-email"
-            className="block text-xs font-semibold text-slate-700 mb-1 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 ml-0.5"
           >
             Email
           </label>
@@ -161,13 +161,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
               value={formData.email}
               onChange={handleChange('email')}
               disabled={isSubmitting}
-              className={`w-full px-3 py-2 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              className={`w-full px-3 py-2 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-lg text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.email ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
               }`}
             />
           </div>
           {errors.email && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.email}</p>
+            <p className="mt-1 text-xs text-red-500 dark:text-rose-400 font-medium ml-1">{errors.email}</p>
           )}
         </div>
 
@@ -175,7 +175,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
         <div>
           <label
             htmlFor="login-password"
-            className="block text-xs font-semibold text-slate-700 mb-1 ml-0.5"
+            className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1 ml-0.5"
           >
             Senha
           </label>
@@ -188,7 +188,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
               value={formData.password}
               onChange={handleChange('password')}
               disabled={isSubmitting}
-              className={`w-full px-3 py-2 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-xl text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
+              className={`w-full px-3 py-2 pr-10 bg-[#EBF3FF] dark:bg-[#17263E] border rounded-lg text-slate-800 dark:text-slate-100 text-sm font-normal focus:bg-white dark:focus:bg-[#162133] focus:ring-2 focus:ring-[#2563EB] transition-all outline-none placeholder:text-slate-400 disabled:opacity-60 ${
                 errors.password ? 'border-red-400 focus:ring-red-400' : 'border-transparent'
               }`}
             />
@@ -197,13 +197,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
               aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
               onClick={() => setShowPassword((prev) => !prev)}
               disabled={isSubmitting}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-50"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
           {errors.password && (
-            <p className="mt-1 text-xs text-red-500 font-medium ml-1">{errors.password}</p>
+            <p className="mt-1 text-xs text-red-500 dark:text-rose-400 font-medium ml-1">{errors.password}</p>
           )}
         </div>
 
@@ -212,7 +212,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl shadow-md shadow-blue-500/20 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-4 bg-[#0F62FE] hover:bg-[#0043CE] active:bg-[#003865] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-lg shadow-md shadow-blue-500/20 transition duration-150 ease-in-out cursor-pointer flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>
@@ -231,7 +231,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onNavigate, onLoginSuccess
             type="button"
             onClick={() => onNavigate('recuperar-senha')}
             disabled={isSubmitting}
-            className="text-xs sm:text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition cursor-pointer disabled:opacity-50"
+            className="text-xs sm:text-sm font-medium text-[#2563EB] dark:text-[#60A5FA] hover:text-[#1D4ED8] dark:hover:text-[#93C5FD] hover:underline transition cursor-pointer disabled:opacity-50"
           >
             Esqueceu sua senha?
           </button>

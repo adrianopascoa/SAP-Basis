@@ -214,7 +214,7 @@ export const SelectionMiniToolbar: React.FC<SelectionMiniToolbarProps> = ({
       role="toolbar"
       aria-label="Formatação rápida de texto selecionado"
       style={{ top: `${top}px`, left: `${left}px` }}
-      className="fixed z-[9998] max-w-[calc(100vw-24px)] rounded-lg bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] shadow-[0_12px_32px_rgba(15,23,42,0.18)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-1.5 select-none flex flex-col gap-1"
+      className="fixed z-[9998] max-w-[calc(100vw-24px)] rounded-lg bg-white dark:bg-[#161F30] text-[#1E293B] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#334155] shadow-surface-menu p-1.5 select-none flex flex-col gap-1"
     >
       {/* Row 1: Font, Size, Styles, Outdent, Indent, Tags */}
       <div className="flex items-center gap-1">

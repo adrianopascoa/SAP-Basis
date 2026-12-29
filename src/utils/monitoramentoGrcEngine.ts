@@ -191,6 +191,9 @@ export function parseWorkbookFromArrayBuffer(buffer: ArrayBuffer): XLSX.WorkBook
     cellNF: true,
     cellText: true,
     cellDates: false,
+    cellFormula: false,
+    cellHTML: false,
+    cellStyles: false,
   });
 }
 

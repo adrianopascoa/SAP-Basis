@@ -8,7 +8,6 @@ import {
   Copy,
   Download,
   FileText,
-  FolderInput,
   FolderKanban,
   History,
   List,
@@ -204,6 +203,12 @@ import {
   ReviewDrawerPanel,
   type ReviewPanelTab,
 } from './ReviewAndViewPanels';
+import {
+  ContextLinkModal,
+  CustomizeTagsModal,
+  MoveCopyPageModal,
+  PageVersionsModal,
+} from './WorkspaceDialogs';
 
 interface OneNoteWorkspaceProps {
   userKey: string;
@@ -221,7 +226,6 @@ interface OneNoteWorkspaceProps {
 }
 
 import {
-  CUSTOM_TAG_COLOR_PRESETS,
   DEFAULT_VIEW_PREFERENCES,
   MAX_ATTACHMENT_BYTES,
   PANEL_WIDTH_DEFAULT,
@@ -787,7 +791,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
         }
       });
-    }, 250);
+    }, 500);
 
     cloudSaveTimerRef.current = window.setTimeout(() => {
       cloudSaveTimerRef.current = null;
@@ -819,8 +823,11 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         const pending = pendingRemoteWorkspaceRef.current;
         applyIncomingRemoteWorkspace(pending.workspace, { force: pending.force });
       }
-    }, 4000);
+    }, 10000);
+  }, [isLoaded, workspace, userKey, userId, userEmail, applyIncomingRemoteWorkspace]);
 
+  // Flush pending local save only on unmount or user switch (never between keystrokes)
+  useEffect(() => {
     return () => {
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -832,7 +839,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         cloudSaveTimerRef.current = null;
       }
     };
-  }, [isLoaded, workspace, userKey, userId, userEmail, applyIncomingRemoteWorkspace]);
+  }, [userKey]);
 
   // Live real-time synchronization across multiple open tabs, browsers, and devices
   useEffect(() => {
@@ -929,8 +936,18 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
   useEffect(() => {
     if (!isLoaded || !userId) return;
 
+    let lastBlurFocusFlushAt = 0;
+
     const flushPendingCloud = () => {
       if (containerInteractionActiveRef.current) return;
+      void syncWithCloudNow();
+    };
+
+    const flushPendingCloudThrottled = () => {
+      if (containerInteractionActiveRef.current) return;
+      const now = Date.now();
+      if (now - lastBlurFocusFlushAt < 30_000) return;
+      lastBlurFocusFlushAt = now;
       void syncWithCloudNow();
     };
 
@@ -941,12 +958,12 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         broadcastLocalWorkspaceUpdate(userKey, snapshot);
         flushPendingCloud();
       } else if (document.visibilityState === 'visible') {
-        flushPendingCloud();
+        flushPendingCloudThrottled();
       }
     };
 
-    window.addEventListener('blur', flushPendingCloud);
-    window.addEventListener('focus', flushPendingCloud);
+    window.addEventListener('blur', flushPendingCloudThrottled);
+    window.addEventListener('focus', flushPendingCloudThrottled);
     window.addEventListener('online', flushPendingCloud);
     window.addEventListener('pagehide', flushPendingCloud);
     document.addEventListener('visibilitychange', handleVisibility);
@@ -972,13 +989,13 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       ) {
         void syncWithCloudNow();
       }
-    }, 30000);
+    }, 60000);
 
     return () => {
       window.clearInterval(recoveryTimer);
       authSubscription?.unsubscribe();
-      window.removeEventListener('blur', flushPendingCloud);
-      window.removeEventListener('focus', flushPendingCloud);
+      window.removeEventListener('blur', flushPendingCloudThrottled);
+      window.removeEventListener('focus', flushPendingCloudThrottled);
       window.removeEventListener('online', flushPendingCloud);
       window.removeEventListener('pagehide', flushPendingCloud);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -2977,7 +2994,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
     (src: string, alt: string) => {
       forceDiscreteUndoNextRef.current = true;
       const safeHtml = sanitizeRichNoteHtml(
-        `<p><img src="${src}" alt="${escapeHtmlText(alt)}" /></p>`
+        `<p><img src="${escapeHtmlText(src)}" alt="${escapeHtmlText(alt)}" /></p>`
       );
       const pos = resolveCanvasCursorPosition(340);
       const nowIso = new Date().toISOString();
@@ -6818,8 +6835,8 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
         isFullPageMode
           ? 'fixed inset-0 z-50 bg-white dark:bg-[#111927] flex flex-col overflow-hidden'
           : isDockedMode
-          ? 'flex-1 min-h-0 w-full max-w-[780px] mx-auto flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
-          : 'flex-1 min-h-0 w-full flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-[0_4px_14px_-2px_rgba(15,23,42,0.10),0_2px_6px_-1px_rgba(0,56,101,0.06)] dark:shadow-none'
+          ? 'flex-1 min-h-0 w-full max-w-[780px] mx-auto flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-surface-card'
+          : 'flex-1 min-h-0 w-full flex flex-col bg-white dark:bg-[#161F30] border border-[#CBD5E1] dark:border-[#233046] rounded-lg shadow-surface-card'
       }
     >
       {isFullPageMode && (
@@ -7084,23 +7101,23 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           aria-label="Carregando anotações do BasisNote"
         >
           <div className="px-3 pt-2 pb-1.5 bg-[#F1F5F9] dark:bg-[#0D1524] border-b border-[#E0E4EC] dark:border-[#233046] flex items-center gap-2">
-            <div className="h-7 w-28 rounded-t-md bg-slate-200 dark:bg-[#1C283C] animate-pulse" />
-            <div className="h-7 w-24 rounded-t-md bg-slate-200/70 dark:bg-[#1C283C]/70 animate-pulse" />
+            <div className="h-7 w-28 rounded-t-md bg-slate-200 dark:bg-[#1C273A] animate-pulse" />
+            <div className="h-7 w-24 rounded-t-md bg-slate-200/70 dark:bg-[#1C273A]/70 animate-pulse" />
           </div>
           <div className="flex-1 flex">
             <div className="flex-1 p-6 space-y-4">
-              <div className="h-8 w-64 rounded bg-slate-200/80 dark:bg-[#1C283C] animate-pulse" />
-              <div className="h-3 w-44 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+              <div className="h-8 w-64 rounded bg-slate-200/80 dark:bg-[#1C273A] animate-pulse" />
+              <div className="h-3 w-44 rounded bg-slate-100 dark:bg-[#161F30] animate-pulse" />
               <div className="space-y-2.5 pt-3 max-w-2xl">
-                <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
-                <div className="h-3.5 w-5/6 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
-                <div className="h-3.5 w-2/3 rounded bg-slate-100 dark:bg-[#162033] animate-pulse" />
+                <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-[#161F30] animate-pulse" />
+                <div className="h-3.5 w-5/6 rounded bg-slate-100 dark:bg-[#161F30] animate-pulse" />
+                <div className="h-3.5 w-2/3 rounded bg-slate-100 dark:bg-[#161F30] animate-pulse" />
               </div>
             </div>
             <div className="hidden md:block w-[260px] border-l border-[#E0E4EC] dark:border-[#233046] p-3 space-y-2 bg-[#F8FAFC] dark:bg-[#0F172A]">
-              <div className="h-7 w-full rounded bg-slate-200/70 dark:bg-[#1C283C] animate-pulse" />
-              <div className="h-9 w-full rounded bg-slate-200/50 dark:bg-[#1C283C]/60 animate-pulse" />
-              <div className="h-9 w-full rounded bg-slate-200/40 dark:bg-[#1C283C]/40 animate-pulse" />
+              <div className="h-7 w-full rounded bg-slate-200/70 dark:bg-[#1C273A] animate-pulse" />
+              <div className="h-9 w-full rounded bg-slate-200/50 dark:bg-[#1C273A]/60 animate-pulse" />
+              <div className="h-9 w-full rounded bg-slate-200/40 dark:bg-[#1C273A]/40 animate-pulse" />
             </div>
           </div>
         </div>
@@ -7281,7 +7298,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     handleSelectTab(tab.id);
                     openTabMenuAtElement(tab.id, e.currentTarget);
                   }}
-                  className={`inline-flex items-center rounded-t-md transition-all ${
+                  className={`inline-flex items-center rounded-t-md transition-[opacity,transform,box-shadow] duration-150 ${
                     isDraggingThisTab
                       ? 'opacity-45 scale-[0.97]'
                       : isActive
@@ -7592,7 +7609,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                     handleSelectTab(tab.id);
                     openTabMenuAtElement(tab.id, e.currentTarget);
                   }}
-                  className={`relative flex items-center justify-between gap-1 rounded-md px-2 py-1.5 transition-all ${
+                  className={`relative flex items-center justify-between gap-1 rounded-md px-2 py-1.5 transition-[opacity,box-shadow] duration-150 ${
                     isDraggingThisTab
                       ? 'opacity-45'
                       : isActive
@@ -8115,7 +8132,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           isSelectedContainer
                             ? 'z-[4] border-[#0F62FE] ring-2 ring-[#0F62FE]/25 dark:border-[#38BDF8] dark:ring-[#38BDF8]/25 shadow-sm'
                             : isActiveOrInteracting
-                              ? 'z-[3] border-[#B8C0CC] dark:border-[#3B4B66] shadow-xs'
+                              ? 'z-[3] border-[#B8C0CC] dark:border-[#334155] shadow-xs'
                               : 'border-transparent hover:border-[#CBD5E1] dark:hover:border-[#334155]'
                         }`}
                         style={{
@@ -8136,7 +8153,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           title="Clique para selecionar (Ctrl+C copiar, Ctrl+X recortar, Delete remover) ou arraste para mover"
                           className={`relative h-[18px] flex items-center justify-center select-none cursor-grab active:cursor-grabbing border-b transition-opacity duration-100 ${
                             isSelectedContainer
-                              ? 'opacity-100 pointer-events-auto bg-[#DBEAFE] border-[#93C5FD] dark:bg-[#1E3A5F] dark:border-[#38BDF8]'
+                              ? 'opacity-100 pointer-events-auto bg-[#DBEAFE] border-[#93C5FD] dark:bg-[#17263E] dark:border-[#38BDF8]'
                               : isActiveOrInteracting
                                 ? 'opacity-100 pointer-events-auto bg-[#E4E6EA] border-[#D0D4DC] dark:bg-[#233046] dark:border-[#334155]'
                                 : 'opacity-0 pointer-events-none group-hover/notebox:opacity-100 group-hover/notebox:pointer-events-auto group-hover/notebox:bg-[#E4E6EA] group-hover/notebox:border-[#D0D4DC] dark:group-hover/notebox:bg-[#233046] dark:group-hover/notebox:border-[#334155]'
@@ -8478,7 +8495,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           <p className="font-medium text-[#1E293B] truncate max-w-[180px]">
                             {att.name}
                           </p>
-                          <p className="text-[10px] text-slate-400">{formatBytes(att.size)}</p>
+                          <p className="text-[11px] text-slate-400">{formatBytes(att.size)}</p>
                         </div>
                         {isSafeAttachmentDataUrl(att.dataUrl) && (
                           <a
@@ -8754,7 +8771,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                           pg.isPinned ||
                           (pg.versions?.length || 0) > 0 ||
                           viewPrefs.showAuthors) && (
-                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[10px] text-white/75 dark:text-[#475569]">
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-white/75 dark:text-[#475569]">
                             {pg.isPinned && (
                               <Pin className="w-2.5 h-2.5 text-[#7CC4FF] dark:text-[#0F62FE]" />
                             )}
@@ -8983,10 +9000,10 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
             <div
               role="dialog"
               aria-modal="true"
-              className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+              className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-4"
             >
               <div
-                className={`bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full p-5 space-y-4 ${
+                className={`bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-surface-modal w-full p-5 space-y-4 ${
                   sectionDialog.type === 'export' ? 'max-w-lg' : 'max-w-md'
                 }`}
               >
@@ -9088,7 +9105,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                             >
                               <span className="truncate">{opt.label}</span>
                               <span
-                                className={`text-[10px] font-mono uppercase shrink-0 ${
+                                className={`text-[11px] font-mono uppercase shrink-0 ${
                                   isSelected
                                     ? 'text-white/90'
                                     : 'text-slate-400 dark:text-slate-500'
@@ -9321,9 +9338,9 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="page-details-title"
-          className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-slate-950/60 flex items-center justify-center p-4"
         >
-          <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
+          <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-surface-modal w-full max-w-md p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E0E4EC] pb-3">
               <h3 id="page-details-title" className="text-sm font-bold text-[#003865]">
                 Detalhes da Página
@@ -9619,111 +9636,49 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       })()}
 
       {/* Safe In-App Link Insertion Modal (Context Menu) */}
-      {contextLinkModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="context-link-modal-title"
-          onClick={() => setContextLinkModalOpen(false)}
-          className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const safeUrl = sanitizeHttpUrl(contextLinkUrl);
-              if (!safeUrl) {
-                setContextLinkError('Informe uma URL válida iniciada por http:// ou https://.');
-                return;
-              }
-              const pendingSpot = pendingContextMenuSpotRef.current;
-              pendingContextMenuSpotRef.current = null;
-              const safeHref = escapeHtmlText(safeUrl);
-              if (pendingSpot && !savedRangeRef.current) {
-                spawnNoteContainerAt(
-                  pendingSpot.x,
-                  pendingSpot.y,
-                  `<p><a href="${safeHref}" target="_blank" rel="noopener noreferrer">${safeHref}</a></p>`,
-                  360
-                );
-              } else {
-                const targetEl = restoreSelection();
-                const sel = window.getSelection();
-                const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
-                const label = escapeHtmlText(selectedText || safeUrl);
-                handleInsertHtml(
-                  `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`
-                );
-                if (targetEl) {
-                  syncDomElementToState(targetEl);
-                }
-              }
-              setContextLinkModalOpen(false);
-              setContextLinkUrl('');
-              setContextLinkError('');
-            }}
-            className="w-full max-w-md rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] p-5 space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
-              <h3
-                id="context-link-modal-title"
-                className="text-sm font-bold text-[#003865] dark:text-[#E2E8F0]"
-              >
-                Inserir Link Seguro
-              </h3>
-              <button
-                type="button"
-                data-list-row-btn="true"
-                onClick={() => setContextLinkModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white !opacity-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="context-link-url-input"
-                className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
-              >
-                URL de destino (https://)
-              </label>
-              <input
-                id="context-link-url-input"
-                type="url"
-                autoFocus
-                autoComplete="off"
-                placeholder="https://portal.empresa.com/..."
-                value={contextLinkUrl}
-                onChange={(e) => {
-                  setContextLinkUrl(e.target.value);
-                  setContextLinkError('');
-                }}
-                className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#334155] bg-white dark:bg-[#0D131D] px-3 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-              />
-              {contextLinkError && (
-                <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                  {contextLinkError}
-                </p>
-              )}
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
-              <button
-                type="button"
-                onClick={() => setContextLinkModalOpen(false)}
-                className="px-3 py-1.5 text-xs rounded border border-[#CBD5E1] dark:border-[#334155] text-slate-600 dark:text-slate-300"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 text-xs font-semibold rounded text-white bg-[#0F62FE] hover:bg-[#0043CE]"
-              >
-                Inserir Link
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <ContextLinkModal
+        isOpen={contextLinkModalOpen}
+        url={contextLinkUrl}
+        error={contextLinkError}
+        onChangeUrl={(next) => {
+          setContextLinkUrl(next);
+          setContextLinkError('');
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const safeUrl = sanitizeHttpUrl(contextLinkUrl);
+          if (!safeUrl) {
+            setContextLinkError('Informe uma URL válida iniciada por http:// ou https://.');
+            return;
+          }
+          const pendingSpot = pendingContextMenuSpotRef.current;
+          pendingContextMenuSpotRef.current = null;
+          const safeHref = escapeHtmlText(safeUrl);
+          if (pendingSpot && !savedRangeRef.current) {
+            spawnNoteContainerAt(
+              pendingSpot.x,
+              pendingSpot.y,
+              `<p><a href="${safeHref}" target="_blank" rel="noopener noreferrer">${safeHref}</a></p>`,
+              360
+            );
+          } else {
+            const targetEl = restoreSelection();
+            const sel = window.getSelection();
+            const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+            const label = escapeHtmlText(selectedText || safeUrl);
+            handleInsertHtml(
+              `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`
+            );
+            if (targetEl) {
+              syncDomElementToState(targetEl);
+            }
+          }
+          setContextLinkModalOpen(false);
+          setContextLinkUrl('');
+          setContextLinkError('');
+        }}
+        onClose={() => setContextLinkModalOpen(false)}
+      />
 
       {/* Portal-rendered Page Options Menu */}
       {pageMenuAnchor &&
@@ -9793,7 +9748,7 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
                   e.stopPropagation();
                 }}
                 style={{ top: `${top}px`, left: `${left}px`, width: `${menuWidth}px` }}
-                className="fixed z-[9999] bg-white dark:bg-[#1E2530] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-2xl py-1.5 text-xs select-none"
+                className="fixed z-[9999] bg-white dark:bg-[#1C273A] border border-[#CBD5E1] dark:border-[#334155] rounded-lg shadow-2xl py-1.5 text-xs select-none"
               >
                 <button
                   type="button"
@@ -9823,249 +9778,34 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
           if (!dlgPage) return null;
 
           if (pageDialog.type === 'moveCopy') {
-            const targetNb =
-              workspace.notebooks.find((n) => n.id === movePageTargetNotebookId) || activeNotebook;
-            const targetTabs = targetNb.tabs;
-            const effectiveTargetTabId = targetTabs.some((t) => t.id === movePageTargetTabId)
-              ? movePageTargetTabId
-              : targetTabs[0]?.id || '';
-            const isSameSection =
-              targetNb.id === activeNotebook.id && effectiveTargetTabId === activeTab.id;
-
             return (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="move-copy-page-title"
-                className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-              >
-                <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
-                    <h3
-                      id="move-copy-page-title"
-                      className="text-sm font-bold text-[#003865] dark:text-[#E2E8F0] inline-flex items-center gap-2 truncate"
-                    >
-                      <FolderInput className="w-4 h-4 text-[#0F62FE] shrink-0" />
-                      <span className="truncate">
-                        Mover ou Copiar: {dlgPage.title || 'Página sem título'}
-                      </span>
-                    </h3>
-                    <button
-                      type="button"
-                      data-list-row-btn="true"
-                      onClick={() => setPageDialog(null)}
-                      className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white !opacity-100"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-3 text-xs">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Caderno de destino
-                      </label>
-                      <select
-                        value={targetNb.id}
-                        onChange={(e) => {
-                          const nextNbId = e.target.value;
-                          setMovePageTargetNotebookId(nextNbId);
-                          const nextNb = workspace.notebooks.find((n) => n.id === nextNbId);
-                          if (nextNb) {
-                            const preferredTab =
-                              nextNb.tabs.find((t) => t.id !== activeTab.id) || nextNb.tabs[0];
-                            setMovePageTargetTabId(preferredTab?.id || '');
-                          }
-                        }}
-                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                      >
-                        {workspace.notebooks.map((nb) => (
-                          <option key={nb.id} value={nb.id}>
-                            {nb.title} ({nb.tabs.length} seções)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        Seção (aba) de destino
-                      </label>
-                      <select
-                        value={effectiveTargetTabId}
-                        onChange={(e) => setMovePageTargetTabId(e.target.value)}
-                        className="w-full h-9 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                      >
-                        {targetTabs.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name} ({t.pages.length} pág.)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
-                    <button
-                      type="button"
-                      onClick={() => setPageDialog(null)}
-                      className="px-3 py-1.5 text-xs rounded border border-[#CBD5E1] dark:border-[#233046] text-slate-600 dark:text-slate-300"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!effectiveTargetTabId}
-                      onClick={() =>
-                        handleMoveOrCopyPageTo(
-                          dlgPage.id,
-                          targetNb.id,
-                          effectiveTargetTabId,
-                          'copy'
-                        )
-                      }
-                      className="px-3.5 py-1.5 text-xs font-semibold rounded border border-[#0F62FE] text-[#0F62FE] hover:bg-[#EFF5FF] dark:hover:bg-[#1E2E4A] disabled:opacity-40"
-                    >
-                      Copiar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!effectiveTargetTabId || isSameSection}
-                      onClick={() =>
-                        handleMoveOrCopyPageTo(
-                          dlgPage.id,
-                          targetNb.id,
-                          effectiveTargetTabId,
-                          'move'
-                        )
-                      }
-                      className="px-4 py-1.5 text-xs font-semibold rounded text-white bg-[#0F62FE] hover:bg-[#0043CE] disabled:bg-slate-300 dark:disabled:bg-slate-700"
-                    >
-                      Mover
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <MoveCopyPageModal
+                page={dlgPage}
+                workspace={workspace}
+                activeNotebook={activeNotebook}
+                activeTab={activeTab}
+                targetNotebookId={movePageTargetNotebookId}
+                targetTabId={movePageTargetTabId}
+                onChangeTargetNotebookId={(nextNbId, preferredTabId) => {
+                  setMovePageTargetNotebookId(nextNbId);
+                  setMovePageTargetTabId(preferredTabId);
+                }}
+                onChangeTargetTabId={setMovePageTargetTabId}
+                onConfirm={handleMoveOrCopyPageTo}
+                onClose={() => setPageDialog(null)}
+              />
             );
           }
 
-          const versions = dlgPage.versions || [];
-          const activeVersion =
-            versions.find((v) => v.id === selectedVersionId) || versions[0] || null;
-
           return (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="page-versions-title"
-              className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-            >
-              <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-2xl p-5 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
-                  <h3
-                    id="page-versions-title"
-                    className="text-sm font-bold text-[#003865] dark:text-[#E2E8F0] inline-flex items-center gap-2 truncate"
-                  >
-                    <History className="w-4 h-4 text-[#0F62FE] shrink-0" />
-                    <span className="truncate">
-                      Versões da Página: {dlgPage.title || 'Página sem título'}
-                    </span>
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      data-list-row-btn="true"
-                      onClick={() => setPageDialog(null)}
-                      className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white !opacity-100"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {versions.length === 0 ? (
-                  <div className="py-10 text-center space-y-2 text-xs text-slate-500 dark:text-slate-400">
-                    <History className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
-                    <p className="font-semibold text-slate-700 dark:text-slate-300">
-                      Nenhuma versão anterior registrada ainda.
-                    </p>
-                    <p>
-                      {activeNotebook?.historyDisabled
-                        ? 'O histórico está desativado para este bloco de anotações.'
-                        : 'As versões são gravadas automaticamente conforme você edita a página.'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 min-h-[260px]">
-                    <div className="md:col-span-4 border border-[#E0E4EC] dark:border-[#233046] rounded overflow-y-auto max-h-[300px] divide-y divide-[#E0E4EC] dark:divide-[#233046]">
-                      {versions.map((ver) => {
-                        const ts = formatPtBrPageTimestamp(ver.savedAt);
-                        const isSel = activeVersion?.id === ver.id;
-                        return (
-                          <button
-                            key={ver.id}
-                            type="button"
-                            data-list-row-btn="true"
-                            onClick={() => setSelectedVersionId(ver.id)}
-                            className={`w-full text-left px-3 py-2 text-xs transition-colors !opacity-100 ${
-                              isSel
-                                ? 'bg-[#EFF5FF] dark:bg-[#1E2E4A] text-[#003865] dark:text-white font-semibold'
-                                : 'hover:bg-slate-50 dark:hover:bg-[#1B263B] text-[#1E293B] dark:text-[#CBD5E1]'
-                            }`}
-                          >
-                            <p className="truncate">{ver.title || 'Página sem título'}</p>
-                            <p className="text-[10px] text-slate-400 tabular-nums mt-0.5 truncate">
-                              {ts.dateLabel} · {ts.timeLabel}
-                              {ver.editedBy ? ` · ${ver.editedBy}` : ''}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="md:col-span-8 border border-[#E0E4EC] dark:border-[#233046] rounded p-3 flex flex-col justify-between bg-[#F8FAFC] dark:bg-[#0D131D] max-h-[300px]">
-                      {activeVersion ? (
-                        <>
-                          <div className="overflow-y-auto space-y-2 pr-1">
-                            <p className="text-xs font-bold text-[#003865] dark:text-white border-b border-[#E0E4EC] dark:border-[#233046] pb-1.5">
-                              {activeVersion.title || 'Página sem título'}
-                            </p>
-                            <div
-                              className="nb-editor text-xs text-[#1E293B] dark:text-[#CBD5E1]"
-                              dangerouslySetInnerHTML={{
-                                __html:
-                                  sanitizeRichNoteHtml(getCombinedPageHtml(activeVersion)) ||
-                                  '<p class="text-slate-400"><em>Página vazia</em></p>',
-                              }}
-                            />
-                          </div>
-                          <div className="flex justify-end pt-2 mt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
-                            <button
-                              type="button"
-                              onClick={() => handleRestorePageVersion(dlgPage.id, activeVersion.id)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0F62FE] hover:bg-[#0043CE] rounded"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              Restaurar Esta Versão
-                            </button>
-                          </div>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-end pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
-                  <button
-                    type="button"
-                    onClick={() => setPageDialog(null)}
-                    className="px-4 py-1.5 text-xs font-semibold rounded border border-[#CBD5E1] dark:border-[#233046] text-slate-600 dark:text-slate-300"
-                  >
-                    Fechar
-                  </button>
-                </div>
-              </div>
-            </div>
+            <PageVersionsModal
+              page={dlgPage}
+              historyDisabled={activeNotebook?.historyDisabled}
+              selectedVersionId={selectedVersionId}
+              onSelectVersion={setSelectedVersionId}
+              onRestoreVersion={handleRestorePageVersion}
+              onClose={() => setPageDialog(null)}
+            />
           );
         })()}
       {/* Floating Selection Mini Toolbar (mirrors OneNote text-selection bar) */}
@@ -10102,193 +9842,20 @@ export const OneNoteWorkspace: React.FC<OneNoteWorkspaceProps> = ({
       )}
 
       {/* Customize Tags Modal ("Personalizar Marcas...") — available both in Editor & File Backstage */}
-      {isCustomizeTagsOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="customize-tags-title"
-          className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] flex items-center justify-center p-4"
-        >
-          <div className="bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 rounded-xl shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)] w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E0E4EC] dark:border-[#233046] pb-3">
-              <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-[#0F62FE]" />
-                <h2
-                  id="customize-tags-title"
-                  className="text-sm font-bold text-[#003865] dark:text-[#7CC4FF]"
-                >
-                  Personalizar Marcas
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCustomizeTagsOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded"
-                aria-label="Fechar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Pessoa A (Discutir com...)
-                  </label>
-                  <input
-                    type="text"
-                    value={tagPrefs.personAName}
-                    onChange={(e) =>
-                      setTagPrefs((prev) => ({ ...prev, personAName: e.target.value }))
-                    }
-                    placeholder="Ex: Maria"
-                    className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Pessoa B (Discutir com...)
-                  </label>
-                  <input
-                    type="text"
-                    value={tagPrefs.personBName}
-                    onChange={(e) =>
-                      setTagPrefs((prev) => ({ ...prev, personBName: e.target.value }))
-                    }
-                    placeholder="Ex: João"
-                    className="w-full h-8 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                  />
-                </div>
-              </div>
-
-              <div className="border-t border-[#E0E4EC] dark:border-[#233046] pt-3 space-y-2.5">
-                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  Criar Marca Personalizada
-                </p>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={newCustomTagSymbol}
-                    onChange={(e) => setNewCustomTagSymbol(e.target.value.slice(0, 2))}
-                    placeholder="★"
-                    aria-label="Símbolo da marca"
-                    className="w-12 h-8 text-center rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                  />
-                  <input
-                    type="text"
-                    value={newCustomTagLabel}
-                    onChange={(e) => setNewCustomTagLabel(e.target.value)}
-                    placeholder="Nome da marca (ex: Revisar SAP)"
-                    className="flex-1 h-8 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2.5 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {CUSTOM_TAG_COLOR_PRESETS.map((preset, idx) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setNewCustomTagColorIdx(idx)}
-                        title={preset.label}
-                        className={`w-5 h-5 rounded border ${
-                          newCustomTagColorIdx === idx
-                            ? 'ring-2 ring-[#0F62FE] border-[#0F62FE]'
-                            : 'border-slate-300 dark:border-slate-600'
-                        }`}
-                        style={{ backgroundColor: preset.bg }}
-                      />
-                    ))}
-                  </div>
-                  <select
-                    value={newCustomTagMode}
-                    onChange={(e) =>
-                      setNewCustomTagMode(e.target.value === 'task' ? 'task' : 'badge')
-                    }
-                    className="h-8 rounded border border-[#CBD5E1] dark:border-[#233046] bg-white dark:bg-[#0D131D] px-2 text-xs text-[#1E293B] dark:text-[#F1F5F9]"
-                  >
-                    <option value="badge">Etiqueta</option>
-                    <option value="task">Com caixa de seleção</option>
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!newCustomTagLabel.trim()}
-                  onClick={() => {
-                    const label = newCustomTagLabel.trim();
-                    if (!label) return;
-                    const preset =
-                      CUSTOM_TAG_COLOR_PRESETS[newCustomTagColorIdx] ||
-                      CUSTOM_TAG_COLOR_PRESETS[0];
-                    const nextTag: CustomNotebookTag = {
-                      id: generateNotebookId('ctag'),
-                      label,
-                      symbol: newCustomTagSymbol.trim() || '★',
-                      badgeBg: preset.bg,
-                      badgeFg: preset.fg,
-                      mode: newCustomTagMode,
-                    };
-                    setTagPrefs((prev) => ({
-                      ...prev,
-                      customTags: [...prev.customTags, nextTag],
-                    }));
-                    setNewCustomTagLabel('');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded bg-[#0F62FE] hover:bg-[#0043CE] text-white disabled:bg-slate-300 dark:disabled:bg-slate-700"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Adicionar Marca
-                </button>
-              </div>
-
-              {tagPrefs.customTags.length > 0 && (
-                <div className="border-t border-[#E0E4EC] dark:border-[#233046] pt-3 space-y-1.5 max-h-36 overflow-y-auto">
-                  {tagPrefs.customTags.map((ct) => (
-                    <div
-                      key={ct.id}
-                      className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#F8FAFC] dark:bg-[#0D131D] border border-[#E0E4EC] dark:border-[#233046]"
-                    >
-                      <span className="inline-flex items-center gap-2 text-xs text-[#1E293B] dark:text-slate-200 truncate">
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
-                          style={{ backgroundColor: ct.badgeBg, color: ct.badgeFg }}
-                        >
-                          {ct.symbol} {ct.label}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTagPrefs((prev) => ({
-                            ...prev,
-                            customTags: prev.customTags.filter((item) => item.id !== ct.id),
-                          }))
-                        }
-                        title="Remover marca personalizada"
-                        className="p-1 text-slate-400 hover:text-rose-600 rounded"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-[#E0E4EC] dark:border-[#233046]">
-              <button
-                type="button"
-                onClick={() => setIsCustomizeTagsOpen(false)}
-                className="px-4 py-1.5 text-xs font-semibold rounded bg-[#003865] hover:bg-[#002849] text-white"
-              >
-                Concluído
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CustomizeTagsModal
+        isOpen={isCustomizeTagsOpen}
+        tagPrefs={tagPrefs}
+        newCustomTagSymbol={newCustomTagSymbol}
+        newCustomTagLabel={newCustomTagLabel}
+        newCustomTagColorIdx={newCustomTagColorIdx}
+        newCustomTagMode={newCustomTagMode}
+        onUpdateTagPrefs={setTagPrefs}
+        onChangeSymbol={setNewCustomTagSymbol}
+        onChangeLabel={setNewCustomTagLabel}
+        onChangeColorIdx={setNewCustomTagColorIdx}
+        onChangeMode={setNewCustomTagMode}
+        onClose={() => setIsCustomizeTagsOpen(false)}
+      />
 
       {/* Lixeira do Bloco de Anotações */}
       {isTrashModalOpen && activeNotebook && (

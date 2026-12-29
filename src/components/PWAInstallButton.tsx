@@ -26,7 +26,7 @@ export const PWAInstallGuideModal: React.FC<PWAInstallGuideModalProps> = ({
       aria-labelledby="pwa-install-guide-title"
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
     >
-      <div className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 p-6 shadow-[0_24px_48px_-12px_rgba(15,23,42,0.32)] dark:shadow-[0_24px_54px_-12px_rgba(0,0,0,0.78)]">
+      <div className="w-full max-w-sm rounded-xl bg-[#FFFFFF] dark:bg-[#161F30] border border-[#94A3B8] dark:border-[#334155] ring-1 ring-slate-900/10 dark:ring-white/10 p-6 shadow-surface-modal">
         <div className="flex items-start justify-between gap-3">
           <h3
             id="pwa-install-guide-title"
@@ -109,7 +109,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const buttonClassName =
     variant === 'menuItem'
-      ? 'w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1C2A42] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors cursor-pointer !opacity-100'
+      ? 'w-full text-left px-3.5 py-2 text-xs font-medium text-[#1E293B] dark:text-slate-100 hover:bg-[#EFF5FF] hover:text-[#003865] dark:hover:bg-[#1E2E4A] dark:hover:text-[#60A5FA] inline-flex items-center gap-2.5 transition-colors cursor-pointer !opacity-100'
       : 'inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#003865] bg-[#EFF5FF] hover:bg-[#DCE9FF] border border-[#BFDBFE] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer';
 
   const iconClassName =

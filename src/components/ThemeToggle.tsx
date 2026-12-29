@@ -1,6 +1,6 @@
 import React from 'react';
 import { Contrast, Moon, Sun } from 'lucide-react';
-import { ThemeMode } from '../hooks/useTheme';
+import { THEME_LABELS, ThemeMode } from '../hooks/useTheme';
 
 interface ThemeToggleProps {
   theme: ThemeMode;
@@ -16,19 +16,19 @@ const THEME_OPTIONS: Array<{
 }> = [
   {
     mode: 'light',
-    label: 'Modo Light',
+    label: THEME_LABELS.light,
     Icon: Sun,
     activeClass: 'bg-white text-amber-500 shadow-xs',
   },
   {
     mode: 'dark',
-    label: 'Modo Navy',
+    label: THEME_LABELS.dark,
     Icon: Moon,
     activeClass: 'bg-[#0F62FE] text-white shadow-xs',
   },
   {
     mode: 'black',
-    label: 'Modo Dark',
+    label: THEME_LABELS.black,
     Icon: Contrast,
     activeClass: 'bg-black text-white ring-1 ring-white/30 shadow-xs',
   },

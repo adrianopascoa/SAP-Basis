@@ -253,7 +253,7 @@ let preferLocalTesseractAssets = false;
 async function spawnConfiguredWorker(): Promise<TesseractWorker> {
   const origin = getLocalOriginPrefix();
   const workerPath = `${origin}/tesseract/worker/worker.min.js`;
-  const localCorePath = `${origin}/tesseract/core`;
+  const localCorePath = `${origin}/tesseract/core/tesseract-core-lstm.wasm.js`;
   const localLangPath = `${origin}/tesseract/lang`;
 
   if (!preferLocalTesseractAssets && typeof navigator !== 'undefined' && navigator.onLine !== false) {
