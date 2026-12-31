@@ -1186,7 +1186,7 @@ export default function App() {
             <img
               src="/basis-logo.png"
               alt="BASIS"
-              className="h-11 w-11 object-contain"
+              className="h-13 w-13 object-contain transition-[filter,transform] duration-300 ease-out hover:scale-105 hover:brightness-110 hover:drop-shadow-[0_0_12px_rgba(15,98,254,0.6)] dark:hover:drop-shadow-[0_0_14px_rgba(96,165,250,0.75)] motion-reduce:transition-none motion-reduce:hover:scale-100"
             />
           </button>
 
